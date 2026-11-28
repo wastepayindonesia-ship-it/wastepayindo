@@ -30,7 +30,7 @@
     body {
       background-color: var(--bg);
       color: var(--text-main);
-      padding: 10px 10px 95px 10px;
+      padding: 10px 10px calc(95px + env(safe-area-inset-bottom, 0px)) 10px;
       line-height: 1.35;
       font-size: 13.5px;
     }
@@ -87,6 +87,10 @@
       margin-bottom: 8px;
     }
 
+    .kpi-grid.collapsed {
+      display: none !important;
+    }
+
     .kpi-card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
@@ -115,6 +119,10 @@
       border-radius: 3px;
       overflow: hidden;
       margin-bottom: 10px;
+    }
+
+    .progress-track.collapsed {
+      display: none !important;
     }
 
     .progress-fill {
@@ -223,6 +231,7 @@
     .customer-card.status-lunas { border-left: 5px solid var(--primary); background: rgba(16, 185, 129, 0.08); }
     .customer-card.status-janji { border-left: 5px solid var(--accent-amber); background: rgba(245, 158, 11, 0.08); }
     .customer-card.status-chat { border-left: 5px solid var(--accent-blue); background: rgba(56, 189, 248, 0.08); }
+    .customer-card.status-survei { border-left: 5px solid var(--accent-red); background: rgba(239, 68, 68, 0.12); }
     .customer-card.status-salah { border-left: 5px solid var(--accent-red); background: rgba(239, 68, 68, 0.08); }
     .customer-card.status-update { border-left: 5px solid var(--accent-purple); background: rgba(168, 85, 247, 0.08); }
 
@@ -412,24 +421,32 @@
       color: #fff;
     }
 
-    /* Status Selector Group */
+    /* Status Selector Group (2-Baris Ergonomis Jempol) */
     .status-group {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 3px;
-      margin-bottom: 6px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
     .status-btn {
-      padding: 6px 1px;
-      border-radius: 6px;
-      font-size: 10px;
+      padding: 9px 4px;
+      border-radius: 8px;
+      font-size: 11px;
       font-weight: 700;
       background: #0f172a;
       border: 1px solid #334155;
       color: var(--text-muted);
       cursor: pointer;
       text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-height: 38px;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .status-btn.active-belum { background: #334155; color: #fff; border-color: #64748b; }
@@ -437,17 +454,56 @@
     .status-btn.active-janji { background: #d97706; color: #fff; border-color: #fbbf24; }
     .status-btn.active-lunas { background: #059669; color: #fff; border-color: #34d399; }
     .status-btn.active-update { background: #7c3aed; color: #fff; border-color: #a855f7; }
-    .status-btn.active-salah { background: #dc2626; color: #fff; border-color: #f87171; }
+    .status-btn.active-survei { background: #dc2626; color: #fff; border-color: #f87171; box-shadow: 0 0 8px rgba(220, 38, 38, 0.4); }
+    .status-btn.active-salah { background: #7f1d1d; color: #fca5a5; border-color: #ef4444; }
+    .status-btn.btn-survei-spec { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+
+    .card-footer-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
 
     .note-input {
-      width: 100%;
+      flex: 1;
       background: #0f172a;
       border: 1px solid #334155;
       color: #cbd5e1;
-      padding: 6px 8px;
+      padding: 7px 8px;
       border-radius: 6px;
       font-size: 11.5px;
       outline: none;
+    }
+
+    .btn-jump-next {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #38bdf8;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      min-height: 33px;
+      touch-action: manipulation;
+    }
+
+    .btn-jump-next:active {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    @keyframes cardHighlight {
+      0% { transform: scale(1); box-shadow: 0 0 0 3px #38bdf8; }
+      50% { transform: scale(1.015); box-shadow: 0 0 0 6px #38bdf8; }
+      100% { transform: scale(1); box-shadow: none; }
+    }
+    .card-jump-highlight {
+      animation: cardHighlight 0.8s ease;
     }
 
     /* Edit Data Panel (Collapsible) */
@@ -524,7 +580,7 @@
       right: 0;
       background: #0f172a;
       border-top: 1px solid #334155;
-      padding: 8px 10px;
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
       display: grid;
       grid-template-columns: 1.2fr 1fr 0.8fr;
       gap: 6px;
@@ -727,6 +783,220 @@
       color: #fff;
     }
 
+    .btn-head-toggle {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-head-toggle:active {
+      background: #334155;
+    }
+
+    /* Outdoor Sunlight Mode (Kontras Tinggi Lapangan Siang Terik) */
+    body.outdoor-mode {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #94a3b8;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .header-bar {
+      background: rgba(255, 255, 255, 0.98);
+      border-bottom: 2px solid #cbd5e1;
+    }
+
+    body.outdoor-mode .title-row h1 {
+      color: #047857;
+    }
+
+    body.outdoor-mode .badge-domain {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    body.outdoor-mode .btn-head-toggle,
+    body.outdoor-mode .btn-lock-nav {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .kpi-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    body.outdoor-mode .kpi-val {
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .kpi-lbl {
+      color: #475569;
+    }
+
+    body.outdoor-mode .progress-track {
+      background: #cbd5e1;
+    }
+
+    body.outdoor-mode .tab-btn {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    body.outdoor-mode .tab-btn.active {
+      background: #047857;
+      color: #ffffff;
+      border-color: #059669;
+    }
+
+    body.outdoor-mode .search-input,
+    body.outdoor-mode .select-dropdown {
+      background: #ffffff;
+      border: 1.5px solid #94a3b8;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .customer-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
+    body.outdoor-mode .card-name {
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .card-nominal {
+      color: #b45309;
+      background: #fef3c7;
+      border-color: #fde68a;
+    }
+
+    body.outdoor-mode .meta-tag {
+      background: #f1f5f9;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+
+    body.outdoor-mode .meta-tag.zona {
+      color: #1d4ed8;
+      border-color: #93c5fd;
+    }
+
+    body.outdoor-mode .problem-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left-width: 4px;
+    }
+
+    body.outdoor-mode .problem-title {
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .problem-desc {
+      color: #334155;
+    }
+
+    body.outdoor-mode .card-address {
+      background: #f8fafc;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+    }
+
+    body.outdoor-mode .neighbor-box {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    body.outdoor-mode .neighbor-item {
+      border-bottom-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .neighbor-header {
+      color: #475569;
+    }
+
+    body.outdoor-mode .status-btn {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    body.outdoor-mode .status-btn.btn-survei-spec {
+      border-color: #fca5a5;
+      color: #b91c1c;
+    }
+
+    body.outdoor-mode .status-btn.active-belum { background: #64748b; color: #fff; border-color: #475569; }
+    body.outdoor-mode .status-btn.active-chat { background: #0284c7; color: #fff; border-color: #0369a1; }
+    body.outdoor-mode .status-btn.active-janji { background: #d97706; color: #fff; border-color: #b45309; }
+    body.outdoor-mode .status-btn.active-lunas { background: #047857; color: #fff; border-color: #065f46; }
+    body.outdoor-mode .status-btn.active-update { background: #7c3aed; color: #fff; border-color: #6d28d9; }
+    body.outdoor-mode .status-btn.active-survei { background: #dc2626; color: #fff; border-color: #b91c1c; }
+    body.outdoor-mode .status-btn.active-salah { background: #7f1d1d; color: #fff; border-color: #991b1b; }
+
+    body.outdoor-mode .note-input {
+      background: #ffffff;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .btn-jump-next {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0284c7;
+    }
+
+    body.outdoor-mode .chip-btn {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    body.outdoor-mode .chip-btn:active {
+      background: #e2e8f0;
+    }
+
+    body.outdoor-mode .edit-panel {
+      background: #f8fafc;
+      border-color: #c084fc;
+    }
+
+    body.outdoor-mode .form-input {
+      background: #ffffff;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    body.outdoor-mode .bottom-bar {
+      background: #ffffff;
+      border-top: 2px solid #cbd5e1;
+    }
+
+    body.outdoor-mode .btn-export {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       20%, 60% { transform: translateX(-8px); }
@@ -786,9 +1056,10 @@
   <header class="header-bar">
     <div class="title-row">
       <h1>🛠️ ALAT KERJA FOLLOW-UP</h1>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <a href="https://upsheru.com" target="_blank" class="badge-domain">🌐 upsheru.com/followup</a>
-        <button type="button" class="btn-lock-nav" onclick="lockApp()" title="Kunci Akses">🔒 Kunci</button>
+      <div style="display:flex; align-items:center; gap:5px;">
+        <button type="button" class="btn-head-toggle" id="btnThemeToggle" onclick="toggleTheme()" title="Mode Lapangan Terang (Siang Terik)">☀️ Siang</button>
+        <button type="button" class="btn-head-toggle" id="btnKpiToggle" onclick="toggleKpiHeader()" title="Ringkas / Tampilkan Detail KPI">▾ Ringkas</button>
+        <button type="button" class="btn-lock-nav" onclick="lockApp()" title="Kunci Akses">🔒</button>
       </div>
     </div>
 
@@ -799,12 +1070,12 @@
         <div class="kpi-lbl">Selesai</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-val" id="kpi-persen">0%</div>
-        <div class="kpi-lbl">Progres</div>
-      </div>
-      <div class="kpi-card">
         <div class="kpi-val" id="kpi-nominal">Rp 0</div>
         <div class="kpi-lbl">Tertagih</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val" id="kpi-survei" style="color: #f87171;">0 Target</div>
+        <div class="kpi-lbl">Perlu Survei</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-val" id="kpi-masalah">0 / 62</div>
@@ -836,11 +1107,12 @@
         <select id="filterStatus" class="select-dropdown" onchange="applyFilters()">
           <option value="ALL">Semua Status Lapangan</option>
           <option value="belum">⚪ Belum Dikunjungi</option>
-          <option value="chat">🔵 Chat WA Terkirim</option>
-          <option value="janji">🟡 Janji Bayar</option>
           <option value="lunas">🟢 Lunas / Bayar</option>
+          <option value="janji">🟡 Janji Bayar</option>
           <option value="update">🟣 Nomor Diperbarui</option>
+          <option value="survei">🚨 Jadwal Survei Fisik</option>
           <option value="salah">🔴 Tutup / Pindah / Tolak</option>
+          <option value="chat">🔵 Chat WA Terkirim</option>
         </select>
       </div>
     </div>
@@ -1009,12 +1281,128 @@
     return userState[id]?.edit || null;
   }
 
+  function toggleTheme() {
+    const isOutdoor = document.body.classList.toggle('outdoor-mode');
+    const btn = document.getElementById('btnThemeToggle');
+    if (isOutdoor) {
+      localStorage.setItem('UPSHERU_THEME', 'outdoor');
+      if (btn) btn.innerHTML = '🌙 Malam';
+      showToast('☀️ Mode Lapangan Terang (Kontras Tinggi)');
+    } else {
+      localStorage.setItem('UPSHERU_THEME', 'dark');
+      if (btn) btn.innerHTML = '☀️ Siang';
+      showToast('🌙 Mode Gelap Aktif');
+    }
+  }
+
+  function initTheme() {
+    const saved = localStorage.getItem('UPSHERU_THEME');
+    const btn = document.getElementById('btnThemeToggle');
+    if (saved === 'outdoor') {
+      document.body.classList.add('outdoor-mode');
+      if (btn) btn.innerHTML = '🌙 Malam';
+    } else {
+      document.body.classList.remove('outdoor-mode');
+      if (btn) btn.innerHTML = '☀️ Siang';
+    }
+  }
+
+  function toggleKpiHeader() {
+    const kpiGrid = document.querySelector('.kpi-grid');
+    const progressTrack = document.querySelector('.progress-track');
+    const btn = document.getElementById('btnKpiToggle');
+    if (!kpiGrid) return;
+    const isCollapsed = kpiGrid.classList.toggle('collapsed');
+    if (progressTrack) progressTrack.classList.toggle('collapsed', isCollapsed);
+
+    if (isCollapsed) {
+      localStorage.setItem('UPSHERU_KPI_COLLAPSED', '1');
+      if (btn) btn.innerHTML = '▴ Buka KPI';
+      showToast('Header diringkas (+85px layar)');
+    } else {
+      localStorage.setItem('UPSHERU_KPI_COLLAPSED', '0');
+      if (btn) btn.innerHTML = '▾ Ringkas';
+    }
+  }
+
+  function initKpiHeader() {
+    const saved = localStorage.getItem('UPSHERU_KPI_COLLAPSED');
+    const kpiGrid = document.querySelector('.kpi-grid');
+    const progressTrack = document.querySelector('.progress-track');
+    const btn = document.getElementById('btnKpiToggle');
+    if (saved === '1') {
+      if (kpiGrid) kpiGrid.classList.add('collapsed');
+      if (progressTrack) progressTrack.classList.add('collapsed');
+      if (btn) btn.innerHTML = '▴ Buka KPI';
+    }
+  }
+
+  function jumpToNextTarget(currentId) {
+    const cards = Array.from(document.querySelectorAll('.customer-card'));
+    if (cards.length === 0) return;
+
+    const currentIndex = cards.findIndex(c => c.id === 'card-' + currentId);
+    let nextCard = null;
+
+    for (let i = currentIndex + 1; i < cards.length; i++) {
+      const cid = cards[i].id.replace('card-', '');
+      if (getStatus(cid) === 'belum') {
+        nextCard = cards[i];
+        break;
+      }
+    }
+
+    if (!nextCard) {
+      for (let i = 0; i <= currentIndex; i++) {
+        const cid = cards[i].id.replace('card-', '');
+        if (getStatus(cid) === 'belum') {
+          nextCard = cards[i];
+          break;
+        }
+      }
+    }
+
+    if (nextCard) {
+      nextCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      nextCard.classList.remove('card-jump-highlight');
+      void nextCard.offsetWidth;
+      nextCard.classList.add('card-jump-highlight');
+      showToast('⏭️ Beralih ke target berikutnya');
+    } else {
+      showToast('🎉 Semua warga pada filter ini sudah dikerjakan!');
+    }
+  }
+
+  function updateCardDOM(id, newStatus) {
+    const card = document.getElementById('card-' + id);
+    if (!card) return;
+
+    card.classList.remove('status-lunas', 'status-janji', 'status-chat', 'status-update', 'status-survei', 'status-salah');
+    if (newStatus !== 'belum') {
+      card.classList.add('status-' + newStatus);
+    }
+
+    card.querySelectorAll('.status-btn').forEach(btn => {
+      btn.classList.remove('active-lunas', 'active-janji', 'active-chat', 'active-update', 'active-survei', 'active-salah', 'active-belum');
+    });
+    const activeBtn = card.querySelector('.status-btn[data-status="' + newStatus + '"]');
+    if (activeBtn) {
+      activeBtn.classList.add('active-' + newStatus);
+    }
+  }
+
   function setStatus(id, newStatus) {
     if (!userState[id]) userState[id] = {};
     userState[id].status = newStatus;
     userState[id].updatedAt = new Date().toISOString();
     saveState();
-    renderCards();
+
+    const selStatus = document.getElementById('filterStatus').value;
+    if (selStatus !== 'ALL') {
+      renderCards();
+    } else {
+      updateCardDOM(id, newStatus);
+    }
   }
 
   function setNote(id, noteText) {
@@ -1104,12 +1492,14 @@
     let selesaiCount = 0;
     let uangTertagih = 0;
     let masalahFixed = 0;
+    let surveiCount = 0;
     const totalCount = rawCustomers.length;
 
     rawCustomers.forEach(c => {
       const s = getStatus(c.id);
       if (s !== 'belum') selesaiCount++;
       if (s === 'lunas') uangTertagih += (c.nominal || 0);
+      if (s === 'survei') surveiCount++;
 
       // Kategori masalah utama (Centang 1, Belum Chat, Ghosting)
       if (['centang1', 'belum_chat', 'ghosting'].includes(c.catCode)) {
@@ -1118,11 +1508,17 @@
     });
 
     const pct = Math.round((selesaiCount / totalCount) * 100);
-    document.getElementById('kpi-selesai').textContent = `${selesaiCount} / ${totalCount}`;
-    document.getElementById('kpi-persen').textContent = `${pct}%`;
-    document.getElementById('kpi-nominal').textContent = 'Rp ' + uangTertagih.toLocaleString('id-ID');
-    document.getElementById('kpi-masalah').textContent = `${masalahFixed} / 62`;
-    document.getElementById('progress-fill').style.width = pct + '%';
+    const selesaiEl = document.getElementById('kpi-selesai');
+    const nominalEl = document.getElementById('kpi-nominal');
+    const surveiEl = document.getElementById('kpi-survei');
+    const masalahEl = document.getElementById('kpi-masalah');
+    const progressEl = document.getElementById('progress-fill');
+
+    if (selesaiEl) selesaiEl.textContent = `${selesaiCount} / ${totalCount}`;
+    if (nominalEl) nominalEl.textContent = 'Rp ' + uangTertagih.toLocaleString('id-ID');
+    if (surveiEl) surveiEl.textContent = `${surveiCount} Target`;
+    if (masalahEl) masalahEl.textContent = `${masalahFixed} / 62`;
+    if (progressEl) progressEl.style.width = pct + '%';
   }
 
   function applyFilters() {
@@ -1164,6 +1560,7 @@
       else if (st === 'janji') cardClass += ' status-janji';
       else if (st === 'chat') cardClass += ' status-chat';
       else if (st === 'update') cardClass += ' status-update';
+      else if (st === 'survei') cardClass += ' status-survei';
       else if (st === 'salah') cardClass += ' status-salah';
 
       const activePhone = edit && edit.phone ? edit.phone : c.phone;
@@ -1262,23 +1659,29 @@
           <div style="font-size:10px; color:#64748b; margin-top:6px; margin-bottom:2px;">Preset Catatan Cepat:</div>
           <div class="quick-chips-row">
             <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Rumah Kosong')">+ Rumah Kosong</span>
-            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Nomor Sudah Ganti')">+ No. Ganti</span>
+            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'No. HP Mati / Centang 1')">+ No. Mati</span>
             <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Janji Bayar 3 Hari')">+ Janji 3 Hari</span>
-            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Uang Dititip Tetangga')">+ Titip Tetangga</span>
-            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Minta Jemput Sampah')">+ Komplain Jemput</span>
+            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Titip Bayar Tetangga')">+ Titip Tetangga</span>
+            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Perlu Cek Fisik Lapangan')">+ Cek Fisik</span>
+            <span class="chip-btn" onclick="appendQuickChip(${c.id}, 'Warga Sudah Pindah')">+ Pindah</span>
           </div>
 
-          <!-- Status Selector -->
+          <!-- Status Selector (2-Baris Ergonomis Jempol) -->
           <div class="status-group">
-            <button class="status-btn ${st === 'belum' ? 'active-belum' : ''}" onclick="setStatus(${c.id}, 'belum')">Belum</button>
-            <button class="status-btn ${st === 'chat' ? 'active-chat' : ''}" onclick="setStatus(${c.id}, 'chat')">Chat WA</button>
-            <button class="status-btn ${st === 'janji' ? 'active-janji' : ''}" onclick="setStatus(${c.id}, 'janji')">Janji</button>
-            <button class="status-btn ${st === 'lunas' ? 'active-lunas' : ''}" onclick="setStatus(${c.id}, 'lunas')">LUNAS</button>
-            <button class="status-btn ${st === 'update' ? 'active-update' : ''}" onclick="setStatus(${c.id}, 'update')">No. Baru</button>
-            <button class="status-btn ${st === 'salah' ? 'active-salah' : ''}" onclick="setStatus(${c.id}, 'salah')">Salah/Tutup</button>
+            <button type="button" class="status-btn ${st === 'lunas' ? 'active-lunas' : ''}" data-status="lunas" onclick="setStatus(${c.id}, 'lunas')">🟢 LUNAS</button>
+            <button type="button" class="status-btn ${st === 'janji' ? 'active-janji' : ''}" data-status="janji" onclick="setStatus(${c.id}, 'janji')">🟡 Janji Bayar</button>
+            <button type="button" class="status-btn ${st === 'update' ? 'active-update' : ''}" data-status="update" onclick="setStatus(${c.id}, 'update')">🟣 No. Baru</button>
+            <button type="button" class="status-btn btn-survei-spec ${st === 'survei' ? 'active-survei' : ''}" data-status="survei" onclick="setStatus(${c.id}, 'survei')">🚨 JADWAL SURVEI</button>
+            <button type="button" class="status-btn ${st === 'salah' ? 'active-salah' : ''}" data-status="salah" onclick="setStatus(${c.id}, 'salah')">🔴 Tutup/Pindah</button>
+            <button type="button" class="status-btn ${st === 'belum' ? 'active-belum' : ''}" data-status="belum" onclick="setStatus(${c.id}, 'belum')">⚪ Belum</button>
           </div>
 
-          <input type="text" class="note-input" placeholder="Ketik catatan tindak lanjut..." value="${escapeHtml(note)}" onchange="setNote(${c.id}, this.value)">
+          <div class="card-footer-actions">
+            <input type="text" class="note-input" placeholder="Ketik catatan tindak lanjut..." value="${escapeHtml(note)}" onchange="setNote(${c.id}, this.value)">
+            <button type="button" class="btn-jump-next" onclick="jumpToNextTarget(${c.id})" title="Lanjut ke warga berikutnya yang belum diproses">
+              ⏭️ Lanjut
+            </button>
+          </div>
         </div>
       `;
     }).join('');
@@ -1330,6 +1733,7 @@
     let countJanji = 0;
     let countChat = 0;
     let countUpdate = 0;
+    let countSurvei = 0;
     let countSalah = 0;
     let countBelum = 0;
 
@@ -1352,6 +1756,9 @@
       } else if (s === 'update') {
         countUpdate++;
         details.push(`🟣 ${c.nama}${editStr}${noteStr}`);
+      } else if (s === 'survei') {
+        countSurvei++;
+        details.push(`🚨 ${c.nama} - [JADWAL SURVEI LAPANGAN]${noteStr}`);
       } else if (s === 'chat') {
         countChat++;
         details.push(`🔵 ${c.nama} - [CHAT DIKIRIM]${noteStr}`);
@@ -1369,14 +1776,15 @@
 📅 Waktu: ${nowStr}
 🌐 Portal: https://upsheru.com/followup
 
-📈 *RINGKASAN CAPAIAN:*
+📈 *RINGKASAN CAPAIAN LAPANGAN:*
 • Total Pelanggan: 197 Target (Rp 11.315.000)
-• ✅ LUNAS       : ${countLunas} warga (Rp ${totalLunas.toLocaleString('id-ID')})
-• 🟡 Janji Bayar : ${countJanji} warga
-• 🟣 Nomor Baru  : ${countUpdate} nomor terkoreksi
-• 🔵 Chat WA     : ${countChat} warga
-• ❌ Salah/Tutup : ${countSalah} warga
-• ⚪ Belum       : ${countBelum} warga
+• ✅ LUNAS         : ${countLunas} warga (Rp ${totalLunas.toLocaleString('id-ID')})
+• 🟡 Janji Bayar   : ${countJanji} warga
+• 🟣 Nomor Baru    : ${countUpdate} nomor terkoreksi
+• 🚨 JADWAL SURVEI : ${countSurvei} warga (Perlu cek fisik/tetangga)
+• 🔵 Chat WA       : ${countChat} warga
+• ❌ Salah/Tutup   : ${countSalah} warga
+• ⚪ Belum         : ${countBelum} warga
 
 📝 *DETAIL CATATAN LAPANGAN:*
 ${details.length > 0 ? details.slice(0, 30).join('\n') + (details.length > 30 ? `\n...(dan ${details.length - 30} lainnya)` : '') : '(Belum ada data follow-up baru)'}
@@ -1411,6 +1819,8 @@ Laporan dibuat otomatis via Alat Kerja Lapangan UPS HERU.`;
   }
 
   function initApp() {
+    initTheme();
+    initKpiHeader();
     populateZonaFilter();
     updateKPI();
     renderCards();
