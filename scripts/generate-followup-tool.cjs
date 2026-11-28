@@ -87,6 +87,42 @@ function generateHtml(customers) {
       text-decoration: none;
     }
 
+    .badge-sync {
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+
+    .badge-sync.synced {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid #059669;
+    }
+
+    .badge-sync.saving {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid #d97706;
+    }
+
+    .badge-sync.offline {
+      background: rgba(100, 116, 139, 0.2);
+      color: #94a3b8;
+      border: 1px solid #475569;
+    }
+
+    .badge-sync.error {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid #dc2626;
+    }
+
     /* KPI Summary */
     .kpi-grid {
       display: grid;
@@ -837,6 +873,30 @@ function generateHtml(customers) {
       border-color: #a7f3d0;
     }
 
+    body.outdoor-mode .badge-sync.synced {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+
+    body.outdoor-mode .badge-sync.saving {
+      background: #fef3c7;
+      color: #b45309;
+      border-color: #fde68a;
+    }
+
+    body.outdoor-mode .badge-sync.offline {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+
+    body.outdoor-mode .badge-sync.error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+
     body.outdoor-mode .btn-head-toggle,
     body.outdoor-mode .btn-lock-nav {
       background: #f1f5f9;
@@ -1065,6 +1125,7 @@ function generateHtml(customers) {
     <div class="title-row">
       <h1>🛠️ ALAT KERJA FOLLOW-UP</h1>
       <div style="display:flex; align-items:center; gap:5px;">
+        <span id="syncBadge" class="badge-sync synced" title="Status Cloud Server">☁️ Cloud Aktif</span>
         <button type="button" class="btn-head-toggle" id="btnThemeToggle" onclick="toggleTheme()" title="Mode Lapangan Terang (Siang Terik)">☀️ Siang</button>
         <button type="button" class="btn-head-toggle" id="btnKpiToggle" onclick="toggleKpiHeader()" title="Ringkas / Tampilkan Detail KPI">▾ Ringkas</button>
         <button type="button" class="btn-lock-nav" onclick="lockApp()" title="Kunci Akses">🔒</button>
@@ -1136,7 +1197,7 @@ function generateHtml(customers) {
 
   <!-- Bottom Navigation -->
   <footer class="bottom-bar">
-    <button class="btn-bar btn-sync" onclick="syncToServer()">
+    <button class="btn-bar btn-sync" id="btnSyncBottom" onclick="syncToServer()">
       ☁️ Sinkron Server
     </button>
     <button class="btn-bar btn-wa-report" onclick="copyWhatsAppReport()">
@@ -1267,14 +1328,90 @@ function generateHtml(customers) {
   }
 
   let userState = loadState();
+  let syncDebounceTimer = null;
 
-  function saveState() {
+  function setSyncBadge(text, type) {
+    const el = document.getElementById('syncBadge');
+    if (el) {
+      el.className = 'badge-sync ' + type;
+      el.innerHTML = text;
+    }
+  }
+
+  function queueBackgroundSync(debounceMs = 500) {
+    setSyncBadge('⏳ Menyimpan...', 'saving');
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(function() {
+      doBackgroundSync();
+    }, debounceMs);
+  }
+
+  async function doBackgroundSync() {
+    try {
+      const res = await fetch(API_SYNC_URL, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-followup-pin': '2026'
+        },
+        body: JSON.stringify({ updates: userState, pin: '2026' })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        setSyncBadge('🟢 Cloud Aktif', 'synced');
+        const btn = document.getElementById('btnSyncBottom');
+        if (btn) btn.innerHTML = '☁️ Sinkron (' + data.count + ')';
+      } else {
+        setSyncBadge('⚠️ Gagal Cloud', 'error');
+      }
+    } catch (err) {
+      setSyncBadge('☁️ HP Offline', 'offline');
+    }
+  }
+
+  async function fetchServerState() {
+    setSyncBadge('⏳ Sinkron Cloud...', 'saving');
+    try {
+      const res = await fetch(API_SYNC_URL + '?pin=2026');
+      if (!res.ok) throw new Error('Gagal menghubungi server');
+      const data = await res.json();
+      if (data && data.success && data.updates) {
+        const serverUpdates = data.updates;
+        let hasChanges = false;
+        for (const cid in serverUpdates) {
+          const sItem = serverUpdates[cid];
+          const lItem = userState[cid];
+          if (!lItem || !lItem.updatedAt || (sItem.updatedAt && new Date(sItem.updatedAt) >= new Date(lItem.updatedAt))) {
+            userState[cid] = sItem;
+            hasChanges = true;
+          }
+        }
+        if (hasChanges) {
+          saveState(true);
+          renderCards();
+        }
+        setSyncBadge('🟢 Cloud Aktif', 'synced');
+        const btn = document.getElementById('btnSyncBottom');
+        if (btn) btn.innerHTML = '☁️ Sinkron (' + data.count + ')';
+        showToast('☁️ Data cloud termuat (' + data.count + ' tersinkron)');
+      } else {
+        setSyncBadge('🟢 Cloud Siap', 'synced');
+      }
+    } catch (err) {
+      setSyncBadge('☁️ Mode Lokal', 'offline');
+    }
+  }
+
+  function saveState(skipAutoSync) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(userState));
     } catch (e) {
       console.error(e);
     }
     updateKPI();
+    if (!skipAutoSync) {
+      queueBackgroundSync(500);
+    }
   }
 
   function getStatus(id) {
@@ -1715,6 +1852,7 @@ function generateHtml(customers) {
 
   async function syncToServer() {
     showToast('☁️ Menyinkronkan ke server upsheru.com...');
+    setSyncBadge('⏳ Sinkron Cloud...', 'saving');
     try {
       const res = await fetch(API_SYNC_URL, {
         method: 'POST',
@@ -1726,11 +1864,16 @@ function generateHtml(customers) {
       });
       const data = await res.json();
       if (data.success) {
+        setSyncBadge('🟢 Cloud Aktif', 'synced');
+        const btn = document.getElementById('btnSyncBottom');
+        if (btn) btn.innerHTML = '☁️ Sinkron (' + data.count + ')';
         showToast('✅ Berhasil disinkronkan (' + data.count + ' data)!');
       } else {
+        setSyncBadge('⚠️ Gagal Cloud', 'error');
         showToast('⚠️ Gagal: ' + (data.error || 'Server tidak merespon'));
       }
     } catch (err) {
+      setSyncBadge('☁️ HP Offline', 'offline');
       showToast('⚠️ Offline: Data tetap aman tersimpan di HP!');
     }
   }
@@ -1832,6 +1975,7 @@ Laporan dibuat otomatis via Alat Kerja Lapangan UPS HERU.\`;
     populateZonaFilter();
     updateKPI();
     renderCards();
+    fetchServerState();
   }
 
   // Check auth state on load
