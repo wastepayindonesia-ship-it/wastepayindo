@@ -85,7 +85,7 @@ export default function LiveActivityCard({
 
     async function loadData() {
       try {
-        const res = await fetch("/api/public/live-activity", {
+        const res = await fetch("/api/publik/live-activity", {
           next: { revalidate: 30 },
         });
         if (!res.ok) return;

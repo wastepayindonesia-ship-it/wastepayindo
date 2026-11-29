@@ -609,6 +609,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   if (
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/publik") ||
+    pathname.startsWith("/api/public") ||
     pathname.startsWith("/api/mobile") ||
     pathname.startsWith("/api/marketplace") ||
     pathname.startsWith("/api/pickup") ||
