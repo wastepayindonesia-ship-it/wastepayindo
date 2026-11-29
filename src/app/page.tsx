@@ -28,7 +28,7 @@ import JsonLd from "@/components/JsonLd";
 import PublicNavbar from "@/components/PublicNavbar";
 import PublicFooter from "@/components/PublicFooter";
 import MobileBottomNav from "@/components/mobile/MobileBottomNav";
-import CivicHeroWidget from "@/components/CivicHeroWidget";
+import LiveActivityCard from "@/components/landing/LiveActivityCard";
 import { generateLocalBusinessJsonLd } from "@/lib/seo";
 import { DEFAULT_ARTIKEL, getArticleCoverImage, cleanArticleSnippet } from "@/lib/default-articles";
 import ArticleImage from "@/components/ArticleImage";
@@ -294,9 +294,9 @@ export default async function LandingPage() {
               </div>
             </div>
 
-            {/* Right Column: Interactive Console (5 cols) */}
+            {/* Right Column: Live Activity Feed (5 cols) */}
             <div className="md:col-span-5">
-              <CivicHeroWidget brandName={brandName} whatsappDigits={whatsappDigits} />
+              <LiveActivityCard brandName={brandName} />
             </div>
           </div>
 
