@@ -17,9 +17,102 @@
 import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
-import { relokasiPembayaranSalahAlokasi } from "./relokasi-pembayaran-suripto.mjs";
 
 const { Pool } = pg;
+
+export async function relokasiPembayaranSalahAlokasi(client) {
+  console.log("🔍 Memeriksa tagihan salah alokasi (Desember lunas tapi November belum lunas)...");
+
+  const queryCari = `
+    SELECT 
+      p.id as "pelangganId",
+      p."kodePelanggan",
+      p.nama as "pelangganNama",
+      des.id as "tagihanDesId",
+      des."noInvoice" as "invoiceDes",
+      des.jumlah as "jumlahDes",
+      des."tanggalLunas" as "tglLunasDes",
+      nov.id as "tagihanNovId",
+      nov."noInvoice" as "invoiceNov",
+      nov.jumlah as "jumlahNov",
+      nov.status as "statusNov",
+      pb.id as "pembayaranId",
+      pb.jumlah as "jumlahBayar",
+      pb.metode,
+      pb.tanggal as "tglBayar"
+    FROM "Tagihan" des
+    JOIN "Tagihan" nov 
+      ON nov."pelangganId" = des."pelangganId" 
+     AND nov.bulan = 11 AND nov.tahun = 2026
+     AND nov."deletedAt" IS NULL
+     AND nov.status IN ('belum_bayar', 'tunggakan')
+    JOIN "Pelanggan" p ON p.id = des."pelangganId" AND p."deletedAt" IS NULL
+    LEFT JOIN "Pembayaran" pb 
+      ON pb."tagihanId" = des.id 
+     AND pb.status = 'terverifikasi'
+    WHERE des.bulan = 12 AND des.tahun = 2026
+      AND des."deletedAt" IS NULL
+      AND des.status = 'lunas';
+  `;
+
+  const res = await client.query(queryCari);
+  if (res.rows.length === 0) {
+    console.log("✓ Tidak ditemukan anomali salah alokasi tagihan (semua data konsisten).");
+    return { corrected: 0 };
+  }
+
+  console.log(`⚠️ Ditemukan ${res.rows.length} kasus salah alokasi tagihan:`);
+  for (const row of res.rows) {
+    console.log(`  - Pelanggan: ${row.pelangganNama} (${row.kodePelanggan})`);
+    console.log(`    Tagihan Des (${row.invoiceDes}): Lunas -> kembalikan ke belum_bayar`);
+    console.log(`    Tagihan Nov (${row.invoiceNov}): ${row.statusNov} -> ubah menjadi Lunas`);
+    if (row.pembayaranId) {
+      console.log(`    Pembayaran ID #${row.pembayaranId} (${row.metode}, Rp ${row.jumlahBayar}): pindahkan ke Tagihan Nov`);
+    }
+
+    await client.query("BEGIN");
+    try {
+      if (row.pembayaranId) {
+        await client.query(
+          `UPDATE "Pembayaran" 
+           SET "tagihanId" = $1, 
+               "catatan" = COALESCE("catatan", '') || ' [Relokasi otomatis: dipindahkan dari tagihan 12/2026 ke 11/2026]',
+               "updatedAt" = NOW()
+           WHERE id = $2`,
+          [row.tagihanNovId, row.pembayaranId]
+        );
+      }
+
+      const tglLunas = row.tglLunasDes || row.tglBayar || new Date();
+      await client.query(
+        `UPDATE "Tagihan" 
+         SET status = 'lunas', 
+             "tanggalLunas" = $1, 
+             "updatedAt" = NOW()
+         WHERE id = $2`,
+        [tglLunas, row.tagihanNovId]
+      );
+
+      await client.query(
+        `UPDATE "Tagihan" 
+         SET status = 'belum_bayar', 
+             "tanggalLunas" = NULL, 
+             "updatedAt" = NOW()
+         WHERE id = $1`,
+        [row.tagihanDesId]
+      );
+
+      await client.query("COMMIT");
+      console.log(`    ✓ Berhasil merelokasi tagihan untuk ${row.pelangganNama}!`);
+    } catch (err) {
+      await client.query("ROLLBACK");
+      console.error(`    ❌ Gagal merelokasi untuk ${row.pelangganNama}:`, err.message);
+      throw err;
+    }
+  }
+
+  return { corrected: res.rows.length };
+}
 
 // Muat .env secara manual bila dijalankan di luar docker compose
 if (!process.env.DATABASE_URL) {
