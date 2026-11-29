@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/audit-semua-pelanggan-bermasalah.mjs'
       - 'scripts/audit-wa-pelanggan-bermasalah.mjs'
       - 'scripts/analisa-tunggakan-nov2026.mjs'
       - 'scripts/cek-tagihan-november.mjs'
@@ -32,4 +33,4 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          node scripts/audit-wa-pelanggan-bermasalah.mjs
+          node scripts/audit-semua-pelanggan-bermasalah.mjs
