@@ -30,23 +30,23 @@ export async function generateMetadata(): Promise<Metadata> {
 const ALUR_DAFTAR = [
   {
     icon: <ClipboardEdit className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />,
-    judul: "Isi Formulir Online",
-    desc: "Lengkapi data diri dan lokasi penjemputan dalam 1 menit. 100% Gratis.",
+    judul: "Isi Formulir & Titik GPS",
+    desc: "Tentukan titik jemput sampah di peta & foto rumah. Gratis biaya daftar.",
   },
   {
     icon: <MapPin className="w-5 h-5 text-sky-700 dark:text-sky-400" />,
-    judul: "Pemetaan Rute",
-    desc: "Tim lapangan kami akan memverifikasi titik lokasi rumah Anda ke rute armada terdekat.",
+    judul: "Pemetaan Rute Armada",
+    desc: "Titik koordinat rumah dipetakan ke rute navigasi armada truk/motor pickup terdekat.",
   },
   {
     icon: <CheckCircle2 className="w-5 h-5 text-amber-700 dark:text-amber-400" />,
-    judul: "Terima ID Pelanggan",
-    desc: "Kode pelanggan resmi akan otomatis dikirimkan ke WhatsApp Anda.",
+    judul: "Invoice & Pembayaran",
+    desc: "Terima ID & tagihan di WA. Sistem 'bayar dulu baru angkut' via QRIS/Transfer.",
   },
   {
     icon: <Truck className="w-5 h-5 text-rose-700 dark:text-rose-400" />,
-    judul: "Pengangkutan Rutin",
-    desc: "Sampah mulai diangkut teratur. Anda bisa melacak truk kami langsung dari HP.",
+    judul: "Armada Menjemput",
+    desc: "Setelah pembayaran terverifikasi, armada langsung menjadwalkan penjemputan sampah rutin.",
   },
 ];
 

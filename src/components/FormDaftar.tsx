@@ -27,6 +27,8 @@ import {
   Users,
   Search,
   CheckSquare,
+  Truck,
+  CreditCard,
 } from "lucide-react";
 import { kompresGambar, ekstrakGpsFoto } from "@/lib/foto";
 
@@ -270,7 +272,7 @@ export default function FormDaftar({
     }
   }, [noTelepon, modePendaftar]);
 
-  // Reverse Geocoding helper
+  // Reverse Geocoding helper (Auto-fill Kecamatan, Kelurahan & Alamat dari Titik GPS)
   async function handleReverseGeocode(lat: number, lng: number) {
     setGeocodeLoading(true);
     setGeocodeSuggestion(null);
@@ -278,19 +280,39 @@ export default function FormDaftar({
       const res = await fetch(`/api/publik/reverse-geocode?lat=${lat}&lng=${lng}`);
       const data = await res.json();
       if (res.ok && data.ok) {
-        // Auto-match kecamatan & kelurahan jika ada di opsi wilayah
-        if (data.kecamatan && opsi?.wilayah) {
-          const kecMatch = opsi.wilayah.find((w) =>
-            w.kecamatan.toLowerCase().includes(data.kecamatan.toLowerCase()) ||
-            data.kecamatan.toLowerCase().includes(w.kecamatan.toLowerCase())
-          );
+        // 1. Coba cocokkan Kelurahan terlebih dahulu (karena kelurahan lebih spesifik & unik)
+        let matched = false;
+        if (data.kelurahan && opsi?.wilayah && opsi.wilayah.length > 0) {
+          const kelNorm = data.kelurahan.toLowerCase().trim();
+          for (const w of opsi.wilayah) {
+            const kMatch = w.kelurahan.find((k) => {
+              const item = k.toLowerCase().trim();
+              return item === kelNorm || item.includes(kelNorm) || kelNorm.includes(item);
+            });
+            if (kMatch) {
+              setKecamatan(w.kecamatan);
+              setKelurahan(kMatch);
+              matched = true;
+              break;
+            }
+          }
+        }
+
+        // 2. Jika kelurahan belum cocok, cocokkan berdasarkan nama Kecamatan
+        if (!matched && data.kecamatan && opsi?.wilayah && opsi.wilayah.length > 0) {
+          const kecNorm = data.kecamatan.toLowerCase().trim();
+          const kecMatch = opsi.wilayah.find((w) => {
+            const item = w.kecamatan.toLowerCase().trim();
+            return item === kecNorm || item.includes(kecNorm) || kecNorm.includes(item);
+          });
           if (kecMatch) {
             setKecamatan(kecMatch.kecamatan);
             if (data.kelurahan) {
-              const kelMatch = kecMatch.kelurahan.find((k) =>
-                k.toLowerCase().includes(data.kelurahan.toLowerCase()) ||
-                data.kelurahan.toLowerCase().includes(k.toLowerCase())
-              );
+              const kelNorm = data.kelurahan.toLowerCase().trim();
+              const kelMatch = kecMatch.kelurahan.find((k) => {
+                const item = k.toLowerCase().trim();
+                return item === kelNorm || item.includes(kelNorm) || kelNorm.includes(item);
+              });
               if (kelMatch) {
                 setKelurahan(kelMatch);
               }
@@ -298,7 +320,7 @@ export default function FormDaftar({
           }
         }
 
-        // Auto-fill alamat jika belum terisi, atau tampilkan suggestion jika sudah ada tulisan
+        // 3. Auto-fill alamat jalan jika belum diisi atau perbarui saran
         if (data.alamat) {
           if (!alamat.trim()) {
             setAlamat(data.alamat);
@@ -308,7 +330,7 @@ export default function FormDaftar({
         }
       }
     } catch {
-      // Abaikan error geocode opsional
+      // Abaikan error geocode opsional agar alur tetap mulus
     } finally {
       setGeocodeLoading(false);
     }
@@ -499,12 +521,23 @@ export default function FormDaftar({
       }
     }
 
+    // Validasi Wajib Titik Koordinat GPS Penjemputan
+    const hasGps = Boolean(gpsData && gpsData.lat && gpsData.lng && (gpsData.lat !== 0 || gpsData.lng !== 0));
+    if (!hasGps && (modePendaftar === "baru" || !dataPelangganLama?.latitude)) {
+      setPesan("Titik koordinat GPS penjemputan wajib ditentukan agar armada pickup dapat menjangkau titik sampah rumah Anda.");
+      if (typeof document !== "undefined") {
+        const el = document.getElementById("section-titik-kordinat");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
+
     if (!kecamatan || !kelurahan) {
-      setPesan("Silakan pilih kecamatan dan kelurahan penjemputan.");
+      setPesan("Silakan pilih atau pastikan kecamatan dan kelurahan penjemputan sudah terisi.");
       return;
     }
     if (!alamat || alamat.trim().length < 5) {
-      setPesan("Alamat penjemputan wajib diisi dengan jelas.");
+      setPesan("Alamat penjemputan wajib diisi dengan jelas (minimal nama jalan atau nomor rumah).");
       return;
     }
 
@@ -523,10 +556,10 @@ export default function FormDaftar({
       return;
     }
 
-    const finalLat = gpsData?.lat ?? -6.424838;
-    const finalLng = gpsData?.lng ?? 106.832667;
+    const finalLat = gpsData?.lat ?? (dataPelangganLama?.latitude ?? -6.424838);
+    const finalLng = gpsData?.lng ?? (dataPelangganLama?.longitude ?? 106.832667);
     const finalSumber = gpsData ? (koordinatSumber || "gps_perangkat") : "perkiraan_wilayah";
-    const finalAkurasi = gpsData?.acc ?? 500;
+    const finalAkurasi = gpsData?.acc ?? 10;
 
     setStatus("kirim");
     setPesan("");
@@ -605,8 +638,8 @@ export default function FormDaftar({
           </h3>
           <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
             {hasil.isUpdate
-              ? `Titik koordinat GPS dan foto rumah Anda telah berhasil diperbarui di sistem peta armada ${brandName}.`
-              : `Data penjemputan Anda telah masuk ke sistem operasional ${brandName}. Tim survei akan menghubungi WhatsApp Anda untuk konfirmasi jadwal armada.`}
+              ? `Titik koordinat GPS dan foto rumah Anda telah berhasil diperbarui di sistem peta navigasi armada ${brandName}.`
+              : `Pendaftaran berhasil diproses! Tagihan retribusi perdana akan dikirimkan ke WhatsApp Anda. Sesuai sistem "Bayar Dulu Baru Angkut", jadwal armada pickup langsung diaktifkan setelah pembayaran lunas.`}
           </p>
         </div>
 
@@ -727,6 +760,21 @@ export default function FormDaftar({
               <RefreshCw className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
               <span>Pelanggan Lama (Update)</span>
             </button>
+          </div>
+
+          {/* ── KETENTUAN LAYANAN: SISTEM BAYAR DULU BARU ANGKUT ── */}
+          <div className="bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/80 rounded-2xl p-3.5 sm:p-4 space-y-1.5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 shrink-0">
+                <CreditCard className="w-4 h-4" />
+              </span>
+              <h4 className="font-extrabold text-xs sm:text-sm text-amber-950 dark:text-amber-200">
+                Ketentuan Layanan: Sistem Bayar Dulu Baru Angkut
+              </h4>
+            </div>
+            <p className="text-xs text-amber-900/90 dark:text-amber-300/90 leading-relaxed pl-8">
+              Layanan retribusi menerapkan sistem pembayaran di awal periode. Setelah pendaftaran diverifikasi dan pembayaran tagihan perdana lunas (via QRIS / Transfer / Koordinator RT), armada pengangkut langsung dijadwalkan menjemput sampah rutin ke titik koordinat rumah Anda.
+            </p>
           </div>
         </div>
       )}
@@ -1001,24 +1049,151 @@ export default function FormDaftar({
       </div>
 
       {/* ══════════════════════════════════════════════════════════════════════
-          BAGIAN 2: TITIK JEMPUT, ALAMAT, PETA GPS & FOTO RUMAH
+          BAGIAN 2: LOKASI PENJEMPUTAN ARMADA, PETA GPS, ALAMAT & FOTO RUMAH
       ══════════════════════════════════════════════════════════════════════ */}
-      <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-zinc-800">
+      <div className="space-y-5 pt-4 border-t border-slate-100 dark:border-zinc-800">
         <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-zinc-800 pb-2.5">
           <span className="rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 flex items-center justify-center font-black w-6 h-6 text-xs">
             2
           </span>
           <h3 className="font-extrabold text-slate-800 dark:text-zinc-200 text-sm sm:text-base">
-            Alamat Penjemputan, Peta GPS &amp; Foto Depan Rumah
+            Lokasi Penjemputan Armada, Peta GPS &amp; Foto Depan Rumah
           </h3>
         </div>
 
-        {/* Kecamatan & Kelurahan */}
+        {/* ── 📍 1. TITIK LOKASI GPS & PETA INTERAKTIF (DI POSISI PERTAMA AGAR OTOMATIS ISI KEC/KEL/ALAMAT) ── */}
+        <div
+          id="section-titik-kordinat"
+          className={`rounded-2xl p-4 sm:p-5 space-y-3.5 transition-all border ${
+            !gpsData || !gpsData.lat || !gpsData.lng
+              ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-2 ring-amber-500/10"
+              : "bg-slate-50 dark:bg-zinc-800/40 border-emerald-300 dark:border-emerald-800"
+          }`}
+        >
+          <div className="flex items-center justify-between flex-wrap gap-1">
+            <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+              <span>
+                Titik Koordinat GPS Penjemputan <span className="text-rose-500 font-black">* (Wajib)</span>
+              </span>
+            </label>
+            <span
+              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                gpsData && gpsData.lat && gpsData.lng
+                  ? "text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700"
+                  : "text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950 border-amber-300 dark:border-amber-700"
+              }`}
+            >
+              {gpsData && gpsData.lat && gpsData.lng ? "✓ Titik Terkunci" : "Wajib Ditentukan"}
+            </span>
+          </div>
+
+          {/* Penjelasan Keperluan Armada Truk / Motor Pickup */}
+          <div className="p-3 sm:p-3.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 flex items-start gap-2.5">
+            <Truck className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-extrabold text-emerald-900 dark:text-emerald-300">
+                Keperluan Rute Armada Pengangkut
+              </p>
+              <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+                Titik koordinat GPS wajib ditentukan dengan tepat agar armada motor/truk sampah kami dapat langsung menuju lokasi tempat/tong sampah depan rumah Anda tanpa tersasar atau terlewat.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {/* Tombol Ambil GPS */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={getGps}
+                disabled={gpsLoading}
+                className="w-full border border-emerald-400 dark:border-emerald-600 rounded-xl font-black flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white shadow-md transition-all disabled:opacity-50 min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
+              >
+                <MapPin className={`w-4 h-4 shrink-0 ${gpsLoading ? "animate-bounce" : ""}`} />
+                <span>{gpsLoading ? "Mengambil Sinyal GPS…" : "🛰️ Ambil Titik GPS Saya (Otomatis Isi Wilayah)"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGpsData({ lat: -6.424838, lng: 106.832667, acc: 200 });
+                  setKoordinatSumber("manual");
+                  handleReverseGeocode(-6.424838, 106.832667);
+                }}
+                className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
+              >
+                <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <span>Tandai Manual di Peta</span>
+              </button>
+            </div>
+
+            {gpsDenied && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <p>
+                  Izin GPS browser belum aktif. Anda dapat langsung <strong>mengetuk titik pada peta di bawah</strong> tepat di depan rumah Anda.
+                </p>
+              </div>
+            )}
+
+            {/* Peta Satelit Interaktif */}
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden shadow-sm">
+              <PetaLokasi
+                latitude={gpsData?.lat ?? null}
+                longitude={gpsData?.lng ?? null}
+                onChange={(lat, lng) => {
+                  setGpsData((prev) => ({ lat, lng, acc: prev?.acc ?? 10 }));
+                  setKoordinatSumber("manual");
+                  handleReverseGeocode(lat, lng);
+                }}
+                className="h-64 sm:h-72 w-full"
+              />
+            </div>
+
+            {/* Status Titik GPS & Deteksi Wilayah */}
+            {gpsData && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2 flex-wrap">
+                <div className="space-y-0.5">
+                  <p className="font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                    <span>Titik Lokasi Tersimpan</span>
+                  </p>
+                  <p className="font-mono text-emerald-700 dark:text-emerald-400">
+                    {gpsData.lat.toFixed(6)}, {gpsData.lng.toFixed(6)}
+                    {gpsData.acc > 0 && ` (Akurasi: ±${Math.round(gpsData.acc)}m)`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {geocodeLoading && (
+                    <span className="text-[11px] font-semibold text-emerald-700 animate-pulse flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      <span>Mendeteksi wilayah...</span>
+                    </span>
+                  )}
+                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-zinc-800 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700">
+                    {koordinatSumber === "gps_perangkat" ? "GPS Perangkat" : koordinatSumber === "exif_foto" ? "Kamera Foto" : "Sentuh Peta"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── 2. KECAMATAN & KELURAHAN (OTOMATIS TERISI DARI GPS DI ATAS) ── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1.5" htmlFor="d-kec">
-              Kecamatan <span className="text-rose-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-kec">
+                Kecamatan <span className="text-rose-500">*</span>
+              </label>
+              {kecamatan && (
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
+                  <Check className="w-3 h-3" />
+                  <span>Terpilih</span>
+                </span>
+              )}
+            </div>
             <select
               id="d-kec"
               required
@@ -1039,9 +1214,17 @@ export default function FormDaftar({
           </div>
 
           <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1.5" htmlFor="d-kel">
-              Kelurahan <span className="text-rose-500">*</span>
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-kel">
+                Kelurahan <span className="text-rose-500">*</span>
+              </label>
+              {kelurahan && (
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Dari GPS</span>
+                </span>
+              )}
+            </div>
             <select
               id="d-kel"
               required
@@ -1060,7 +1243,7 @@ export default function FormDaftar({
           </div>
         </div>
 
-        {/* Alamat Lengkap & Suggestion Geocode */}
+        {/* ── 3. ALAMAT LENGKAP & PATOKAN ── */}
         <div>
           <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
             <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-alamat">
@@ -1143,7 +1326,7 @@ export default function FormDaftar({
           </div>
         </div>
 
-        {/* ── 📸 UPLOAD / KAMERA FOTO DEPAN RUMAH (LANGSUNG TAMPIL & WAJIB) ── */}
+        {/* ── 📸 4. UPLOAD / KAMERA FOTO DEPAN RUMAH (WAJIB) ── */}
         <div
           id="section-foto-rumah"
           className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-all border ${
@@ -1208,7 +1391,7 @@ export default function FormDaftar({
                   <span>Foto Rumah Berhasil Disimpan</span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  Foto terkompresi otomatis dan siap digunakan tim penjemputan armada.
+                  Foto terkompresi otomatis dan siap digunakan tim armada untuk mengenali titik sampah.
                 </p>
                 <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
                   <button
@@ -1270,89 +1453,6 @@ export default function FormDaftar({
             </div>
           )}
         </div>
-
-        {/* ── 📍 TITIK LOKASI GPS & PETA INTERAKTIF (LANGSUNG TAMPIL) ── */}
-        <div className="bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-1">
-            <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              <span>Titik Koordinat GPS Penjemputan</span>
-            </label>
-            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-              Otomatis / Ketuk Peta
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {/* Tombol Ambil GPS */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={getGps}
-                disabled={gpsLoading}
-                className="w-full border border-emerald-400 dark:border-emerald-600 rounded-xl font-black flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white shadow-md transition-all disabled:opacity-50 min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
-              >
-                <MapPin className={`w-4 h-4 shrink-0 ${gpsLoading ? "animate-bounce" : ""}`} />
-                <span>{gpsLoading ? "Mengambil Sinyal GPS…" : "🛰️ Ambil Titik GPS Akurat HP"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setGpsData({ lat: -6.424838, lng: 106.832667, acc: 200 });
-                  setKoordinatSumber("manual");
-                  handleReverseGeocode(-6.424838, 106.832667);
-                }}
-                className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
-              >
-                <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                <span>Tandai Manual di Peta</span>
-              </button>
-            </div>
-
-            {gpsDenied && (
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <p>
-                  Izin GPS browser belum aktif. Anda dapat langsung <strong>mengetuk titik pada peta di bawah</strong> tepat di depan rumah Anda.
-                </p>
-              </div>
-            )}
-
-            {/* Peta Satelit Interaktif */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden shadow-sm">
-              <PetaLokasi
-                latitude={gpsData?.lat ?? null}
-                longitude={gpsData?.lng ?? null}
-                onChange={(lat, lng) => {
-                  setGpsData((prev) => ({ lat, lng, acc: prev?.acc ?? 10 }));
-                  setKoordinatSumber("manual");
-                  handleReverseGeocode(lat, lng);
-                }}
-                className="h-64 sm:h-72 w-full"
-              />
-            </div>
-
-            {/* Status Titik GPS */}
-            {gpsData && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2 flex-wrap">
-                <div className="space-y-0.5">
-                  <p className="font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                    <span>Titik Lokasi Tersimpan</span>
-                  </p>
-                  <p className="font-mono text-emerald-700 dark:text-emerald-400">
-                    {gpsData.lat.toFixed(6)}, {gpsData.lng.toFixed(6)}
-                    {gpsData.acc > 0 && ` (Akurasi: ±${Math.round(gpsData.acc)}m)`}
-                  </p>
-                </div>
-                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-zinc-800 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700">
-                  {koordinatSumber === "gps_perangkat" ? "GPS Perangkat" : koordinatSumber === "exif_foto" ? "Kamera Foto" : "Sentuh Peta"}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Honeypot Spam Protection */}
@@ -1383,7 +1483,7 @@ export default function FormDaftar({
       )}
 
       {/* ── TOMBOL SUBMIT UTAMA ── */}
-      <div className="pt-2">
+      <div className="pt-2 space-y-2">
         <button
           type="submit"
           disabled={status === "kirim" || (modePendaftar === "baru" && cekWaPesan?.waAktif === false)}
@@ -1401,11 +1501,16 @@ export default function FormDaftar({
             </>
           ) : (
             <>
-              <span>Daftar Layanan Sekarang (Bebas Biaya Awal)</span>
+              <span>Daftar Layanan (Sistem Bayar Dulu Baru Angkut)</span>
               <ArrowRight className="w-5 h-5" />
             </>
           )}
         </button>
+        {!isPetugas && modePendaftar === "baru" && (
+          <p className="text-center text-xs text-slate-500 dark:text-zinc-400 font-medium">
+            ℹ️ Bebas biaya formulir pendaftaran. Jadwal armada pengangkut aktif setelah pembayaran tagihan perdana lunas.
+          </p>
+        )}
       </div>
     </form>
   );

@@ -26,6 +26,7 @@ vi.mock("../src/lib/prisma", () => ({
 vi.mock("../src/lib/db-patch", () => ({
   ensureKolektifSchema: vi.fn().mockResolvedValue(true),
   ensureArmadaRuteSchema: vi.fn().mockResolvedValue(true),
+  ensureKesehatanSchema: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("../src/lib/audit", () => ({

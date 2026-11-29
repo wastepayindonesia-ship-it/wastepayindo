@@ -143,18 +143,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validasi Foto Rumah Wajib: tidak boleh dilewati
-    if (!fotoRumah && !isPelangganLama) {
-      return NextResponse.json(
-        { error: "Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah." },
-        { status: 400 }
-      );
-    }
-
     // Koordinat: gunakan input user jika valid, atau fallback ke titik pusat Kota Depok
     const latParsed = body.latitude != null ? parseFloat(String(body.latitude)) : NaN;
     const lngParsed = body.longitude != null ? parseFloat(String(body.longitude)) : NaN;
-    const hasValidGps = !Number.isNaN(latParsed) && !Number.isNaN(lngParsed);
+    const hasValidGps = !Number.isNaN(latParsed) && !Number.isNaN(lngParsed) && (latParsed !== 0 || lngParsed !== 0);
     const latitude = hasValidGps ? latParsed : -6.424838;
     const longitude = hasValidGps ? lngParsed : 106.832667;
     const koordinatSumber = body.koordinatSumber
@@ -292,7 +284,7 @@ export async function POST(request: Request) {
         ...tenantScope,
         OR: phoneCandidates.map((n) => ({ noTelepon: n })),
       },
-      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true, catatan: true, fotoRumah: true },
+      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true, catatan: true, fotoRumah: true, latitude: true, longitude: true },
     });
 
     let pelanggan;
@@ -302,6 +294,14 @@ export async function POST(request: Request) {
         if (!fotoRumah && !existingPelanggan.fotoRumah) {
           return NextResponse.json(
             { error: "Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah untuk melengkapi data." },
+            { status: 400 }
+          );
+        }
+
+        // Jika pelanggan lama belum memiliki titik GPS di database dan tidak menandai titik GPS baru
+        if (!hasValidGps && (!existingPelanggan.latitude || !existingPelanggan.longitude)) {
+          return NextResponse.json(
+            { error: "Titik koordinat GPS penjemputan wajib ditentukan agar armada dapat memperbarui titik lokasi jemput." },
             { status: 400 }
           );
         }

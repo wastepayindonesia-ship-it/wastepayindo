@@ -119,13 +119,15 @@ export async function GET(request: Request) {
     return k;
   });
 
-  const koordinator = koordinatorRows.map((k) => ({
-    id: k.id,
-    nama: k.nama,
-    namaGrupKolektif: k.namaGrupKolektif || "",
-    kelurahan: k.kelurahan?.nama || "",
-    rtRw: k.rtRw || "",
-  }));
+  const koordinator = Array.isArray(koordinatorRows)
+    ? koordinatorRows.map((k) => ({
+        id: k.id,
+        nama: k.nama,
+        namaGrupKolektif: k.namaGrupKolektif || "",
+        kelurahan: k.kelurahan?.nama || "",
+        rtRw: k.rtRw || "",
+      }))
+    : [];
 
   return NextResponse.json({
     wilayah,
