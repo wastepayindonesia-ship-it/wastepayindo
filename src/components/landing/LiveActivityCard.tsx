@@ -154,7 +154,7 @@ export default function LiveActivityCard({
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={() => setIsPaused(true)}
       onTouchEnd={() => setIsPaused(false)}
-      className={`relative w-full max-w-full flex flex-col justify-between overflow-hidden select-none touch-pan-y rounded-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900/95 via-[#0B1215]/95 to-slate-950/98 p-3.5 sm:p-5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-all duration-300 ${className}`}
+      className={`relative w-full max-w-full flex flex-col justify-between overflow-hidden select-none touch-pan-y rounded-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900/95 via-[#0B1215]/95 to-slate-950/98 p-3.5 sm:p-5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-slate-900/10 dark:ring-white/10 backdrop-blur-xl transition-all duration-300 ${className}`}
     >
       {/* ── AMBIENT TOP GLOW ACCENT (Dark SaaS Style) ── */}
       <div className="pointer-events-none absolute -top-16 sm:-top-24 left-1/2 -translate-x-1/2 w-48 sm:w-72 h-24 sm:h-36 bg-emerald-500/15 blur-3xl rounded-full" />
@@ -186,8 +186,8 @@ export default function LiveActivityCard({
         </div>
       </div>
 
-      {/* ── BODY: 4 VERTICAL CARDS (Mobile Optimized Ergonomics) ── */}
-      <div className="relative z-10 my-2.5 sm:my-3 min-h-[268px] sm:min-h-[292px] flex flex-col justify-between">
+      {/* ── BODY: 3 Baris di Mobile, 4 Baris di Layar Besar (Sleek Height) ── */}
+      <div className="relative z-10 my-2.5 sm:my-3 min-h-[195px] sm:min-h-[292px] flex flex-col justify-between">
         <div
           className={`space-y-2 sm:space-y-2.5 transition-all duration-300 ease-out ${
             fade ? "opacity-100 translate-y-0" : "opacity-30 -translate-y-1 scale-[0.99]"
@@ -198,11 +198,14 @@ export default function LiveActivityCard({
 
             const isPayment = item.type === "pembayaran_qris";
             const isResolved = item.type === "pengaduan_selesai";
+            const isFourthItem = idx === 3;
 
             return (
               <div
                 key={`${item.id}-${idx}`}
-                className="group relative rounded-xl border border-slate-800/80 bg-slate-900/60 p-2 sm:p-2.5 sm:p-3 hover:bg-slate-800/60 hover:border-slate-700/80 active:scale-[0.99] transition-all duration-200 shadow-sm flex items-center justify-between gap-2 sm:gap-3 overflow-hidden"
+                className={`${
+                  isFourthItem ? "hidden sm:flex" : "flex"
+                } group relative rounded-xl border border-slate-800/80 bg-slate-900/60 p-2 sm:p-2.5 sm:p-3 hover:bg-slate-800/60 hover:border-slate-700/80 active:scale-[0.99] transition-all duration-200 shadow-sm items-center justify-between gap-2 sm:gap-3 overflow-hidden`}
               >
                 {/* Accent Border Tipis di Sisi Kiri */}
                 <div
@@ -295,7 +298,7 @@ export default function LiveActivityCard({
           <div
             className="whitespace-nowrap inline-flex items-center text-[11px] sm:text-xs text-slate-200 font-medium hover:[animation-play-state:paused]"
             style={{
-              animation: "marquee 26s linear infinite",
+              animation: "marquee 48s linear infinite",
               willChange: "transform",
             }}
           >
