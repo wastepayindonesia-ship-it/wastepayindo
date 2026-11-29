@@ -42,7 +42,13 @@ import {
   Check
 } from "lucide-react";
 import { getAllCached, getOfflineDB } from "@/lib/offline-storage";
-import { getRegistrationSourceInfo, getWaStatusInfo } from "@/lib/pelanggan-status";
+import {
+  getRegistrationSourceInfo,
+  getWaStatusInfo,
+  getPelangganHealthMatrix,
+  type PelangganHealthMatrix,
+} from "@/lib/pelanggan-status";
+import { PelangganHealthMatrixPills } from "@/components/admin/PelangganHealthMatrixPills";
 
 type Kelurahan = { id: number; nama: string; kecamatan?: string | null };
 type Paket = { id: number; nama: string; harga: number | null };
@@ -121,68 +127,29 @@ type HealthReason = {
 };
 
 function getPelangganHealth(p: Pelanggan) {
+  const matrix = getPelangganHealthMatrix(p);
   if (p.status !== "aktif") {
     return {
       isBermasalah: false,
       isValid: false,
       alasan: [] as HealthReason[],
       label: p.status === "calon" ? "Menunggu Approval" : p.status === "nonaktif" ? "Nonaktif" : "Libur",
+      matrix,
     };
   }
 
-  const alasan: HealthReason[] = [];
+  const alasan: HealthReason[] = matrix.alasanList.map((a) => ({
+    tipe: (a.tipe as HealthReason["tipe"]) || "tunggakan",
+    text: a.text,
+    icon: a.icon,
+  }));
 
-  // 1. Cek dari database kondisiAkun
-  if (p.kondisiAkun === "bermasalah" || p.kondisiAkun === "butuh_survei") {
-    alasan.push({
-      tipe: p.kondisiAkun === "butuh_survei" ? "survei" : "tunggakan",
-      text: p.alasanKendala || (p.kondisiAkun === "butuh_survei" ? "Perlu Survei Lapangan" : "Bermasalah"),
-      icon: p.kondisiAkun === "butuh_survei" ? "🚨" : "⚠️",
-    });
-  }
-
-  // 2. Cek Kelengkapan GPS / Foto
-  const missingGps = p.latitude == null || p.longitude == null || p.latitude === 0;
-  const missingFoto = !p.fotoRumah;
-  if (missingGps && missingFoto) {
-    alasan.push({ tipe: "gps_foto", text: "GPS & Foto Belum Ada", icon: "📍" });
-  } else if (missingGps) {
-    alasan.push({ tipe: "gps_foto", text: "GPS Belum Ada", icon: "📍" });
-  } else if (missingFoto) {
-    alasan.push({ tipe: "gps_foto", text: "Foto Rumah Belum Ada", icon: "📷" });
-  }
-
-  // 3. Cek Catatan Kata Kunci Lapangan
-  const cat = (p.catatan || "").toLowerCase();
-  if (cat.includes("mati") || cat.includes("centang 1") || cat.includes("salah nomor") || cat.includes("ganti hp") || cat.includes("tidak aktif")) {
-    if (!alasan.some((a) => a.tipe === "no_hp")) {
-      alasan.push({ tipe: "no_hp", text: "No. HP Mati / Centang 1", icon: "🔴" });
-    }
-  }
-  if (cat.includes("survei") || cat.includes("cek fisik") || cat.includes("tinjau ulang") || cat.includes("patokan")) {
-    if (!alasan.some((a) => a.tipe === "survei")) {
-      alasan.push({ tipe: "survei", text: "Perlu Survei Lapangan", icon: "🚨" });
-    }
-  }
-  if (cat.includes("nunggak") || cat.includes("tunggakan") || cat.includes("ghosting") || cat.includes("janji")) {
-    if (!alasan.some((a) => a.tipe === "tunggakan")) {
-      alasan.push({ tipe: "tunggakan", text: "Tunggakan / Ghosting", icon: "⚠️" });
-    }
-  }
-
-  // 4. Cek Rasio Tagihan vs Pembayaran
-  if (p._count && p._count.tagihan && p._count.tagihan > 1 && (p._count.pembayaran === 0 || (p._count.tagihan - (p._count.pembayaran || 0) >= 2))) {
-    if (!alasan.some((a) => a.tipe === "tunggakan")) {
-      alasan.push({ tipe: "tunggakan", text: `Nunggak (${p._count.tagihan - (p._count.pembayaran || 0)} Bulan)`, icon: "⚠️" });
-    }
-  }
-
-  const isBermasalah = alasan.length > 0;
   return {
-    isBermasalah,
-    isValid: !isBermasalah,
+    isBermasalah: matrix.isBermasalah,
+    isValid: !matrix.isBermasalah,
     alasan,
-    label: isBermasalah ? "Bermasalah" : "Valid / Lancar",
+    label: matrix.isBermasalah ? "Bermasalah" : "Valid / Lancar",
+    matrix,
   };
 }
 
@@ -325,7 +292,9 @@ function PelangganContent() {
   const [filterZona, setFilterZona] = useState("");
   const [filterStatus, setFilterStatus] = useState(initialMainTab === "approval" ? "calon" : "");
   const [filterHealth, setFilterHealth] = useState<"" | "valid" | "bermasalah">("");
-  const [subFilterMasalah, setSubFilterMasalah] = useState<"all" | "no_hp" | "tunggakan" | "gps_foto" | "survei">("all");
+  const [subFilterMasalah, setSubFilterMasalah] = useState<
+    "all" | "no_hp" | "tunggakan" | "gps_foto" | "survei" | "siap_kunjungi" | "siap_blast" | "minta_foto"
+  >("all");
   const [filterKategori, setFilterKategori] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -966,7 +935,16 @@ function PelangganContent() {
   }, [pelanggan]);
 
   const subFilterCounts = useMemo(() => {
-    const counts = { all: bermasalahList.length, no_hp: 0, tunggakan: 0, gps_foto: 0, survei: 0 };
+    const counts = {
+      all: bermasalahList.length,
+      no_hp: 0,
+      tunggakan: 0,
+      gps_foto: 0,
+      survei: 0,
+      siap_kunjungi: 0,
+      siap_blast: 0,
+      minta_foto: 0,
+    };
     bermasalahList.forEach((p) => {
       const h = getPelangganHealth(p);
       h.alasan.forEach((a) => {
@@ -974,6 +952,12 @@ function PelangganContent() {
           counts[a.tipe as keyof typeof counts]++;
         }
       });
+      const m = h.matrix;
+      if (m) {
+        if (m.arketipe === "A_GHOST") counts.siap_kunjungi++;
+        if (m.arketipe === "B_TUNGGAKAN_AKTIF") counts.siap_blast++;
+        if (m.arketipe === "C_KELENGKAPAN_RUTE") counts.minta_foto++;
+      }
     });
     return counts;
   }, [bermasalahList]);
@@ -999,7 +983,15 @@ function PelangganContent() {
         const h = getPelangganHealth(p);
         if (!h.isBermasalah) return false;
         if (subFilterMasalah !== "all") {
-          if (!h.alasan.some((a) => a.tipe === subFilterMasalah)) return false;
+          if (subFilterMasalah === "siap_kunjungi") {
+            if (h.matrix?.arketipe !== "A_GHOST") return false;
+          } else if (subFilterMasalah === "siap_blast") {
+            if (h.matrix?.arketipe !== "B_TUNGGAKAN_AKTIF") return false;
+          } else if (subFilterMasalah === "minta_foto") {
+            if (h.matrix?.arketipe !== "C_KELENGKAPAN_RUTE") return false;
+          } else {
+            if (!h.alasan.some((a) => a.tipe === subFilterMasalah)) return false;
+          }
         }
       }
 
@@ -1434,6 +1426,60 @@ function PelangganContent() {
       {/* Quick Sub-Filter Chips & CTA saat Tab Bermasalah Aktif */}
       {filterHealth === "bermasalah" && (
         <div className="mb-4 space-y-2.5">
+          {/* Smart Action Presets Row */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-zinc-300 mr-1 shrink-0 flex items-center gap-1">
+              <span>🎯</span>
+              <span>Aksi Cepat:</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => { setSubFilterMasalah("siap_kunjungi"); setPage(1); }}
+              className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 ${
+                subFilterMasalah === "siap_kunjungi"
+                  ? "bg-rose-800 text-white shadow-sm ring-2 ring-rose-500/50"
+                  : "bg-rose-100/90 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-300 dark:border-rose-800 hover:bg-rose-200/80"
+              }`}
+              title="Pelanggan Nunggak Kronis & Nomor WA Mati — perlu kunjungan door-to-door driver"
+            >
+              <span>🚪 Kunjungan Fisik Driver</span>
+              <span className="font-mono text-[10px] bg-rose-900/30 dark:bg-rose-900 px-1.5 py-0.2 rounded-full">
+                {subFilterCounts.siap_kunjungi}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSubFilterMasalah("siap_blast"); setPage(1); }}
+              className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 ${
+                subFilterMasalah === "siap_blast"
+                  ? "bg-amber-700 text-white shadow-sm ring-2 ring-amber-500/50"
+                  : "bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 hover:bg-amber-200/80"
+              }`}
+              title="Pelanggan Nunggak tetapi Nomor WA Aktif — siap dikirimi link tagihan QRIS"
+            >
+              <span>📲 Siap Blast QRIS</span>
+              <span className="font-mono text-[10px] bg-amber-900/30 dark:bg-amber-900 px-1.5 py-0.2 rounded-full">
+                {subFilterCounts.siap_blast}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSubFilterMasalah("minta_foto"); setPage(1); }}
+              className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition shrink-0 flex items-center gap-1.5 ${
+                subFilterMasalah === "minta_foto"
+                  ? "bg-blue-700 text-white shadow-sm ring-2 ring-blue-500/50"
+                  : "bg-blue-100/90 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border border-blue-300 dark:border-blue-800 hover:bg-blue-200/80"
+              }`}
+              title="Pelanggan Lancar tetapi Belum Ada GPS atau Foto — siap dikirimi link update mandiri"
+            >
+              <span>📸 Minta Foto/GPS Mandiri</span>
+              <span className="font-mono text-[10px] bg-blue-900/30 dark:bg-blue-900 px-1.5 py-0.2 rounded-full">
+                {subFilterCounts.minta_foto}
+              </span>
+            </button>
+          </div>
+
+          {/* Kategori Kendala Individual Row */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs scrollbar-none">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mr-1 shrink-0">
               Kategori Kendala:
@@ -1779,111 +1825,56 @@ function PelangganContent() {
                         {p.kodePelanggan}
                       </span>
                     </td>
-                    <td className="px-4 py-3 min-w-[200px]">
-                      <div className="flex items-center gap-3">
-                        <PelangganAvatar src={p.fotoRumah} nama={p.nama} size={32} />
-                        <div>
+                    <td className="px-4 py-2.5 min-w-[220px]">
+                      <div className="flex items-center gap-2.5">
+                        <PelangganAvatar src={p.fotoRumah} nama={p.nama} size={34} />
+                        <div className="min-w-0">
                           <div className="font-semibold text-slate-900 dark:text-zinc-100 text-xs tracking-tight flex items-center gap-1.5 flex-wrap">
-                            <span>{p.nama}</span>
-                            {/* Health Badges */}
-                            {health.isBermasalah ? (
-                              <div className="inline-flex items-center gap-1 flex-wrap">
-                                {health.alasan.map((a, idx) => (
-                                  <span
-                                    key={idx}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
-                                  >
-                                    <span>{a.icon}</span>
-                                    <span>{a.text}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : health.isValid ? (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                                <CheckCircle2 size={10} />
-                                <span>Valid</span>
-                              </span>
-                            ) : null}
-
+                            <span className="truncate">{p.nama}</span>
                             {p.skemaBayar === "kolektif_induk" && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-300" title={`Induk Kolektif: ${p.namaGrupKolektif || p.nama}`}>
-                                👑 Induk {p._count?.anggotaKolektif ? `(${p._count.anggotaKolektif} warga)` : ""}
+                              <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-300" title={`Induk Kolektif: ${p.namaGrupKolektif || p.nama}`}>
+                                👑 Induk
                               </span>
                             )}
                             {p.skemaBayar === "kolektif_anggota" && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-950 dark:text-purple-300" title={`Kolektif via: ${p.indukKolektif?.nama || "Koordinator"}`}>
+                              <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-950 dark:text-purple-300" title={`Kolektif via: ${p.indukKolektif?.nama || "Koordinator"}`}>
                                 👥 Kolektif
                               </span>
                             )}
-                          </div>
-                          {p.skemaBayar === "kolektif_anggota" && p.indukKolektif && (
-                            <div className="text-[10px] text-purple-700 dark:text-purple-400 font-medium">
-                              Koordinator: {p.indukKolektif.nama}
-                            </div>
-                          )}
-                          {p.referal && (
-                            <div className="mt-0.5">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-800/50" title={`Referral: ${p.referal}`}>
-                                <Handshake size={11} className="shrink-0" />
-                                <span className="truncate max-w-[130px]">{p.referal}</span>
-                              </span>
-                            </div>
-                          )}
-                          {/* Sumber Pendaftaran & Verifikasi Rute */}
-                          {srcInfo.source === "update_mandiri" ? (
-                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                              <span
-                                className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold border ${srcInfo.badgeClass}`}
-                                title={srcInfo.detailText}
+                            {srcInfo.source === "update_mandiri" && !srcInfo.isVerified && (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifikasiRute(p)}
+                                disabled={verifikasiLoadingId === p.id}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.2 text-[9px] font-bold text-white bg-blue-600 hover:bg-blue-700 rounded transition shadow-sm active:scale-95 disabled:opacity-50"
+                                title="Tinjau & verifikasi rute armada"
                               >
-                                <span>🔵 Update Mandiri</span>
-                                {srcInfo.isVerified ? (
-                                  <span className="text-emerald-700 dark:text-emerald-400 font-extrabold">✓ Rute OK</span>
+                                {verifikasiLoadingId === p.id ? (
+                                  <RefreshCw size={8} className="animate-spin" />
                                 ) : (
-                                  <span className="text-amber-800 dark:text-amber-300 font-extrabold animate-pulse">⚠️ Tinjau Rute</span>
+                                  <span>🚚 Tinjau Rute</span>
                                 )}
-                              </span>
-                              {!srcInfo.isVerified && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleVerifikasiRute(p)}
-                                  disabled={verifikasiLoadingId === p.id}
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-bold text-white bg-blue-600 hover:bg-blue-700 rounded transition shadow-sm active:scale-95 disabled:opacity-50"
-                                  title="Tandai koordinat rute & foto warga ini sudah diverifikasi armada"
-                                >
-                                  {verifikasiLoadingId === p.id ? (
-                                    <RefreshCw size={9} className="animate-spin" />
-                                  ) : (
-                                    <Check size={9} />
-                                  )}
-                                  <span>Verifikasi Rute</span>
-                                </button>
-                              )}
+                              </button>
+                            )}
+                          </div>
+                          {/* 4-Pill Health Matrix */}
+                          <div className="mt-1">
+                            <PelangganHealthMatrixPills
+                              matrix={health.matrix}
+                              showArketipeBadge={true}
+                              onCekWaClick={() => handleCekWaSingle(p)}
+                            />
+                          </div>
+                          {p.referal && (
+                            <div className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
+                              <Handshake size={10} className="shrink-0" />
+                              <span className="truncate max-w-[120px]">{p.referal}</span>
                             </div>
-                          ) : srcInfo.source === "pendaftar_baru" ? (
-                            <div className="mt-1">
-                              <span
-                                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                                title="Pendaftar Baru via Website upsheru.com/daftar"
-                              >
-                                <span>🟢 Pendaftar Baru (Web)</span>
-                              </span>
-                            </div>
-                          ) : null}
-                          {p.latitude != null && p.longitude != null && !isNaN(Number(p.latitude)) && !isNaN(Number(p.longitude)) && (
-                            <a
-                              href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
-                              target="_blank"
-                              className="text-[10px] text-slate-400 dark:text-zinc-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center gap-1 mt-0.5"
-                            >
-                              <MapPin size={10} className="shrink-0 text-slate-400 dark:text-zinc-500" />
-                              <span>{Number(p.latitude).toFixed(4)}, {Number(p.longitude).toFixed(4)}</span>
-                            </a>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 min-w-[170px] whitespace-nowrap">
+                    <td className="px-4 py-2.5 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 font-mono text-xs text-slate-800 dark:text-zinc-200">
                         {p.noTelepon ? (
                           <a
@@ -1900,69 +1891,51 @@ function PelangganContent() {
                           <span className="text-slate-400">—</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium border ${waInfo.badgeClass}`}
-                          title={waInfo.detail}
-                        >
-                          <span>{waInfo.icon}</span>
-                          <span>{waInfo.label}</span>
-                          {waInfo.dateText && <span className="opacity-75 text-[9px]">({waInfo.dateText})</span>}
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                          {waInfo.dateText ? `Cek: ${waInfo.dateText}` : waInfo.label}
                         </span>
                         {p.noTelepon && p.noTelepon.trim().length >= 9 && (
                           <button
                             type="button"
                             onClick={() => handleCekWaSingle(p)}
                             disabled={cekWaLoadingId === p.id}
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:text-zinc-300 hover:text-emerald-700 dark:hover:text-emerald-400 bg-slate-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded border border-slate-200 dark:border-zinc-700 transition disabled:opacity-50"
-                            title="Cek status aktif nomor WhatsApp via API"
+                            className="text-[9px] font-bold text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 underline transition disabled:opacity-50 ml-1"
+                            title="Cek keaktifan nomor WhatsApp via API"
                           >
-                            {cekWaLoadingId === p.id ? (
-                              <RefreshCw size={9} className="animate-spin text-emerald-700" />
-                            ) : (
-                              <RefreshCw size={9} />
-                            )}
-                            <span>Cek</span>
+                            {cekWaLoadingId === p.id ? "Cek..." : "Cek Ulang"}
                           </button>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-zinc-300 max-w-[240px]">
+                    <td className="px-4 py-2.5 text-slate-600 dark:text-zinc-300 max-w-[220px]">
                       <div className="text-xs truncate font-normal text-slate-800 dark:text-zinc-200" title={p.alamat}>
-                        {p.alamat}
+                        {p.alamat} {p.rtRw ? `(${p.rtRw})` : ""}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <div className="inline-flex items-center px-1.5 py-0.5 bg-slate-100 dark:bg-zinc-800 rounded text-[10px] font-medium text-slate-600 dark:text-zinc-400">
+                        <div className="inline-flex items-center px-1.5 py-0.2 bg-slate-100 dark:bg-zinc-800 rounded text-[10px] font-medium text-slate-600 dark:text-zinc-400">
                           {p.kelurahan?.nama ?? "—"}
                         </div>
-                        {p.wilayah?.zona ? (
-                          <div className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700 rounded text-[10px] font-medium text-slate-700 dark:text-zinc-300">
+                        {p.wilayah?.zona && (
+                          <div className="inline-flex items-center gap-1 px-1.5 py-0.2 bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700 rounded text-[10px] font-medium text-slate-700 dark:text-zinc-300">
                             <span
                               className="w-1.5 h-1.5 rounded-full shrink-0"
                               style={{ backgroundColor: p.wilayah.zona.warna || "#10b981" }}
                             />
-                            <span className="truncate max-w-[120px]">{p.wilayah.zona.nama}</span>
+                            <span className="truncate max-w-[90px]">{p.wilayah.zona.nama}</span>
                           </div>
-                        ) : (
-                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
-                            Belum ada zona
-                          </span>
                         )}
-                        {p.latitude != null && p.longitude != null && !isNaN(Number(p.latitude)) && !isNaN(Number(p.longitude)) ? (
+                        {p.latitude != null && p.longitude != null && !isNaN(Number(p.latitude)) && !isNaN(Number(p.longitude)) && (
                           <a
                             href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 rounded hover:bg-emerald-100 transition"
-                            title={`Buka Google Maps (${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)})`}
+                            className="inline-flex items-center gap-0.5 text-[10px] text-emerald-700 dark:text-emerald-400 hover:underline"
+                            title="Buka Google Maps"
                           >
                             <MapPin size={10} className="shrink-0" />
-                            <span>GPS Ada</span>
+                            <span>Maps</span>
                           </a>
-                        ) : (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800 text-[10px] font-medium text-amber-700 dark:text-amber-400 rounded">
-                            ⚠️ Belum GPS
-                          </span>
                         )}
                       </div>
                     </td>
@@ -1994,23 +1967,12 @@ function PelangganContent() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-4 py-2.5 whitespace-nowrap">
                       {p.status === "calon" ? (
-                        <div className="flex flex-col gap-1 items-start">
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                            Menunggu Approval
-                          </span>
-                          {p.fotoRumah && p.latitude ? (
-                            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
-                              <span>✓</span> Sudah Disurvei
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-normal">
-                              Belum Survei
-                            </span>
-                          )}
-                        </div>
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                          Menunggu Approval
+                        </span>
                       ) : (
                         <div className="flex flex-col gap-0.5 items-start">
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ${
@@ -2025,11 +1987,6 @@ function PelangganContent() {
                             }`} />
                             {p.status === "aktif" ? "Aktif" : p.status === "nonaktif" ? "Nonaktif" : p.status === "libur" ? "Libur" : p.status}
                           </span>
-                          {p.status === "nonaktif" && (
-                            <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-normal">
-                              Tagihan/pickup jeda
-                            </span>
-                          )}
                         </div>
                       )}
                     </td>
@@ -2133,15 +2090,15 @@ function PelangganContent() {
               return (
               <div
                 key={p.id}
-                className={`bg-white dark:bg-zinc-900 rounded-2xl border p-4 shadow-sm space-y-3 transition-colors ${
+                className={`bg-white dark:bg-zinc-900 rounded-2xl border p-3.5 shadow-sm space-y-2.5 transition-colors ${
                   health.isBermasalah
                     ? "border-rose-300 dark:border-rose-900/60 bg-rose-50/15 dark:bg-rose-950/10"
                     : "border-slate-200/80 dark:border-zinc-800"
                 }`}
               >
-                {/* Header Card */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                {/* Header Card: Checkbox, Avatar, Nama, Kode, Status */}
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="checkbox"
                       checked={selectedIds.has(p.id)}
@@ -2153,49 +2110,30 @@ function PelangganContent() {
                       }}
                       className="rounded border-slate-300 dark:border-zinc-700 text-emerald-700 focus:ring-emerald-500 cursor-pointer w-4 h-4 shrink-0"
                     />
-                    <PelangganAvatar src={p.fotoRumah} nama={p.nama} size={40} />
+                    <PelangganAvatar src={p.fotoRumah} nama={p.nama} size={36} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm truncate">{p.nama}</h4>
-                        {health.isBermasalah ? (
-                          <div className="flex items-center gap-1 flex-wrap">
-                            {health.alasan.map((a, idx) => (
-                              <span
-                                key={idx}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
-                              >
-                                <span>{a.icon}</span>
-                                <span>{a.text}</span>
-                              </span>
-                            ))}
-                          </div>
-                        ) : health.isValid ? (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                            <CheckCircle2 size={9} />
-                            <span>Valid</span>
+                        <h4 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs truncate max-w-[150px]">{p.nama}</h4>
+                        {p.skemaBayar === "kolektif_induk" && (
+                          <span className="inline-block text-[9px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-1 py-0.2 rounded">
+                            👑 Induk
                           </span>
-                        ) : null}
+                        )}
+                        {p.skemaBayar === "kolektif_anggota" && (
+                          <span className="inline-block text-[9px] font-bold text-purple-800 dark:text-purple-300 bg-purple-100 dark:bg-purple-950 px-1 py-0.2 rounded">
+                            👥
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                        <span className="inline-block text-[10px] font-mono font-medium text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700 px-1.5 py-0.2 rounded">
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
                           {p.kodePelanggan}
                         </span>
-                        {srcInfo.source === "update_mandiri" ? (
-                          <span
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold border ${srcInfo.badgeClass}`}
-                          >
-                            <span>🔵 Update Mandiri</span>
-                            {srcInfo.isVerified ? (
-                              <span className="text-emerald-700 dark:text-emerald-400">✓ Rute OK</span>
-                            ) : (
-                              <span className="text-amber-800 dark:text-amber-300">⚠️ Tinjau Rute</span>
-                            )}
+                        {srcInfo.source === "update_mandiri" && !srcInfo.isVerified && (
+                          <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-800">
+                            Tinjau Rute
                           </span>
-                        ) : srcInfo.source === "pendaftar_baru" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                            🟢 Pendaftar Baru
-                          </span>
-                        ) : null}
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2215,35 +2153,42 @@ function PelangganContent() {
                   </span>
                 </div>
 
-                {/* Info Card */}
-                <div className="space-y-1.5 text-xs text-slate-600 dark:text-zinc-400 border-t border-slate-100 dark:border-zinc-800 pt-2">
-                  <p className="line-clamp-2 text-slate-800 dark:text-zinc-200 font-normal">{p.alamat} {p.rtRw ? `(RT/RW: ${p.rtRw})` : ""}</p>
+                {/* Micro Health Matrix Row */}
+                <div className="pt-0.5">
+                  <PelangganHealthMatrixPills
+                    matrix={health.matrix}
+                    showArketipeBadge={true}
+                    onCekWaClick={() => handleCekWaSingle(p)}
+                  />
+                </div>
+
+                {/* Info Card: Alamat, Kelurahan, Zona, Tarif */}
+                <div className="text-xs text-slate-600 dark:text-zinc-400 border-t border-slate-100 dark:border-zinc-800 pt-2 space-y-1">
+                  <p className="line-clamp-2 text-slate-800 dark:text-zinc-200 font-normal">
+                    {p.alamat} {p.rtRw ? `(${p.rtRw})` : ""}
+                  </p>
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-[10px] font-medium text-slate-700 dark:text-zinc-300">
+                    <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-zinc-800 text-[10px] font-medium text-slate-700 dark:text-zinc-300">
                       {p.kelurahan?.nama || "—"}
                     </span>
                     {p.wilayah?.zona && (
-                      <span className="px-2 py-0.5 rounded-md bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 text-[10px] font-medium border border-slate-200/80 dark:border-zinc-700 flex items-center gap-1">
+                      <span className="px-1.5 py-0.2 rounded bg-slate-50 dark:bg-zinc-800/60 text-slate-700 dark:text-zinc-300 text-[10px] font-medium border border-slate-200/80 dark:border-zinc-700 flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: p.wilayah.zona.warna || "#10b981" }} />
                         {p.wilayah.zona.nama}
                       </span>
                     )}
-                    {p.latitude && p.longitude ? (
+                    {p.latitude && p.longitude && (
                       <a
                         href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-medium border border-emerald-200/60 dark:border-emerald-800/50 flex items-center gap-1"
+                        className="text-[10px] text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-0.5"
                       >
                         <MapPin size={10} />
-                        <span>GPS Ada</span>
+                        <span>Maps</span>
                       </a>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 text-[10px] font-medium border border-amber-200/70 dark:border-amber-800">
-                        ⚠️ Belum GPS
-                      </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-[10px] font-medium font-mono tabular-nums border border-emerald-200/60 dark:border-emerald-800/50">
+                    <span className="ml-auto text-[11px] font-semibold font-mono text-slate-900 dark:text-zinc-100">
                       {formatRupiah(p.customTarif || p.paket?.harga || 0)}
                     </span>
                   </div>
@@ -2251,6 +2196,19 @@ function PelangganContent() {
 
                 {/* Mobile Quick Actions (Lengkap: Kontak, Status, Edit, Detail, Hapus) */}
                 <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2">
+                  {/* Kasus Khusus: Jika Arketipe A (Ghost / Nunggak + WA Mati), tonjolkan tombol Follow-Up Lapangan */}
+                  {health.matrix.arketipe === "A_GHOST" && (
+                    <a
+                      href={`/followup.html`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-1.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-98 transition"
+                    >
+                      <span>🚨 Buka Lembar Kunjungan Lapangan (PIN: 2026)</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+
                   {/* Row 1: Komunikasi & Status Layanan */}
                   <div className="space-y-1.5">
                     <div className="grid grid-cols-2 gap-2">
