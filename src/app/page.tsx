@@ -193,7 +193,7 @@ export default async function LandingPage() {
   const brandEmail = tenantCtx.tenant.branding?.emailKontak || "kontak@upsheru.com";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans selection:bg-emerald-700 selection:text-white overflow-x-clip transition-colors pb-20 md:pb-0">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans selection:bg-emerald-700 selection:text-white overflow-x-hidden w-full max-w-full transition-colors pb-20 md:pb-0">
       <JsonLd data={generateLocalBusinessJsonLd()} />
 
       {/* ── Primary Public Navbar ── */}
@@ -205,73 +205,71 @@ export default async function LandingPage() {
         fiturAktif={tenantCtx.tenant.fiturAktif}
       />
 
-      <main id="main-content">
+      <main id="main-content" className="w-full max-w-full overflow-x-hidden">
         {/* ── 3. Hero Section ── */}
-        <section className="bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 py-6 sm:py-14 md:py-20 px-3.5 sm:px-6 transition-colors">
-          <div className="max-w-6xl mx-auto grid md:grid-cols-12 gap-5 sm:gap-8 lg:gap-14 items-center">
+        <section className="relative overflow-x-hidden w-full max-w-full bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 py-6 sm:py-14 md:py-20 px-3.5 sm:px-6 transition-colors">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-12 gap-5 sm:gap-8 lg:gap-14 items-center w-full min-w-0 max-w-full">
             {/* Left Column: Editorial Value Proposition (7 cols) */}
-            <div className="md:col-span-7 space-y-5 sm:space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e8f5f4] dark:bg-emerald-950/60 border border-[#d1ecea] dark:border-emerald-800 text-[#0c3d3a] dark:text-emerald-300 text-xs font-bold max-w-full">
+            <div className="md:col-span-7 space-y-5 sm:space-y-6 w-full min-w-0 max-w-full">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e8f5f4] dark:bg-emerald-950/60 border border-[#d1ecea] dark:border-emerald-800 text-[#0c3d3a] dark:text-emerald-300 text-xs font-bold max-w-full min-w-0">
                 <span className="w-2 h-2 rounded-full bg-[#0d7a75] dark:bg-emerald-400 shrink-0" />
                 <span className="truncate">Pengelolaan Sampah Terpadu • {brandCity} 2026</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.18]">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.18] break-words">
                 Solusi Pengelolaan Sampah yang{" "}
                 <span className="text-emerald-700 dark:text-emerald-400">Memudahkan Warga</span> & Menjaga Lingkungan.
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 leading-relaxed font-normal max-w-xl">
+              <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 leading-relaxed font-normal max-w-xl break-words">
                 Platform operasional resmi {brandName} ({brandCity}). Kami menghubungkan ribuan rumah tangga dan unit usaha dengan kepastian jadwal angkut, pengaduan cepat, dan kemudahan pembayaran retribusi digital via QRIS.
               </p>
 
-              {/* Action Buttons: 1. Bayar/Cek (Primary), 2. Pengaduan & Daftar (Secondary 2-col on Mobile) */}
-              <div className="space-y-2.5 pt-1 sm:pt-2">
-                <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+              {/* Action Buttons: 1. Bayar/Cek (Primary), 2. Pengaduan, 3. Daftar (w-full on mobile, text centered) */}
+              <div className="space-y-2.5 pt-1 sm:pt-2 w-full min-w-0 max-w-full">
+                <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 w-full min-w-0">
                   <Link
                     href="/bayar"
-                    className="w-full sm:w-auto min-h-[48px] px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
+                    className="w-full sm:w-auto min-h-[48px] px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-95 text-center"
                   >
                     <QrCode className="w-4 h-4 shrink-0" />
                     <span>Cek & Bayar Tagihan</span>
                   </Link>
 
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:gap-3">
-                    <Link
-                      href="/pengaduan"
-                      className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-5 py-2.5 sm:py-3.5 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-300/80 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
-                    >
-                      <Megaphone className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                      <span>Pengaduan</span>
-                    </Link>
+                  <Link
+                    href="/pengaduan"
+                    className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-5 py-3 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-300/80 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95 text-center"
+                  >
+                    <Megaphone className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <span>Pengaduan Warga</span>
+                  </Link>
 
-                    <Link
-                      href="/daftar"
-                      className="min-h-[44px] sm:min-h-[48px] px-3.5 sm:px-5 py-2.5 sm:py-3.5 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 border border-slate-300 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
-                    >
-                      <Home className="w-3.5 h-3.5 text-slate-600 dark:text-zinc-400 shrink-0" />
-                      <span>Daftar Baru</span>
-                    </Link>
-                  </div>
+                  <Link
+                    href="/daftar"
+                    className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-5 py-3 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 border border-slate-300 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95 text-center"
+                  >
+                    <Home className="w-4 h-4 text-slate-600 dark:text-zinc-400 shrink-0" />
+                    <span>Daftar Warga Baru</span>
+                  </Link>
                 </div>
 
                 {/* Sub links: Pickup Sampah Besar & Marketplace */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 p-2 sm:p-0 rounded-xl bg-slate-50/80 dark:bg-zinc-800/40 sm:bg-transparent border border-slate-100 dark:border-zinc-800 sm:border-0">
-                  <p className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-600 dark:text-zinc-400 w-full min-w-0">
+                  <div className="inline-flex items-center gap-1 min-w-0">
                     <span className="text-slate-500 dark:text-zinc-400">Sampah besar / puing?</span>
                     <Link href="/pickup" className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-0.5">
                       <span>Pickup Sekali Angkut</span>
                       <ChevronRight className="w-3 h-3" />
                     </Link>
-                  </p>
+                  </div>
                   <span className="hidden sm:inline text-slate-300 dark:text-zinc-700">•</span>
-                  <p className="flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1 min-w-0">
                     <span className="text-slate-500 dark:text-zinc-400">Butuh pupuk kompos?</span>
                     <a href="#produk-olahan" className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-0.5">
                       <span>Lihat Produk Olahan</span>
                       <ChevronRight className="w-3 h-3" />
                     </a>
-                  </p>
+                  </div>
                 </div>
               </div>
 
@@ -297,23 +295,23 @@ export default async function LandingPage() {
             </div>
 
             {/* Right Column: Live Activity Feed (5 cols) */}
-            <div className="md:col-span-5 w-full">
+            <div className="md:col-span-5 w-full min-w-0 max-w-full">
               <LiveActivityCard brandName={brandName} />
             </div>
           </div>
 
           {/* Municipal Trust Badge Bar */}
-          <div className="max-w-6xl mx-auto mt-4 sm:mt-8 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200/90 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
-            <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="max-w-6xl mx-auto mt-4 sm:mt-8 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200/90 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 text-xs w-full min-w-0 max-w-full overflow-hidden">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 max-w-full">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow-sm">
                 <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <span className="font-extrabold text-slate-900 dark:text-zinc-100 block text-xs sm:text-sm">Fasilitas Resmi {brandName} ({brandCity})</span>
-                <span className="text-slate-600 dark:text-zinc-400 text-[11px] sm:text-xs">Pengolahan Terintegrasi Kompos, Maggot BSF & Daur Ulang</span>
+              <div className="min-w-0 flex-1">
+                <span className="font-extrabold text-slate-900 dark:text-zinc-100 block text-xs sm:text-sm truncate">Fasilitas Resmi {brandName} ({brandCity})</span>
+                <span className="text-slate-600 dark:text-zinc-400 text-[11px] sm:text-xs truncate block">Pengolahan Terintegrasi Kompos, Maggot BSF & Daur Ulang</span>
               </div>
             </div>
-            <div className="w-full sm:w-auto flex items-center justify-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-emerald-200/60 dark:border-emerald-800 shrink-0 text-[11px] sm:text-xs">
+            <div className="w-full sm:w-auto flex items-center justify-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border border-emerald-200/60 dark:border-emerald-800 shrink-0 text-[11px] sm:text-xs">
               <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
               <span>Garansi Jemput Susulan 1x24 Jam</span>
             </div>

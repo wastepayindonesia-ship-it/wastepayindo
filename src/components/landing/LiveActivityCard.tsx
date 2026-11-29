@@ -154,21 +154,21 @@ export default function LiveActivityCard({
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={() => setIsPaused(true)}
       onTouchEnd={() => setIsPaused(false)}
-      className={`relative w-full max-w-full flex flex-col justify-between overflow-hidden select-none touch-pan-y rounded-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900/95 via-[#0B1215]/95 to-slate-950/98 p-3.5 sm:p-5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-slate-900/10 dark:ring-white/10 backdrop-blur-xl transition-all duration-300 ${className}`}
+      className={`relative w-full max-w-full min-w-0 flex flex-col justify-between overflow-hidden select-none touch-pan-y rounded-2xl border border-slate-700/60 bg-gradient-to-b from-slate-900/95 via-[#0B1215]/95 to-slate-950/98 p-3.5 sm:p-5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-slate-900/10 dark:ring-white/10 backdrop-blur-xl transition-all duration-300 ${className}`}
     >
       {/* ── AMBIENT TOP GLOW ACCENT (Dark SaaS Style) ── */}
       <div className="pointer-events-none absolute -top-16 sm:-top-24 left-1/2 -translate-x-1/2 w-48 sm:w-72 h-24 sm:h-36 bg-emerald-500/15 blur-3xl rounded-full" />
       <div className="pointer-events-none absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-400/30 to-transparent" />
 
       {/* ── HEADER KARTU ── */}
-      <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-slate-800/80">
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-slate-800/80 w-full min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           {/* Dual-ring Pulsing Beacon */}
           <span className="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]" />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h3 className="font-extrabold text-xs sm:text-[15px] text-slate-100 tracking-tight flex items-center gap-1.5 truncate">
               <span className="truncate">Aktivitas Layanan Terkini</span>
               <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 opacity-80 shrink-0" />
@@ -187,7 +187,7 @@ export default function LiveActivityCard({
       </div>
 
       {/* ── BODY: 3 Baris di Mobile, 4 Baris di Layar Besar (Sleek Height) ── */}
-      <div className="relative z-10 my-2.5 sm:my-3 min-h-[195px] sm:min-h-[292px] flex flex-col justify-between">
+      <div className="relative z-10 my-2.5 sm:my-3 min-h-[195px] sm:min-h-[292px] flex flex-col justify-between overflow-hidden w-full max-w-full min-w-0">
         <div
           className={`space-y-2 sm:space-y-2.5 transition-all duration-300 ease-out ${
             fade ? "opacity-100 translate-y-0" : "opacity-30 -translate-y-1 scale-[0.99]"
@@ -205,7 +205,7 @@ export default function LiveActivityCard({
                 key={`${item.id}-${idx}`}
                 className={`${
                   isFourthItem ? "hidden sm:flex" : "flex"
-                } group relative rounded-xl border border-slate-800/80 bg-slate-900/60 p-2 sm:p-2.5 sm:p-3 hover:bg-slate-800/60 hover:border-slate-700/80 active:scale-[0.99] transition-all duration-200 shadow-sm items-center justify-between gap-2 sm:gap-3 overflow-hidden`}
+                } group relative rounded-xl border border-slate-800/80 bg-slate-900/60 p-2 sm:p-2.5 sm:p-3 hover:bg-slate-800/60 hover:border-slate-700/80 active:scale-[0.99] transition-all duration-200 shadow-sm items-center justify-between gap-2 sm:gap-3 overflow-hidden w-full max-w-full min-w-0`}
               >
                 {/* Accent Border Tipis di Sisi Kiri */}
                 <div
@@ -219,7 +219,7 @@ export default function LiveActivityCard({
                 />
 
                 {/* Sisi Kiri: Ikon + Action Verb + Identitas Warga */}
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0 pl-1">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 pl-1 flex-1">
                   {/* Ikon Aktivitas */}
                   {isPayment ? (
                     <div
@@ -280,10 +280,13 @@ export default function LiveActivityCard({
             );
           })}
         </div>
+
+        {/* Subtle dark gradient fade strictly inside the activity list container at the bottom */}
+        <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-slate-950/80 to-transparent" />
       </div>
 
       {/* ── KOTAK HIMBAUAN & RUNNING TEXT (MARQUEE) ── */}
-      <div className="relative z-10 rounded-xl bg-emerald-950/40 border border-emerald-500/30 p-2 sm:p-2.5 flex items-center gap-2 overflow-hidden mt-1 shadow-inner">
+      <div className="relative z-10 rounded-xl bg-slate-900/90 border border-emerald-500/40 p-2 sm:p-2.5 flex items-center gap-2 overflow-hidden w-full max-w-full min-w-0 mt-1 shadow-inner">
         {/* Badge Kiri Tetap: Info di Mobile, Himbauan di Layar Besar */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 bg-emerald-500/20 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-emerald-500/30">
           <Megaphone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0 animate-pulse" />
@@ -293,10 +296,10 @@ export default function LiveActivityCard({
           </span>
         </div>
 
-        {/* Running Text Area */}
-        <div className="flex-1 overflow-hidden relative select-none">
+        {/* Running Text Area (CRITICAL: overflow-hidden w-full max-w-full min-w-0 to prevent mobile viewport pushout) */}
+        <div className="flex-1 overflow-hidden w-full max-w-full min-w-0 relative select-none">
           <div
-            className="whitespace-nowrap inline-flex items-center text-[11px] sm:text-xs text-slate-200 font-medium hover:[animation-play-state:paused]"
+            className="whitespace-nowrap inline-flex items-center text-[11px] sm:text-xs text-slate-100 font-semibold hover:[animation-play-state:paused]"
             style={{
               animation: "marquee 48s linear infinite",
               willChange: "transform",
@@ -310,9 +313,9 @@ export default function LiveActivityCard({
         </div>
       </div>
 
-      {/* ── FOOTER MIKRO: PRIVASI (Satu Baris Rapi di Layar Mobile) ── */}
-      <div className="relative z-10 pt-2 sm:pt-2.5 text-center text-[10px] sm:text-[11px] text-slate-400 flex items-center justify-center gap-1.5 overflow-hidden">
-        <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400/90 shrink-0" />
+      {/* ── FOOTER MIKRO: PRIVASI (High Contrast & Clear Visibility) ── */}
+      <div className="relative z-10 pt-2 sm:pt-2.5 text-center text-[10.5px] sm:text-[11px] text-slate-300 font-medium flex items-center justify-center gap-1.5 overflow-hidden w-full max-w-full min-w-0">
+        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         <span className="truncate">Privasi Terjaga • Nama & lokasi disamarkan sistem</span>
       </div>
     </div>
