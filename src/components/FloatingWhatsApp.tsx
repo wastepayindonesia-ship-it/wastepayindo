@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 
 export default function FloatingWhatsApp({
   phoneNumber = "6281400782617",
@@ -9,6 +10,7 @@ export default function FloatingWhatsApp({
   phoneNumber?: string;
   brandName?: string;
 }) {
+  const pathname = usePathname();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -16,6 +18,9 @@ export default function FloatingWhatsApp({
     const timer = setTimeout(() => setShow(true), 800);
     return () => clearTimeout(timer);
   }, []);
+
+  // Sembunyikan floating button di halaman pendaftaran agar tidak menutupi input & tombol submit di mobile
+  if (pathname === "/daftar" || pathname?.startsWith("/daftar/")) return null;
 
   if (!show) return null;
 

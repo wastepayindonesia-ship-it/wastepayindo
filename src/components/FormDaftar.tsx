@@ -179,7 +179,7 @@ export default function FormDaftar({
       const saved = sessionStorage.getItem("upsheru_daftar_draft_v2");
       if (saved) {
         const d = JSON.parse(saved);
-        if (d.modePendaftar) setModePendaftar(d.modePendaftar);
+        // Default selalu 'baru' sesuai standar UX, tidak menimpa mode pendaftar dari sessionStorage
         if (d.nama) setNama(d.nama);
         if (d.noTelepon) setNoTelepon(d.noTelepon);
         if (d.kategori) setKategori(d.kategori);
@@ -762,18 +762,11 @@ export default function FormDaftar({
             </button>
           </div>
 
-          {/* ── KETENTUAN LAYANAN: SISTEM BAYAR DULU BARU ANGKUT ── */}
-          <div className="bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/80 rounded-2xl p-3.5 sm:p-4 space-y-1.5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 shrink-0">
-                <CreditCard className="w-4 h-4" />
-              </span>
-              <h4 className="font-extrabold text-xs sm:text-sm text-amber-950 dark:text-amber-200">
-                Ketentuan Layanan: Sistem Bayar Dulu Baru Angkut
-              </h4>
-            </div>
-            <p className="text-xs text-amber-900/90 dark:text-amber-300/90 leading-relaxed pl-8">
-              Layanan retribusi menerapkan sistem pembayaran di awal periode. Setelah pendaftaran diverifikasi dan pembayaran tagihan perdana lunas (via QRIS / Transfer / Koordinator RT), armada pengangkut langsung dijadwalkan menjemput sampah rutin ke titik koordinat rumah Anda.
+          {/* ── INFO KETENTUAN LAYANAN RINGKAS ── */}
+          <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-300">
+            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <p className="leading-snug font-medium">
+              <span className="font-bold">Info Layanan:</span> Pembayaran iuran dilakukan di awal periode setelah verifikasi rute. Armada langsung dijadwalkan begitu tagihan perdana lunas.
             </p>
           </div>
         </div>
@@ -1483,7 +1476,7 @@ export default function FormDaftar({
       )}
 
       {/* ── TOMBOL SUBMIT UTAMA ── */}
-      <div className="pt-2 space-y-2">
+      <div className="pt-2 space-y-3">
         <button
           type="submit"
           disabled={status === "kirim" || (modePendaftar === "baru" && cekWaPesan?.waAktif === false)}
@@ -1506,10 +1499,32 @@ export default function FormDaftar({
             </>
           )}
         </button>
+
         {!isPetugas && modePendaftar === "baru" && (
-          <p className="text-center text-xs text-slate-500 dark:text-zinc-400 font-medium">
-            ℹ️ Bebas biaya formulir pendaftaran. Jadwal armada pengangkut aktif setelah pembayaran tagihan perdana lunas.
-          </p>
+          <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 p-3 text-xs text-slate-600 dark:text-zinc-400 space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-zinc-200">
+              <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Ketentuan Sistem Bayar Dulu Baru Angkut</span>
+            </div>
+            <p className="leading-relaxed">
+              Bebas biaya formulir pendaftaran. Setelah data dan titik GPS diverifikasi tim armada, Anda menerima rincian invoice resmi via WhatsApp. Jadwal penjemputan sampah rutin aktif terjadwal setelah tagihan perdana lunas (via QRIS / Transfer / Koordinator RT).
+            </p>
+          </div>
+        )}
+
+        {/* Link Bantuan WhatsApp (Pengganti Floating Button di Halaman /daftar) */}
+        {!isPetugas && (
+          <div className="text-center pt-1">
+            <a
+              href={`https://wa.me/${whatsappDigits || "6281400782617"}?text=${encodeURIComponent(`Halo ${brandName}, saya butuh panduan untuk mengisi formulir pendaftaran warga.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-emerald-700 dark:text-zinc-400 dark:hover:text-emerald-400 font-medium transition-colors py-1"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Butuh bantuan pendaftaran? Chat WhatsApp CS {brandName}</span>
+            </a>
+          </div>
         )}
       </div>
     </form>

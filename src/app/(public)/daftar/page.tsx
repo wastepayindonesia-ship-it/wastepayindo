@@ -45,8 +45,8 @@ const ALUR_DAFTAR = [
   },
   {
     icon: <Truck className="w-5 h-5 text-rose-700 dark:text-rose-400" />,
-    judul: "Armada Menjemput",
-    desc: "Setelah pembayaran terverifikasi, armada langsung menjadwalkan penjemputan sampah rutin.",
+    judul: "Pengangkutan Rutin",
+    desc: "Terima notifikasi jadwal angkut dan kwitansi pembayaran langsung di WhatsApp.",
   },
 ];
 
@@ -97,22 +97,22 @@ export default async function DaftarPage({
   const brandName = tenantCtx.tenant.namaMitra || "UPS HERU";
 
   return (
-    <div className={`py-4 sm:py-6 md:py-10 ${isPetugas ? 'max-w-3xl mx-auto' : 'space-y-6 sm:space-y-10 md:space-y-12'}`}>
+    <div className={`py-3 sm:py-6 md:py-10 ${isPetugas ? 'max-w-3xl mx-auto' : 'space-y-4 sm:space-y-8 md:space-y-12'}`}>
       {/* Header Section */}
       {!isPetugas && (
-        <div className="max-w-3xl mb-6 sm:mb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-100/60 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-bold mb-3 sm:mb-4 shadow-sm">
+        <div className="max-w-3xl mb-4 sm:mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100/60 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs sm:text-sm font-bold mb-2.5 sm:mb-4 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-700 dark:bg-emerald-400 animate-pulse" />
             <span>Bebas Biaya Registrasi Awal</span>
           </div>
-          <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-tight">
+          <h1 className="text-2xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-tight">
             Berlangganan <br className="hidden sm:inline" />
             <span className="text-emerald-700 dark:text-emerald-400">Jasa Angkut Sampah.</span>
           </h1>
-          <p className="text-sm sm:text-base md:text-lg text-slate-600 dark:text-zinc-400 mt-2.5 sm:mt-4 leading-relaxed font-medium">
+          <p className="text-xs sm:text-base md:text-lg text-slate-600 dark:text-zinc-400 mt-2 sm:mt-4 leading-relaxed font-medium">
             {tarifMin > 0 ? (
               <>
-                Solusi kebersihan rumah Anda dengan retribusi mulai dari <span className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/40 px-2 py-0.5 rounded-md">{formatRupiah(tarifMin)}/bulan</span>. 
+                Solusi kebersihan rumah Anda dengan retribusi mulai dari <span className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/40 px-2 py-0.5 rounded-md">{formatRupiah(tarifMin)}/bulan</span>.{" "}
                 Isi formulir terpandu di bawah, dan biarkan tim armada kami yang mengurus sisanya.
               </>
             ) : (
