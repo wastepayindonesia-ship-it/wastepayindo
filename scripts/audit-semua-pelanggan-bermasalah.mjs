@@ -152,11 +152,11 @@ async function main() {
         p.alamat,
         k.nama AS "kelurahanNama",
         COALESCE(
-          (SELECT COUNT(*)::int FROM "Tagihan" t WHERE t."pelangganId" = p.id AND t.status = 'belum_bayar'),
+          (SELECT COUNT(*)::int FROM "Tagihan" t WHERE t."pelangganId" = p.id AND (t.status = 'belum_bayar' OR t.status = 'tunggakan')),
           0
         ) AS "tunggakanCount",
         COALESCE(
-          (SELECT SUM(t.total)::float FROM "Tagihan" t WHERE t."pelangganId" = p.id AND t.status = 'belum_bayar'),
+          (SELECT SUM(t.jumlah)::float FROM "Tagihan" t WHERE t."pelangganId" = p.id AND (t.status = 'belum_bayar' OR t.status = 'tunggakan')),
           0
         ) AS "totalTunggakan"
       FROM "Pelanggan" p
