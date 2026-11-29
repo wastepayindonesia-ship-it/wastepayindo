@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/audit-wa-pelanggan-bermasalah.mjs'
       - 'scripts/analisa-tunggakan-nov2026.mjs'
       - 'scripts/cek-tagihan-november.mjs'
       - 'scripts/relokasi-pembayaran-suripto.mjs'
@@ -11,9 +12,9 @@ on:
 
 jobs:
   query:
-    name: Query Tagihan PostgreSQL Production
+    name: Query & Audit WA PostgreSQL Production
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Checkout Code
@@ -27,9 +28,8 @@ jobs:
       - name: Install Dependencies
         run: npm install pg --no-save
 
-      - name: Execute Relocation & Analysis Scripts
+      - name: Execute WA Audit Script
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          node scripts/relokasi-pembayaran-suripto.mjs
-          node scripts/analisa-tunggakan-nov2026.mjs
+          node scripts/audit-wa-pelanggan-bermasalah.mjs
