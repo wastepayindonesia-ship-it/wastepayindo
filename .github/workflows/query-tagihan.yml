@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/sync-and-build-followup.mjs'
       - 'scripts/audit-semua-pelanggan-bermasalah.mjs'
       - 'scripts/audit-wa-pelanggan-bermasalah.mjs'
       - 'scripts/analisa-tunggakan-nov2026.mjs'
@@ -13,9 +14,11 @@ on:
 
 jobs:
   query:
-    name: Query & Audit WA PostgreSQL Production
+    name: Query & Build Followup PostgreSQL Production
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Code
@@ -29,8 +32,15 @@ jobs:
       - name: Install Dependencies
         run: npm install pg --no-save
 
-      - name: Execute WA Audit Script
+      - name: Execute Follow-Up Realtime Sync & HTML Builder
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          node scripts/audit-semua-pelanggan-bermasalah.mjs
+          node scripts/sync-and-build-followup.mjs
+
+      - name: Commit and Push Updated Followup Files
+        run: |
+          git config --global user.name "WastePay DevOps"
+          git config --global user.email "devops@upsheru.com"
+          git add public/followup.html public/alat-kerja.html data/followup_master.json data/followup_197_master.json
+          git diff --staged --quiet || (git commit -m "chore(followup): sinkronisasi realtime database production ke followup.html" && git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:master)

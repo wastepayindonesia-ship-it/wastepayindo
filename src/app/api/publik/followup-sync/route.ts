@@ -7,15 +7,17 @@ import { ensureKesehatanSchema } from '@/lib/db-patch';
 export const dynamic = 'force-dynamic';
 
 const UPDATE_FILE = path.join(process.cwd(), 'data', 'followup_updates.json');
-const MASTER_FILE = path.join(process.cwd(), 'data', 'followup_197_master.json');
+const MASTER_FILE = path.join(process.cwd(), 'data', 'followup_master.json');
+const MASTER_FILE_FALLBACK = path.join(process.cwd(), 'data', 'followup_197_master.json');
 const VALID_PINS = ['2026', '7788'];
 
 let masterListCache: any[] | null = null;
 function getMasterList() {
   if (masterListCache) return masterListCache;
-  if (fs.existsSync(MASTER_FILE)) {
+  const targetFile = fs.existsSync(MASTER_FILE) ? MASTER_FILE : MASTER_FILE_FALLBACK;
+  if (fs.existsSync(targetFile)) {
     try {
-      masterListCache = JSON.parse(fs.readFileSync(MASTER_FILE, 'utf8'));
+      masterListCache = JSON.parse(fs.readFileSync(targetFile, 'utf8'));
       return masterListCache;
     } catch (e) {
       return [];
@@ -125,9 +127,11 @@ export async function POST(request: Request) {
           '+62' + phone,
         ].filter(Boolean);
 
+        const candidateId = Number(masterCust.dbId || masterCust.id);
         const dbCust = await prisma.pelanggan.findFirst({
           where: {
             OR: [
+              ...(candidateId && !isNaN(candidateId) ? [{ id: candidateId }] : []),
               { noTelepon: { in: phoneVariants } },
               { nama: masterCust.nama }
             ]
