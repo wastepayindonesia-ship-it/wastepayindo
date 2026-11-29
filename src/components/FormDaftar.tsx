@@ -508,6 +508,16 @@ export default function FormDaftar({
       return;
     }
 
+    // Validasi Wajib Foto Depan Rumah
+    if (!fotoRumah || fotoRumah.trim().length === 0) {
+      setPesan("Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah agar armada tidak salah lokasi.");
+      if (typeof document !== "undefined") {
+        const el = document.getElementById("section-foto-rumah");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
+
     if (skemaBayar === "kolektif_anggota" && !indukKolektifId) {
       setPesan("Silakan pilih Koordinator Area yang menaungi Anda.");
       return;
@@ -1133,15 +1143,30 @@ export default function FormDaftar({
           </div>
         </div>
 
-        {/* ── 📸 UPLOAD / KAMERA FOTO DEPAN RUMAH (LANGSUNG TAMPIL) ── */}
-        <div className="bg-slate-50 dark:bg-zinc-800/40 border border-slate-200 dark:border-zinc-700/80 rounded-2xl p-4 sm:p-5 space-y-3">
+        {/* ── 📸 UPLOAD / KAMERA FOTO DEPAN RUMAH (LANGSUNG TAMPIL & WAJIB) ── */}
+        <div
+          id="section-foto-rumah"
+          className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-all border ${
+            !fotoRumah
+              ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-2 ring-amber-500/10"
+              : "bg-slate-50 dark:bg-zinc-800/40 border-emerald-300 dark:border-emerald-800"
+          }`}
+        >
           <div className="flex items-center justify-between flex-wrap gap-1">
             <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
               <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              <span>Foto Depan Rumah / Pagar Tempat Sampah</span>
+              <span>
+                Foto Depan Rumah / Pagar Tempat Sampah <span className="text-rose-500 font-black">* (Wajib)</span>
+              </span>
             </label>
-            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-              Membantu Armada Mengenali Rumah
+            <span
+              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                fotoRumah
+                  ? "text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700"
+                  : "text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950 border-amber-300 dark:border-amber-700"
+              }`}
+            >
+              {fotoRumah ? "✓ Foto Terlampir" : "Wajib Dilampirkan"}
             </span>
           </div>
 
@@ -1231,8 +1256,9 @@ export default function FormDaftar({
                   <span>{fotoLoading ? "Memproses..." : "Pilih Galeri"}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed italic">
-                💡 Jika saat ini belum ada foto, Anda tetap dapat mendaftar. Petugas rute lapangan akan mendokumentasikannya saat survei awal.
+              <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 leading-relaxed flex items-center gap-1.5 pt-0.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                <span>Foto depan rumah atau pagar tempat sampah wajib dilampirkan agar armada kami mengenali titik penjemputan dengan tepat.</span>
               </p>
             </div>
           )}

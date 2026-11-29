@@ -143,6 +143,14 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validasi Foto Rumah Wajib: tidak boleh dilewati
+    if (!fotoRumah && !isPelangganLama) {
+      return NextResponse.json(
+        { error: "Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah." },
+        { status: 400 }
+      );
+    }
+
     // Koordinat: gunakan input user jika valid, atau fallback ke titik pusat Kota Depok
     const latParsed = body.latitude != null ? parseFloat(String(body.latitude)) : NaN;
     const lngParsed = body.longitude != null ? parseFloat(String(body.longitude)) : NaN;
@@ -284,12 +292,20 @@ export async function POST(request: Request) {
         ...tenantScope,
         OR: phoneCandidates.map((n) => ({ noTelepon: n })),
       },
-      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true, catatan: true },
+      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true, catatan: true, fotoRumah: true },
     });
 
     let pelanggan;
     if (existingPelanggan) {
       if (isPelangganLama) {
+        // Jika pelanggan lama belum memiliki foto di database dan tidak mengunggah foto baru
+        if (!fotoRumah && !existingPelanggan.fotoRumah) {
+          return NextResponse.json(
+            { error: "Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah untuk melengkapi data." },
+            { status: 400 }
+          );
+        }
+
         // Mode Pelanggan Lama: Perbarui titik GPS, foto rumah, patokan, dan koordinator area
         pelanggan = await prisma.pelanggan.update({
           where: { id: existingPelanggan.id },
