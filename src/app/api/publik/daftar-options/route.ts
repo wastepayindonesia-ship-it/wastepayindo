@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   }
   const tenantScope = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
 
-  const [wilayahRows, paketRows, kategoriTarif, zonas, petugas, rute] = await Promise.all([
+  const [wilayahRows, paketRows, kategoriTarif, zonas, petugas, rute, koordinatorRows] = await Promise.all([
     prisma.kelurahan.findMany({
       select: { nama: true, kecamatan: true },
       orderBy: [{ kecamatan: "asc" }, { nama: "asc" }],
@@ -50,6 +50,21 @@ export async function GET(request: Request) {
     prisma.rute.findMany({
       where: tenantScope,
       select: { id: true, nama: true },
+      orderBy: { nama: "asc" },
+    }),
+    prisma.pelanggan.findMany({
+      where: {
+        ...tenantScope,
+        deletedAt: null,
+        skemaBayar: "kolektif_induk",
+      },
+      select: {
+        id: true,
+        nama: true,
+        namaGrupKolektif: true,
+        rtRw: true,
+        kelurahan: { select: { nama: true } },
+      },
       orderBy: { nama: "asc" },
     }),
   ]);
@@ -104,6 +119,14 @@ export async function GET(request: Request) {
     return k;
   });
 
+  const koordinator = koordinatorRows.map((k) => ({
+    id: k.id,
+    nama: k.nama,
+    namaGrupKolektif: k.namaGrupKolektif || "",
+    kelurahan: k.kelurahan?.nama || "",
+    rtRw: k.rtRw || "",
+  }));
+
   return NextResponse.json({
     wilayah,
     paket,
@@ -111,5 +134,6 @@ export async function GET(request: Request) {
     zonas,
     petugas,
     rute,
+    koordinator,
   });
 }

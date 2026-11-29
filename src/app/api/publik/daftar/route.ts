@@ -131,6 +131,9 @@ export async function POST(request: Request) {
     const customTarif = !isNaN(customTarifRaw) ? customTarifRaw : undefined;
     const fotoRumah = typeof body.fotoRumah === "string" ? body.fotoRumah.trim() : "";
     const isPetugas = Boolean(body.isPetugas);
+    const isPelangganLama = Boolean(body.isPelangganLama);
+    const rawInduk = body.indukKolektifId ? parseInt(String(body.indukKolektifId), 10) : NaN;
+    const indukKolektifId = !isNaN(rawInduk) && rawInduk > 0 ? rawInduk : null;
 
     // Foto bisa berupa URL /uploads/... atau data URL base64
     if (fotoRumah && !fotoRumah.startsWith("/uploads/") && (!fotoRumah.startsWith("data:image/") || fotoRumah.length > 2_500_000)) {
@@ -281,15 +284,54 @@ export async function POST(request: Request) {
         ...tenantScope,
         OR: phoneCandidates.map((n) => ({ noTelepon: n })),
       },
-      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true },
+      select: { id: true, nama: true, status: true, kodePelanggan: true, deletedAt: true, catatan: true },
     });
 
     let pelanggan;
     if (existingPelanggan) {
+      if (isPelangganLama) {
+        // Mode Pelanggan Lama: Perbarui titik GPS, foto rumah, patokan, dan koordinator area
+        pelanggan = await prisma.pelanggan.update({
+          where: { id: existingPelanggan.id },
+          data: {
+            latitude: hasValidGps ? latitude : undefined,
+            longitude: hasValidGps ? longitude : undefined,
+            koordinatSumber: hasValidGps ? koordinatSumber : undefined,
+            koordinatAkurasi: hasValidGps ? koordinatAkurasi : undefined,
+            fotoRumah: savedFotoRumah || undefined,
+            patokanLokasi: patokanLokasi || undefined,
+            alamat: alamat ? alamat : undefined,
+            rtRw: rtRw || undefined,
+            indukKolektifId: indukKolektifId !== null ? indukKolektifId : undefined,
+            skemaBayar: indukKolektifId !== null ? "kolektif_anggota" : undefined,
+            catatan: [
+              existingPelanggan.catatan || "",
+              `Update mandiri titik GPS & foto rumah via website (${new Date().toLocaleDateString("id-ID")})`,
+            ].filter(Boolean).join(" | "),
+          },
+        });
+
+        logAudit(
+          "update",
+          "Pelanggan",
+          existingPelanggan.id,
+          null,
+          { pesan: `Pelanggan ${existingPelanggan.nama} memperbarui titik koordinat & foto rumah secara mandiri.` }
+        ).catch(() => {});
+
+        return NextResponse.json({
+          ok: true,
+          kodePelanggan: existingPelanggan.kodePelanggan,
+          namaPelanggan: existingPelanggan.nama,
+          isUpdate: true,
+          pesan: "Pembaruan titik lokasi GPS & foto rumah Anda berhasil disimpan.",
+        });
+      }
+
       if (existingPelanggan.deletedAt === null && existingPelanggan.status === "aktif") {
         return NextResponse.json(
           {
-            error: `Nomor WhatsApp ${noTelepon} sudah terdaftar aktif atas nama "${existingPelanggan.nama}". Anda dapat mengecek tagihan langsung di menu Pembayaran.`,
+            error: `Nomor WhatsApp ${noTelepon} sudah terdaftar aktif atas nama "${existingPelanggan.nama}". Jika ingin memperbarui titik rumah atau foto, silakan pilih tab 'Pelanggan Lama'.`,
           },
           { status: 400 }
         );

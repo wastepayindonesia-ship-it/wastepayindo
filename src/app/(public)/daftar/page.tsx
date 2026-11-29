@@ -124,7 +124,7 @@ export default async function DaftarPage({
 
       <div className={`grid gap-6 sm:gap-8 lg:gap-10 items-start ${isPetugas ? 'grid-cols-1' : 'lg:grid-cols-12'}`}>
         {/* Form Pendaftaran: Prioritas Utama */}
-        <div className={isPetugas ? 'col-span-1' : 'lg:col-span-7 order-1 lg:order-2'}>
+        <div className={isPetugas ? 'col-span-1' : 'lg:col-span-8 order-1 lg:order-2'}>
           <FormDaftar
             initialReferal={initialReferal}
             isPetugas={isPetugas}
@@ -136,7 +136,7 @@ export default async function DaftarPage({
 
         {/* Panduan Alur & Informasi: Di HP tampil teratur */}
         {!isPetugas && (
-          <div className="lg:col-span-5 space-y-4 sm:space-y-6 order-2 lg:order-1">
+          <div className="lg:col-span-4 space-y-4 sm:space-y-6 order-2 lg:order-1">
             <div className="bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-[2rem] border border-slate-200 dark:border-zinc-800 p-5 sm:p-8 shadow-sm lg:shadow-lg lg:shadow-slate-200/40 dark:shadow-none transition-colors">
               <h2 className="font-black text-lg sm:text-xl text-slate-900 dark:text-white mb-6 sm:mb-8 border-b border-slate-100 dark:border-zinc-800 pb-3 sm:pb-4">
                 Bagaimana Prosesnya?
