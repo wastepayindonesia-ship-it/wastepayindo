@@ -207,8 +207,8 @@ export default async function LandingPage() {
 
       <main id="main-content">
         {/* ── 3. Hero Section ── */}
-        <section className="bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 py-10 sm:py-16 md:py-20 px-4 sm:px-6 transition-colors">
-          <div className="max-w-6xl mx-auto grid md:grid-cols-12 gap-8 lg:gap-14 items-center">
+        <section className="bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 py-8 sm:py-16 md:py-20 px-3.5 sm:px-6 transition-colors">
+          <div className="max-w-6xl mx-auto grid md:grid-cols-12 gap-6 lg:gap-14 items-center">
             {/* Left Column: Editorial Value Proposition (7 cols) */}
             <div className="md:col-span-7 space-y-5 sm:space-y-6">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#e8f5f4] dark:bg-emerald-950/60 border border-[#d1ecea] dark:border-emerald-800 text-[#0c3d3a] dark:text-emerald-300 text-xs font-bold max-w-full">
@@ -295,13 +295,13 @@ export default async function LandingPage() {
             </div>
 
             {/* Right Column: Live Activity Feed (5 cols) */}
-            <div className="md:col-span-5">
+            <div className="md:col-span-5 w-full">
               <LiveActivityCard brandName={brandName} />
             </div>
           </div>
 
           {/* Municipal Trust Badge Bar */}
-          <div className="max-w-6xl mx-auto mt-8 p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200/90 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="max-w-6xl mx-auto mt-6 sm:mt-8 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200/90 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow-sm">
                 <CheckCircle2 className="w-5 h-5" />
