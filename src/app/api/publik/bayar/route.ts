@@ -79,7 +79,16 @@ export async function POST(request: Request) {
         pelangganId: pelanggan.id,
         ...tenantFilter,
       },
-      select: { id: true, pelangganId: true, noInvoice: true, jumlah: true, denda: true, status: true },
+      select: {
+        id: true,
+        pelangganId: true,
+        noInvoice: true,
+        jumlah: true,
+        denda: true,
+        status: true,
+        bulan: true,
+        tahun: true,
+      },
     });
     if (!tagihan || tagihan.pelangganId !== pelanggan.id) {
       return NextResponse.json({ error: "Tagihan tidak ditemukan" }, { status: 404 });
@@ -87,6 +96,33 @@ export async function POST(request: Request) {
     if (tagihan.status === "lunas" || tagihan.status === "dibatalkan") {
       return NextResponse.json(
         { error: "Tagihan sudah lunas atau dibatalkan" },
+        { status: 400 }
+      );
+    }
+
+    // Validasi urutan pembayaran (Sequential Billing Rule):
+    // Pelanggan harus melunasi tagihan periode sebelumnya terlebih dahulu sebelum membayar periode masa depan.
+    const olderUnpaid = await prisma.tagihan.findFirst({
+      where: {
+        pelangganId: pelanggan.id,
+        deletedAt: null,
+        status: { in: ["belum_bayar", "tunggakan"] },
+        ...tenantFilter,
+        OR: [
+          { tahun: { lt: tagihan.tahun } },
+          { tahun: tagihan.tahun, bulan: { lt: tagihan.bulan } },
+        ],
+      },
+      orderBy: [{ tahun: "asc" }, { bulan: "asc" }],
+      select: { id: true, bulan: true, tahun: true, noInvoice: true },
+    });
+
+    if (olderUnpaid) {
+      return NextResponse.json(
+        {
+          error: `Harap selesaikan tagihan periode ${olderUnpaid.bulan}/${olderUnpaid.tahun} (${olderUnpaid.noInvoice || "sebelumnya"}) terlebih dahulu sebelum membayar tagihan ini.`,
+          olderUnpaidInvoice: olderUnpaid.noInvoice,
+        },
         { status: 400 }
       );
     }

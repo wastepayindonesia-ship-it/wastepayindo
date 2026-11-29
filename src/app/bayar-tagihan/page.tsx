@@ -43,6 +43,12 @@ type DetailTagihan = {
     metode?: string;
     createdAt?: string;
   } | null;
+  olderUnpaidBill?: {
+    id: number;
+    bulan: number;
+    tahun: number;
+    noInvoice: string | null;
+  } | null;
 };
 
 type PaymentChannel = {
@@ -277,6 +283,15 @@ function BayarTagihanContent() {
 
   const handleBayar = async (methodId: string) => {
     if (!tagihan) return;
+
+    if (tagihan.olderUnpaidBill) {
+      toast(
+        `Harap selesaikan tagihan periode ${BULAN_INDO[tagihan.olderUnpaidBill.bulan - 1]} ${tagihan.olderUnpaidBill.tahun} terlebih dahulu.`,
+        "error"
+      );
+      return;
+    }
+
     setSelectedMethod(methodId);
 
     // Jika metode Transfer BCA, tampilkan rincian transfer dan kode unik (tanpa redirect Duitku)
@@ -582,7 +597,33 @@ function BayarTagihanContent() {
               ) : (
                 /* JIKA BELUM LUNAS: PILIH METODE BAYAR */
                 <div className="pp-sec">
-                  {/* BANNER JIKA SUDAH ADA BUKTI TRANSFER YANG PENDING DIVERIFIKASI */}
+                  {/* BANNER JIKA ADA TAGIHAN PERIODE SEBELUMNYA YANG BELUM LUNAS (SEQUENTIAL BILLING) */}
+                  {tagihan?.olderUnpaidBill ? (
+                    <div className="p-5 mb-6 bg-amber-50 border border-amber-200 rounded-3xl text-amber-950 shadow-sm animate-fadeIn space-y-3">
+                      <div className="flex items-center gap-2.5 font-extrabold text-sm text-amber-900">
+                        <span className="text-lg">🔒</span>
+                        <span>Menunggu Pelunasan Periode {BULAN_INDO[tagihan.olderUnpaidBill.bulan - 1]} {tagihan.olderUnpaidBill.tahun}</span>
+                      </div>
+                      <p className="text-xs text-amber-800 leading-relaxed">
+                        Anda masih memiliki tagihan periode sebelumnya yang belum lunas. Sesuai ketentuan sistem pengelolaan retribusi, tagihan periode sebelumnya harus dilunasi terlebih dahulu sebelum melakukan pembayaran untuk periode ini.
+                      </p>
+                      {tagihan.olderUnpaidBill.noInvoice && (
+                        <div className="pt-1">
+                          <Link
+                            href={`/bayar-tagihan?invoice=${encodeURIComponent(tagihan.olderUnpaidBill.noInvoice)}`}
+                            className="inline-flex items-center gap-2 px-5 py-3 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl text-xs font-bold transition shadow-sm active:scale-95"
+                          >
+                            <span>Bayar Tagihan {BULAN_INDO[tagihan.olderUnpaidBill.bulan - 1]} {tagihan.olderUnpaidBill.tahun} Sekarang</span>
+                            <span>&rarr;</span>
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {tagihan?.olderUnpaidBill ? null : (
+                    <>
+                      {/* BANNER JIKA SUDAH ADA BUKTI TRANSFER YANG PENDING DIVERIFIKASI */}
                   {tagihan?.pembayaranPending && (
                     <div className="p-4 mb-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 animate-fadeIn">
                       <div className="flex items-center gap-2 font-bold text-xs text-amber-800 mb-1">
@@ -835,6 +876,8 @@ function BayarTagihanContent() {
                         </a>
                       </div>
                     </div>
+                  )}
+                    </>
                   )}
 
                   <div className="pp-safe">

@@ -110,6 +110,33 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validasi urutan pembayaran (Sequential Billing Rule):
+    // Pelanggan harus melunasi tagihan periode sebelumnya terlebih dahulu sebelum membayar periode masa depan.
+    const olderUnpaid = await prisma.tagihan.findFirst({
+      where: {
+        pelangganId: pelanggan.id,
+        deletedAt: null,
+        status: { in: ["belum_bayar", "tunggakan"] },
+        ...tenantFilter,
+        OR: [
+          { tahun: { lt: tagihan.tahun } },
+          { tahun: tagihan.tahun, bulan: { lt: tagihan.bulan } },
+        ],
+      },
+      orderBy: [{ tahun: "asc" }, { bulan: "asc" }],
+      select: { id: true, bulan: true, tahun: true, noInvoice: true },
+    });
+
+    if (olderUnpaid) {
+      return NextResponse.json(
+        {
+          error: `Harap selesaikan tagihan periode ${olderUnpaid.bulan}/${olderUnpaid.tahun} (${olderUnpaid.noInvoice || "sebelumnya"}) terlebih dahulu sebelum membayar tagihan ini.`,
+          olderUnpaidInvoice: olderUnpaid.noInvoice,
+        },
+        { status: 400 }
+      );
+    }
+
     // Cek apakah ada pembayaran manual (transfer/tunai) yang sedang pending menunggu verifikasi
     const existingManualPending = await prisma.pembayaran.findFirst({
       where: {

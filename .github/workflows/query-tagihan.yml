@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/analisa-tunggakan-nov2026.mjs'
       - 'scripts/cek-tagihan-november.mjs'
+      - 'scripts/relokasi-pembayaran-suripto.mjs'
       - '.github/workflows/query-tagihan.yml'
 
 jobs:
@@ -26,8 +27,9 @@ jobs:
       - name: Install Dependencies
         run: npm install pg --no-save
 
-      - name: Execute Analysis Script
+      - name: Execute Relocation & Analysis Scripts
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          node scripts/relokasi-pembayaran-suripto.mjs
           node scripts/analisa-tunggakan-nov2026.mjs

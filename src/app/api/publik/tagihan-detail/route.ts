@@ -99,6 +99,33 @@ export async function GET(request: Request) {
     (p) => p.metode === "duitku" && p.duitkuTransaction?.orderId
   );
 
+  // Deteksi apakah pelanggan ini memiliki tunggakan/tagihan belum lunas dari periode sebelumnya
+  let olderUnpaidBill: { id: number; bulan: number; tahun: number; noInvoice: string | null } | null = null;
+  if (tagihan.status !== "lunas" && tagihan.status !== "dibatalkan") {
+    const older = await prisma.tagihan.findFirst({
+      where: {
+        pelangganId: tagihan.pelanggan.id,
+        deletedAt: null,
+        status: { in: ["belum_bayar", "tunggakan"] },
+        ...(tenantCtx.tenant.id ? { tenantId: tenantCtx.tenant.id } : {}),
+        OR: [
+          { tahun: { lt: tagihan.tahun } },
+          { tahun: tagihan.tahun, bulan: { lt: tagihan.bulan } },
+        ],
+      },
+      orderBy: [{ tahun: "asc" }, { bulan: "asc" }],
+      select: { id: true, bulan: true, tahun: true, noInvoice: true },
+    });
+    if (older) {
+      olderUnpaidBill = {
+        id: older.id,
+        bulan: older.bulan,
+        tahun: older.tahun,
+        noInvoice: older.noInvoice,
+      };
+    }
+  }
+
   return NextResponse.json({
     id: tagihan.id,
     noInvoice: tagihan.noInvoice,
@@ -114,6 +141,7 @@ export async function GET(request: Request) {
     jatuhTempo: tagihan.jatuhTempo,
     tanggalLunas: tagihan.tanggalLunas,
     keterangan: tagihan.keterangan,
+    olderUnpaidBill,
     pelanggan: {
       id: tagihan.pelanggan.id,
       nama: tagihan.pelanggan.nama,

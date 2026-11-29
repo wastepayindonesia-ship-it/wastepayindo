@@ -43,6 +43,13 @@ type TagihanPublik = {
     orderId?: string | null;
   } | null;
   lastGatewayOrderId?: string | null;
+  isLockedByOlderBill?: boolean;
+  olderUnpaidInfo?: {
+    id: number;
+    bulan: number;
+    tahun: number;
+    noInvoice?: string | null;
+  } | null;
 };
 
 type HasilCek = {
@@ -549,6 +556,15 @@ function BayarPortalContent() {
     e.preventDefault();
     const kodeTarget = hasil?.pelanggan.kodePelanggan || detail?.pelanggan.kodePelanggan;
     if (!kodeTarget || !pilihTagihan) return;
+
+    const targetTagihan = hasil?.tagihan.find((t) => t.id === pilihTagihan);
+    if (targetTagihan?.isLockedByOlderBill) {
+      setKirimError(
+        `Harap selesaikan tagihan periode ${targetTagihan.olderUnpaidInfo ? `${BULAN[targetTagihan.olderUnpaidInfo.bulan - 1]} ${targetTagihan.olderUnpaidInfo.tahun}` : "sebelumnya"} terlebih dahulu.`
+      );
+      return;
+    }
+
     setKirimError("");
     setMengirim(true);
     try {
@@ -1576,6 +1592,18 @@ function BayarPortalContent() {
         const pendingBills = hasil.tagihan.filter((t) => t.status !== "lunas" && t.pendingPayment);
         const totalUnpaid = unpaidBills.reduce((acc, t) => acc + (t.total ?? (t.jumlah + (t.denda || 0))), 0);
 
+        // Sort: tagihan belum lunas (tertua ke terbaru) ditampilkan di atas, diikuti tagihan lunas (terbaru ke tertua)
+        const sortedTagihan = [...hasil.tagihan].sort((a, b) => {
+          const aUnpaid = a.status !== "lunas";
+          const bUnpaid = b.status !== "lunas";
+          if (aUnpaid && !bUnpaid) return -1;
+          if (!aUnpaid && bUnpaid) return 1;
+          if (aUnpaid && bUnpaid) {
+            return a.tahun !== b.tahun ? a.tahun - b.tahun : a.bulan - b.bulan;
+          }
+          return a.tahun !== b.tahun ? b.tahun - a.tahun : b.bulan - a.bulan;
+        });
+
         return (
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1720,7 +1748,7 @@ function BayarPortalContent() {
                   )}
                 </div>
               ) : (
-                hasil.tagihan.map((t) => (
+                sortedTagihan.map((t) => (
                   <div
                     key={t.id}
                     className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
@@ -1783,6 +1811,30 @@ function BayarPortalContent() {
                               <span>✓</span>
                               <span>Menunggu Approval</span>
                             </button>
+                          </div>
+                        ) : t.isLockedByOlderBill ? (
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <div className="px-3.5 py-2.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 text-amber-950 text-xs flex items-center gap-2.5 shadow-sm">
+                              <span className="text-base shrink-0">🔒</span>
+                              <div>
+                                <p className="font-extrabold leading-tight">
+                                  Menunggu Pelunasan Periode {t.olderUnpaidInfo ? `${BULAN[t.olderUnpaidInfo.bulan - 1]} ${t.olderUnpaidInfo.tahun}` : "Sebelumnya"}
+                                </p>
+                                <p className="text-[11px] text-amber-800 leading-tight mt-0.5">
+                                  Selesaikan tagihan periode sebelumnya terlebih dahulu untuk membuka pembayaran periode ini.
+                                </p>
+                              </div>
+                            </div>
+                            {t.olderUnpaidInfo?.noInvoice && (
+                              <Link
+                                href={`/bayar-tagihan?invoice=${encodeURIComponent(t.olderUnpaidInfo.noInvoice)}`}
+                                className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+                                title={`Bayar tagihan periode ${BULAN[t.olderUnpaidInfo.bulan - 1]} ${t.olderUnpaidInfo.tahun}`}
+                              >
+                                <span>Bayar Periode Sebelumnya</span>
+                                <span>&rarr;</span>
+                              </Link>
+                            )}
                           </div>
                         ) : (
                           <div className="flex flex-col gap-2 w-full sm:w-auto">

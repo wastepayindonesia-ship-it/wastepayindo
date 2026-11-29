@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
+import { relokasiPembayaranSalahAlokasi } from "./relokasi-pembayaran-suripto.mjs";
 
 const { Pool } = pg;
 
@@ -416,6 +417,13 @@ async function main() {
       const hardeningSql = fs.readFileSync(hardeningMigrationPath, "utf8");
       await client.query(hardeningSql);
       console.log("✓ PostgreSQL ENABLE & FORCE ROW LEVEL SECURITY, Tenant Isolation Policy, & Indeks Komposit berhasil diterapkan.");
+    }
+
+    // 7. Relokasi anomali salah alokasi periode tagihan (mis. H. Suripto / November vs Desember)
+    try {
+      await relokasiPembayaranSalahAlokasi(client);
+    } catch (e) {
+      console.warn("⚠️ Peringatan: gagal relokasi pembayaran salah alokasi:", e.message);
     }
 
     console.log(`✅ [Pre-Deploy] Migrasi multi-tenant & backfill selesai sempurna (${totalUpdated} baris legacy terhubung ke UPS HERU).`);

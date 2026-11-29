@@ -427,6 +427,15 @@ export async function handlePublicSearchPayment(request: Request): Promise<NextR
     const lastGatewayPayment = t.pembayaran.find(
       (p) => p.metode === 'duitku' && p.duitkuTransaction?.orderId
     );
+
+    // Deteksi aturan urutan (Sequential Billing): apakah ada tagihan periode sebelumnya yang belum lunas
+    const olderUnpaidBill = tagihanList.find(
+      (prev) =>
+        prev.id !== t.id &&
+        (prev.status === 'belum_bayar' || prev.status === 'tunggakan') &&
+        (prev.tahun < t.tahun || (prev.tahun === t.tahun && prev.bulan < t.bulan))
+    );
+
     return {
       id: t.id,
       noInvoice: t.noInvoice,
@@ -437,6 +446,15 @@ export async function handlePublicSearchPayment(request: Request): Promise<NextR
       status: t.status,
       jatuhTempo: t.jatuhTempo,
       total: hitungRincian(t.jumlah, t.denda || 0).total,
+      isLockedByOlderBill: Boolean(olderUnpaidBill),
+      olderUnpaidInfo: olderUnpaidBill
+        ? {
+            id: olderUnpaidBill.id,
+            bulan: olderUnpaidBill.bulan,
+            tahun: olderUnpaidBill.tahun,
+            noInvoice: olderUnpaidBill.noInvoice,
+          }
+        : null,
       pendingPayment: pendingPayment
         ? {
             id: pendingPayment.id,
