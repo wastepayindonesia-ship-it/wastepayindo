@@ -38,9 +38,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileSpreadsheet,
-  ExternalLink
+  ExternalLink,
+  Check
 } from "lucide-react";
 import { getAllCached, getOfflineDB } from "@/lib/offline-storage";
+import { getRegistrationSourceInfo, getWaStatusInfo } from "@/lib/pelanggan-status";
 
 type Kelurahan = { id: number; nama: string; kecamatan?: string | null };
 type Paket = { id: number; nama: string; harga: number | null };
@@ -371,6 +373,20 @@ function PelangganContent() {
     namaGrupKolektif: "",
   });
   const [filterSkemaBayar, setFilterSkemaBayar] = useState("");
+  const [filterSumber, setFilterSumber] = useState<"" | "update_mandiri" | "pendaftar_baru" | "manual">("");
+  const [filterWaStatus, setFilterWaStatus] = useState<"" | "aktif" | "tidak_terdaftar" | "belum_dicek">("");
+
+  // Live WA checking & Route verification states
+  const [cekWaLoadingId, setCekWaLoadingId] = useState<number | null>(null);
+  const [batchWaLoading, setBatchWaLoading] = useState(false);
+  const [batchWaProgress, setBatchWaProgress] = useState<{
+    total: number;
+    aktif: number;
+    mati: number;
+    selesai: boolean;
+  } | null>(null);
+  const [showBatchWaModal, setShowBatchWaModal] = useState(false);
+  const [verifikasiLoadingId, setVerifikasiLoadingId] = useState<number | null>(null);
 
   const fetchData = useCallback(async (isManualRefresh = false) => {
     // 1. Coba muat instan dari cache memori HP (IndexedDB) jika belum ada data dan bukan reload manual
@@ -596,6 +612,131 @@ function PelangganContent() {
 
 
 
+  async function handleCekWaSingle(p: Pelanggan) {
+    if (!p.noTelepon || p.noTelepon.trim().length < 9) {
+      showToast("Nomor WhatsApp tidak valid atau kosong", "error");
+      return;
+    }
+    setCekWaLoadingId(p.id);
+    try {
+      const res = await fetch("/api/pelanggan/cek-wa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: p.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal memverifikasi WhatsApp");
+      }
+
+      const tgl = new Date().toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+
+      const isAktif = data.result?.waAktif;
+      const cleanCat = (p.catatan || "").replace(/\[WA:[^\]]+\]/g, "").trim();
+      const tag = `[WA: ${isAktif ? "Aktif" : "Tidak Terdaftar"} (${tgl})]`;
+      const updatedCatatan = cleanCat ? `${cleanCat} | ${tag}` : tag;
+
+      setPelanggan((prev) =>
+        prev.map((item) =>
+          item.id === p.id
+            ? {
+                ...item,
+                kondisiAkun: data.result?.kondisiAkun ?? item.kondisiAkun,
+                alasanKendala: data.result?.alasanKendala ?? item.alasanKendala,
+                catatan: updatedCatatan,
+                terakhirFollowUp: new Date().toISOString(),
+              }
+            : item
+        )
+      );
+
+      if (isAktif) {
+        showToast(`🟢 WhatsApp ${p.nama} (${p.noTelepon}) TERVERIFIKASI AKTIF`, "success");
+      } else {
+        showToast(`🔴 Nomor ${p.noTelepon} TIDAK TERDAFTAR di WhatsApp`, "error");
+      }
+    } catch (err: any) {
+      showToast(err.message || "Gagal mengecek nomor WhatsApp", "error");
+    } finally {
+      setCekWaLoadingId(null);
+    }
+  }
+
+  async function handleCekWaBatch(mode: "bermasalah" | "all" = "bermasalah") {
+    setBatchWaLoading(true);
+    setShowBatchWaModal(true);
+    setBatchWaProgress({ total: 0, aktif: 0, mati: 0, selesai: false });
+
+    try {
+      const res = await fetch("/api/pelanggan/cek-wa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal memproses validasi WhatsApp massal");
+      }
+
+      setBatchWaProgress({
+        total: data.count || 0,
+        aktif: data.aktifCount || 0,
+        mati: data.matiCount || 0,
+        selesai: true,
+      });
+
+      if (data.count === 0) {
+        showToast(data.message || "Tidak ada pelanggan bermasalah yang perlu dicek", "info");
+      } else {
+        showToast(
+          `⚡ Selesai cek ${data.count} nomor: ${data.aktifCount} Aktif, ${data.matiCount} Tidak Terdaftar`,
+          "success"
+        );
+        fetchData(true);
+      }
+    } catch (err: any) {
+      showToast(err.message || "Gagal menjalankan cek WA massal", "error");
+    } finally {
+      setBatchWaLoading(false);
+    }
+  }
+
+  async function handleVerifikasiRute(p: Pelanggan) {
+    setVerifikasiLoadingId(p.id);
+    const tgl = new Date().toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const clean = (p.catatan || "").replace(/\[Rute Terverifikasi[^\]]*\]/g, "").trim();
+    const updatedCatatan = clean ? `${clean} | [Rute Terverifikasi (${tgl})]` : `[Rute Terverifikasi (${tgl})]`;
+
+    try {
+      const res = await fetch(`/api/pelanggan/${p.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ catatan: updatedCatatan }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Gagal memperbarui verifikasi rute");
+      }
+
+      setPelanggan((prev) =>
+        prev.map((item) => (item.id === p.id ? { ...item, catatan: updatedCatatan } : item))
+      );
+      showToast(`✓ Rute armada & foto rumah untuk ${p.nama} berhasil diverifikasi`, "success");
+    } catch (err: any) {
+      showToast(err.message || "Gagal memverifikasi rute", "error");
+    } finally {
+      setVerifikasiLoadingId(null);
+    }
+  }
+
   function resetFilters() {
     setFilterKelurahan("");
     setFilterZona("");
@@ -603,6 +744,8 @@ function PelangganContent() {
     setFilterKategori("");
     setFilterSkemaBayar("");
     setFilterGps("");
+    setFilterSumber("");
+    setFilterWaStatus("");
     setPage(1);
   }
 
@@ -863,9 +1006,17 @@ function PelangganContent() {
       if (filterGps === "ada" && (p.latitude == null || p.longitude == null || p.latitude === 0)) return false;
       if (filterGps === "belum" && (p.latitude != null && p.longitude != null && p.latitude !== 0)) return false;
       if (filterSkemaBayar && (p.skemaBayar || "mandiri") !== filterSkemaBayar) return false;
+      if (filterSumber) {
+        const src = getRegistrationSourceInfo(p).source;
+        if (src !== filterSumber) return false;
+      }
+      if (filterWaStatus) {
+        const wa = getWaStatusInfo(p).status;
+        if (wa !== filterWaStatus) return false;
+      }
       return true;
     });
-  }, [pelanggan, filterHealth, subFilterMasalah, filterGps, filterSkemaBayar]);
+  }, [pelanggan, filterHealth, subFilterMasalah, filterGps, filterSkemaBayar, filterSumber, filterWaStatus]);
 
   const paginatedPelanggan = useMemo(() => {
     return filteredPelanggan.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
@@ -1359,7 +1510,21 @@ function PelangganContent() {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleCekWaBatch("bermasalah")}
+                disabled={batchWaLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-bold transition shadow-sm active:scale-95 disabled:opacity-50"
+                title="Cek keaktifan nomor WhatsApp satu-persatu secara otomatis untuk pelanggan bermasalah"
+              >
+                {batchWaLoading ? (
+                  <RefreshCw size={12} className="animate-spin" />
+                ) : (
+                  <span>⚡</span>
+                )}
+                <span>Cek Status WA Satu-Persatu (Otomatis)</span>
+              </button>
               <a
                 href="/followup.html"
                 target="_blank"
@@ -1398,16 +1563,16 @@ function PelangganContent() {
           <button
             onClick={() => setShowFilter((v) => !v)}
             className={`flex items-center gap-2 px-3.5 py-2 border rounded-xl font-medium text-xs transition-all shadow-sm ${
-              showFilter || [filterKelurahan, filterStatus, filterKategori].filter(Boolean).length > 0
+              showFilter || [filterKelurahan, filterStatus, filterKategori, filterSumber, filterWaStatus].filter(Boolean).length > 0
                 ? "bg-slate-900 dark:bg-zinc-100 border-slate-900 dark:border-zinc-100 text-white dark:text-zinc-900"
                 : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800"
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>Filter</span>
-            {[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps].filter(Boolean).length > 0 && (
+            {[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps, filterSkemaBayar, filterSumber, filterWaStatus].filter(Boolean).length > 0 && (
               <span className="bg-emerald-700 text-white px-1.5 py-0.2 rounded-full text-[10px] font-semibold">
-                {[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps].filter(Boolean).length}
+                {[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps, filterSkemaBayar, filterSumber, filterWaStatus].filter(Boolean).length}
               </span>
             )}
           </button>
@@ -1416,7 +1581,7 @@ function PelangganContent() {
         {/* Filter panel */}
         {showFilter && (
           <div className="mt-3 p-4 bg-slate-50 dark:bg-zinc-900/80 border border-slate-200/80 dark:border-zinc-800 rounded-2xl shadow-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Kelurahan</label>
                 <select
@@ -1446,7 +1611,7 @@ function PelangganContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Status</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Status Layanan</label>
                 <select
                   value={filterStatus}
                   onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
@@ -1459,7 +1624,7 @@ function PelangganContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Kategori</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Kategori Tarif</label>
                 <select
                   value={filterKategori}
                   onChange={(e) => { setFilterKategori(e.target.value); setPage(1); }}
@@ -1496,6 +1661,32 @@ function PelangganContent() {
                   <option value="kolektif_anggota">👥 Anggota Kolektif</option>
                 </select>
               </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Sumber Pendaftaran</label>
+                <select
+                  value={filterSumber}
+                  onChange={(e) => { setFilterSumber(e.target.value as any); setPage(1); }}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-medium text-slate-800 dark:text-zinc-200"
+                >
+                  <option value="">Semua Sumber</option>
+                  <option value="pendaftar_baru">🟢 Pendaftar Baru (Web)</option>
+                  <option value="update_mandiri">🔵 Update Mandiri (Lama)</option>
+                  <option value="manual">👤 Input Manual Admin</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">Status WhatsApp</label>
+                <select
+                  value={filterWaStatus}
+                  onChange={(e) => { setFilterWaStatus(e.target.value as any); setPage(1); }}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-medium text-slate-800 dark:text-zinc-200"
+                >
+                  <option value="">Semua Status WA</option>
+                  <option value="aktif">🟢 WA Aktif</option>
+                  <option value="tidak_terdaftar">🔴 Tidak Terdaftar</option>
+                  <option value="belum_dicek">⚪ Belum Dicek</option>
+                </select>
+              </div>
             </div>
             <div className="flex justify-between items-center mt-4 pt-3 border-t border-slate-200 dark:border-zinc-800">
               <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
@@ -1503,7 +1694,7 @@ function PelangganContent() {
               </span>
               <button
                 onClick={resetFilters}
-                disabled={[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps, filterSkemaBayar].filter(Boolean).length === 0}
+                disabled={[filterKelurahan, filterZona, filterStatus, filterKategori, filterGps, filterSkemaBayar, filterSumber, filterWaStatus].filter(Boolean).length === 0}
                 className="px-3.5 py-1.5 bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl font-semibold text-xs text-slate-600 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Reset Filter
@@ -1557,6 +1748,8 @@ function PelangganContent() {
               ) : (
                 paginatedPelanggan.map((p) => {
                   const health = getPelangganHealth(p);
+                  const srcInfo = getRegistrationSourceInfo(p);
+                  const waInfo = getWaStatusInfo(p);
                   return (
                   <tr
                     key={p.id}
@@ -1636,6 +1829,47 @@ function PelangganContent() {
                               </span>
                             </div>
                           )}
+                          {/* Sumber Pendaftaran & Verifikasi Rute */}
+                          {srcInfo.source === "update_mandiri" ? (
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold border ${srcInfo.badgeClass}`}
+                                title={srcInfo.detailText}
+                              >
+                                <span>🔵 Update Mandiri</span>
+                                {srcInfo.isVerified ? (
+                                  <span className="text-emerald-700 dark:text-emerald-400 font-extrabold">✓ Rute OK</span>
+                                ) : (
+                                  <span className="text-amber-800 dark:text-amber-300 font-extrabold animate-pulse">⚠️ Tinjau Rute</span>
+                                )}
+                              </span>
+                              {!srcInfo.isVerified && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleVerifikasiRute(p)}
+                                  disabled={verifikasiLoadingId === p.id}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-bold text-white bg-blue-600 hover:bg-blue-700 rounded transition shadow-sm active:scale-95 disabled:opacity-50"
+                                  title="Tandai koordinat rute & foto warga ini sudah diverifikasi armada"
+                                >
+                                  {verifikasiLoadingId === p.id ? (
+                                    <RefreshCw size={9} className="animate-spin" />
+                                  ) : (
+                                    <Check size={9} />
+                                  )}
+                                  <span>Verifikasi Rute</span>
+                                </button>
+                              )}
+                            </div>
+                          ) : srcInfo.source === "pendaftar_baru" ? (
+                            <div className="mt-1">
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                title="Pendaftar Baru via Website upsheru.com/daftar"
+                              >
+                                <span>🟢 Pendaftar Baru (Web)</span>
+                              </span>
+                            </div>
+                          ) : null}
                           {p.latitude != null && p.longitude != null && !isNaN(Number(p.latitude)) && !isNaN(Number(p.longitude)) && (
                             <a
                               href={`https://www.google.com/maps?q=${p.latitude},${p.longitude}`}
@@ -1649,8 +1883,49 @@ function PelangganContent() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-zinc-400 font-mono text-xs whitespace-nowrap">
-                      {p.noTelepon || "—"}
+                    <td className="px-4 py-3 min-w-[170px] whitespace-nowrap">
+                      <div className="flex items-center gap-1.5 font-mono text-xs text-slate-800 dark:text-zinc-200">
+                        {p.noTelepon ? (
+                          <a
+                            href={`https://wa.me/${(p.noTelepon || "").replace(/^0/, "62")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-emerald-700 dark:hover:text-emerald-400 font-semibold inline-flex items-center gap-1"
+                            title="Buka Chat WhatsApp"
+                          >
+                            <MessageCircle size={12} className="text-emerald-700 shrink-0" />
+                            <span>{p.noTelepon}</span>
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium border ${waInfo.badgeClass}`}
+                          title={waInfo.detail}
+                        >
+                          <span>{waInfo.icon}</span>
+                          <span>{waInfo.label}</span>
+                          {waInfo.dateText && <span className="opacity-75 text-[9px]">({waInfo.dateText})</span>}
+                        </span>
+                        {p.noTelepon && p.noTelepon.trim().length >= 9 && (
+                          <button
+                            type="button"
+                            onClick={() => handleCekWaSingle(p)}
+                            disabled={cekWaLoadingId === p.id}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:text-zinc-300 hover:text-emerald-700 dark:hover:text-emerald-400 bg-slate-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded border border-slate-200 dark:border-zinc-700 transition disabled:opacity-50"
+                            title="Cek status aktif nomor WhatsApp via API"
+                          >
+                            {cekWaLoadingId === p.id ? (
+                              <RefreshCw size={9} className="animate-spin text-emerald-700" />
+                            ) : (
+                              <RefreshCw size={9} />
+                            )}
+                            <span>Cek</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-zinc-300 max-w-[240px]">
                       <div className="text-xs truncate font-normal text-slate-800 dark:text-zinc-200" title={p.alamat}>
@@ -1853,6 +2128,8 @@ function PelangganContent() {
           ) : (
             paginatedPelanggan.map((p) => {
               const health = getPelangganHealth(p);
+              const srcInfo = getRegistrationSourceInfo(p);
+              const waInfo = getWaStatusInfo(p);
               return (
               <div
                 key={p.id}
@@ -1899,9 +2176,27 @@ function PelangganContent() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="inline-block text-[10px] font-mono font-medium text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700 px-1.5 py-0.2 rounded mt-0.5">
-                        {p.kodePelanggan}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span className="inline-block text-[10px] font-mono font-medium text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700 px-1.5 py-0.2 rounded">
+                          {p.kodePelanggan}
+                        </span>
+                        {srcInfo.source === "update_mandiri" ? (
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold border ${srcInfo.badgeClass}`}
+                          >
+                            <span>🔵 Update Mandiri</span>
+                            {srcInfo.isVerified ? (
+                              <span className="text-emerald-700 dark:text-emerald-400">✓ Rute OK</span>
+                            ) : (
+                              <span className="text-amber-800 dark:text-amber-300">⚠️ Tinjau Rute</span>
+                            )}
+                          </span>
+                        ) : srcInfo.source === "pendaftar_baru" ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            🟢 Pendaftar Baru
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 flex items-center gap-1 ${
@@ -1957,50 +2252,85 @@ function PelangganContent() {
                 {/* Mobile Quick Actions (Lengkap: Kontak, Status, Edit, Detail, Hapus) */}
                 <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2">
                   {/* Row 1: Komunikasi & Status Layanan */}
-                  <div className="grid grid-cols-2 gap-2">
-                    {p.noTelepon ? (
-                      <a
-                        href={`https://wa.me/${(p.noTelepon || "").replace(/^0/, "62")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-2 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-medium text-xs flex items-center justify-center gap-1.5 border border-emerald-200/70 dark:border-emerald-800/50 active:scale-98 transition-all"
-                      >
-                        <MessageCircle size={13} />
-                        <span>WhatsApp</span>
-                      </a>
-                    ) : (
-                      <div className="py-2 text-center text-xs text-slate-400 dark:text-zinc-500 bg-slate-50 dark:bg-zinc-800/50 rounded-xl border border-slate-100 dark:border-zinc-800">
-                        No WA
-                      </div>
-                    )}
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      {p.noTelepon ? (
+                        <div className="flex items-center gap-1">
+                          <a
+                            href={`https://wa.me/${(p.noTelepon || "").replace(/^0/, "62")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 py-2 px-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-medium text-xs flex items-center justify-center gap-1 border border-emerald-200/70 dark:border-emerald-800/50 active:scale-98 transition-all truncate"
+                            title="Chat WhatsApp"
+                          >
+                            <MessageCircle size={13} className="shrink-0" />
+                            <span className="truncate">{waInfo.label}</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCekWaSingle(p)}
+                            disabled={cekWaLoadingId === p.id}
+                            className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 hover:text-emerald-700 transition shrink-0"
+                            title="Cek keaktifan WhatsApp"
+                          >
+                            {cekWaLoadingId === p.id ? (
+                              <RefreshCw size={12} className="animate-spin text-emerald-700" />
+                            ) : (
+                              <RefreshCw size={12} />
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="py-2 text-center text-xs text-slate-400 dark:text-zinc-500 bg-slate-50 dark:bg-zinc-800/50 rounded-xl border border-slate-100 dark:border-zinc-800">
+                          No WA
+                        </div>
+                      )}
 
-                    {p.status === "calon" ? (
-                      <button
-                        type="button"
-                        onClick={() => setApprovalTarget(p)}
-                        className="py-2 px-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-500 text-white font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-98 transition-all"
-                      >
-                        <ShieldCheck size={13} />
-                        <span>Approval</span>
-                      </button>
-                    ) : p.status === "aktif" ? (
-                      <button
-                        type="button"
-                        onClick={() => setStatusTarget({ pelanggan: p, initialTargetStatus: "nonaktif" })}
-                        className="py-2 px-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-medium text-xs flex items-center justify-center gap-1.5 border border-amber-200/70 dark:border-amber-800/50 active:scale-98 transition-all"
-                      >
-                        <Pause size={12} className="fill-current" />
-                        <span>Jeda Layanan</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setStatusTarget({ pelanggan: p, initialTargetStatus: "aktif" })}
-                        className="py-2 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-medium text-xs flex items-center justify-center gap-1.5 border border-emerald-200/70 dark:border-emerald-800/50 active:scale-98 transition-all"
-                      >
-                        <Play size={11} className="fill-current" />
-                        <span>Aktifkan</span>
-                      </button>
+                      {p.status === "calon" ? (
+                        <button
+                          type="button"
+                          onClick={() => setApprovalTarget(p)}
+                          className="py-2 px-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-500 text-white font-medium text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-98 transition-all"
+                        >
+                          <ShieldCheck size={13} />
+                          <span>Approval</span>
+                        </button>
+                      ) : p.status === "aktif" ? (
+                        <button
+                          type="button"
+                          onClick={() => setStatusTarget({ pelanggan: p, initialTargetStatus: "nonaktif" })}
+                          className="py-2 px-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-medium text-xs flex items-center justify-center gap-1.5 border border-amber-200/70 dark:border-amber-800/50 active:scale-98 transition-all"
+                        >
+                          <Pause size={12} className="fill-current" />
+                          <span>Jeda Layanan</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setStatusTarget({ pelanggan: p, initialTargetStatus: "aktif" })}
+                          className="py-2 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 font-medium text-xs flex items-center justify-center gap-1.5 border border-emerald-200/70 dark:border-emerald-800/50 active:scale-98 transition-all"
+                        >
+                          <Play size={11} className="fill-current" />
+                          <span>Aktifkan</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {srcInfo.source === "update_mandiri" && !srcInfo.isVerified && (
+                      <div className="flex items-center justify-between p-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                        <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                          Titik GPS & foto baru dari warga
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleVerifikasiRute(p)}
+                          disabled={verifikasiLoadingId === p.id}
+                          className="px-2.5 py-1 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition disabled:opacity-50 flex items-center gap-1"
+                        >
+                          {verifikasiLoadingId === p.id ? <RefreshCw size={10} className="animate-spin" /> : <Check size={10} />}
+                          <span>Verifikasi Rute</span>
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -2797,6 +3127,76 @@ function PelangganContent() {
                 className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5"
               >
                 {bulkLoading ? "Memindahkan..." : "Pindahkan Sekarang"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Pengecekan WhatsApp Massal */}
+      {showBatchWaModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl max-w-md w-full overflow-hidden text-slate-900 dark:text-zinc-100 p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 flex items-center justify-center text-lg font-bold shrink-0">
+                ⚡
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-slate-900 dark:text-zinc-100">
+                  Validasi WhatsApp Pelanggan
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Pengecekan keaktifan nomor via Fonnte WhatsApp API Gateway
+                </p>
+              </div>
+            </div>
+
+            {batchWaLoading ? (
+              <div className="py-6 flex flex-col items-center justify-center space-y-3 text-center">
+                <RefreshCw size={28} className="animate-spin text-rose-600" />
+                <p className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                  Sedang memvalidasi nomor satu-persatu...
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 max-w-xs">
+                  Proses berjalan dengan jeda aman 400ms antar nomor agar tidak terkena limitasi gateway. Mohon tunggu sejenak.
+                </p>
+              </div>
+            ) : batchWaProgress?.selesai ? (
+              <div className="space-y-3 py-2">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 rounded-xl border border-slate-200/80 dark:border-zinc-700">
+                    <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Diproses</div>
+                    <div className="text-xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1">
+                      {batchWaProgress.total}
+                    </div>
+                  </div>
+                  <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                    <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">🟢 Aktif</div>
+                    <div className="text-xl font-extrabold text-emerald-800 dark:text-emerald-300 mt-1">
+                      {batchWaProgress.aktif}
+                    </div>
+                  </div>
+                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-800">
+                    <div className="text-xs text-rose-700 dark:text-rose-400 font-medium">🔴 Tidak Terdaftar</div>
+                    <div className="text-xl font-extrabold text-rose-800 dark:text-rose-300 mt-1">
+                      {batchWaProgress.mati}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800/40 p-3 rounded-xl border border-slate-200/60 dark:border-zinc-700">
+                  Status pelanggan telah otomatis diperbarui di database. Nomor yang tidak terdaftar ditandai sebagai kendala agar dapat disurvei langsung oleh petugas lapangan.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setShowBatchWaModal(false)}
+                disabled={batchWaLoading}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 font-bold text-xs rounded-xl transition disabled:opacity-50"
+              >
+                {batchWaLoading ? "Memproses..." : "Tutup"}
               </button>
             </div>
           </div>

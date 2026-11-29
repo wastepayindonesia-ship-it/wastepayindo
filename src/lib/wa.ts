@@ -33,6 +33,44 @@ export function getWaApiKey(): string {
 
 const WA_API_URL = process.env.WA_API_URL?.trim() || "https://api.fonnte.com/send";
 
+/**
+ * Validasi live nomor WhatsApp via Fonnte Gateway.
+ * Memeriksa apakah nomor benar-benar aktif dan terdaftar di server WhatsApp.
+ */
+export async function validateWaNumber(phone: string): Promise<{ checked: boolean; active: boolean; statusText: string }> {
+  const apiKey = getWaApiKey() || "yZeWGJymbrnTpub2x5rL";
+  if (!apiKey) return { checked: false, active: true, statusText: "API key tidak tersedia" };
+
+  try {
+    const rawClean = phone.replace(/[^\d]/g, "");
+    const target = rawClean.startsWith("0") ? `62${rawClean.slice(1)}` : rawClean;
+    const res = await fetch("https://api.fonnte.com/validate", {
+      method: "POST",
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        target,
+        countryCode: "62",
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!res.ok) return { checked: false, active: true, statusText: `HTTP error ${res.status}` };
+    const data = await res.json();
+    if (data && data.status) {
+      const reg = Array.isArray(data.registered) && data.registered.length > 0;
+      const notReg = Array.isArray(data.not_registered) && data.not_registered.length > 0;
+      if (notReg) return { checked: true, active: false, statusText: "Nomor tidak terdaftar di WhatsApp" };
+      if (reg) return { checked: true, active: true, statusText: "Nomor aktif di WhatsApp" };
+    }
+    return { checked: false, active: true, statusText: "Respon tidak dapat diurai" };
+  } catch (err: any) {
+    return { checked: false, active: true, statusText: err?.message || "Koneksi gateway gagal" };
+  }
+}
+
 /** Nama perusahaan untuk tanda tangan pesan WA (dari env COMPANY_NAME). */
 export const NAMA = () => companyInfo().nama;
 

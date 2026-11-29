@@ -9,8 +9,9 @@ import { formatRupiah, formatDate } from "@/lib/utils";
 import ModalApprovalPelanggan from "@/components/ModalApprovalPelanggan";
 import ModalStatusPelanggan from "@/components/ModalStatusPelanggan";
 import { useToast } from "@/components/Toast";
-import { ShieldCheck, Play, Pause, X, AlertTriangle } from "lucide-react";
+import { ShieldCheck, Play, Pause, X, AlertTriangle, MessageCircle, RefreshCw, CheckCircle2, Check } from "lucide-react";
 import { formatMediaUrl } from "@/lib/foto";
+import { getRegistrationSourceInfo, getWaStatusInfo } from "@/lib/pelanggan-status";
 
 const PetaLokasi = dynamic(() => import("@/components/PetaLokasi"), {
   ssr: false,
@@ -117,6 +118,82 @@ export default function DetailPelangganPage() {
     nominal?: number;
   } | null>(null);
   const [previewBuktiImgError, setPreviewBuktiImgError] = useState(false);
+  const [cekWaLoading, setCekWaLoading] = useState(false);
+  const [verifikasiLoading, setVerifikasiLoading] = useState(false);
+
+  async function handleCekWa() {
+    if (!data?.id || !data.noTelepon) return;
+    setCekWaLoading(true);
+    try {
+      const res = await fetch("/api/pelanggan/cek-wa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: data.id }),
+      });
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Gagal memverifikasi WhatsApp");
+
+      const tgl = new Date().toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+      const isAktif = resData.result?.waAktif;
+      const cleanCat = (data.catatan || "").replace(/\[WA:[^\]]+\]/g, "").trim();
+      const tag = `[WA: ${isAktif ? "Aktif" : "Tidak Terdaftar"} (${tgl})]`;
+      const updatedCatatan = cleanCat ? `${cleanCat} | ${tag}` : tag;
+
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              catatan: updatedCatatan,
+            }
+          : null
+      );
+
+      if (isAktif) {
+        showToast(`🟢 WhatsApp ${data.nama} (${data.noTelepon}) TERVERIFIKASI AKTIF`, "success");
+      } else {
+        showToast(`🔴 Nomor ${data.noTelepon} TIDAK TERDAFTAR di WhatsApp`, "error");
+      }
+    } catch (err: any) {
+      showToast(err.message || "Gagal mengecek WhatsApp", "error");
+    } finally {
+      setCekWaLoading(false);
+    }
+  }
+
+  async function handleVerifikasiRute() {
+    if (!data?.id) return;
+    setVerifikasiLoading(true);
+    const tgl = new Date().toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+    const clean = (data.catatan || "").replace(/\[Rute Terverifikasi[^\]]*\]/g, "").trim();
+    const updatedCatatan = clean ? `${clean} | [Rute Terverifikasi (${tgl})]` : `[Rute Terverifikasi (${tgl})]`;
+
+    try {
+      const res = await fetch(`/api/pelanggan/${data.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ catatan: updatedCatatan }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Gagal memperbarui verifikasi rute");
+      }
+
+      setData((prev) => (prev ? { ...prev, catatan: updatedCatatan } : null));
+      showToast("✓ Rute jemput armada & koordinat baru berhasil diverifikasi", "success");
+    } catch (err: any) {
+      showToast(err.message || "Gagal memverifikasi rute", "error");
+    } finally {
+      setVerifikasiLoading(false);
+    }
+  }
 
   const openBuktiModal = (data: {
     url: string;
@@ -199,6 +276,9 @@ export default function DetailPelangganPage() {
     "Juli", "Agustus", "September", "Oktober", "November", "Desember",
   ];
 
+  const srcInfo = getRegistrationSourceInfo(data);
+  const waInfo = getWaStatusInfo(data);
+
   const tagihanAktif = data.tagihan.filter((t) => t.status !== "lunas");
   const totalTagihan = data.tagihan.reduce((sum, t) => sum + t.jumlah, 0);
   const totalBayar = data.pembayaran.reduce((sum, p) => sum + p.jumlah, 0);
@@ -225,14 +305,33 @@ export default function DetailPelangganPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-100 leading-none mb-1">{data.nama}</h1>
           <p className="text-sm text-slate-500 dark:text-zinc-400 font-medium">Detail pelanggan</p>
         </div>
-        <span className={`ml-auto inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
-          data.status === "aktif" ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800" :
-          data.status === "calon" ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800" :
-          data.status === "libur" ? "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800" :
-          "bg-slate-200 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-300"
-        }`}>
-          {data.status === "calon" ? "Calon" : data.status}
-        </span>
+        <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
+          {srcInfo.source === "update_mandiri" ? (
+            <span
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold border ${srcInfo.badgeClass}`}
+            >
+              <span>🔵 Update Mandiri</span>
+              {srcInfo.isVerified ? (
+                <span className="text-emerald-700 dark:text-emerald-400">✓ Rute OK</span>
+              ) : (
+                <span className="text-amber-800 dark:text-amber-300 animate-pulse">⚠️ Tinjau Rute</span>
+              )}
+            </span>
+          ) : srcInfo.source === "pendaftar_baru" ? (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+              🟢 Pendaftar Baru (Web)
+            </span>
+          ) : null}
+
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold uppercase ${
+            data.status === "aktif" ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800" :
+            data.status === "calon" ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800" :
+            data.status === "libur" ? "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800" :
+            "bg-slate-200 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 text-slate-800 dark:text-zinc-300"
+          }`}>
+            {data.status === "calon" ? "Calon" : data.status}
+          </span>
+        </div>
         {data.status === "calon" && (
           <button
             onClick={() => setShowApprovalModal(true)}
@@ -342,6 +441,40 @@ export default function DetailPelangganPage() {
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>Selesai Libur (Aktifkan)</span>
           </button>
+        </div>
+      )}
+
+      {/* Banner Update Mandiri (Jika Ada Update Titik Koordinat GPS & Foto Baru) */}
+      {srcInfo.source === "update_mandiri" && (
+        <div className={`mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm ${
+          srcInfo.isVerified
+            ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800"
+            : "bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800"
+        }`}>
+          <div className="flex items-start sm:items-center gap-3">
+            <span className="text-2xl">{srcInfo.isVerified ? "🗺️" : "📍"}</span>
+            <div>
+              <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                {srcInfo.isVerified
+                  ? "Update Titik GPS & Foto Rumah — Rute Armada Terverifikasi"
+                  : "Update Mandiri Titik GPS & Foto Rumah — Perlu Tinjau Rute Armada"}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
+                {srcInfo.detailText}. Koordinat dan foto tampak depan rumah telah otomatis diperbarui sehingga tim armada penjemputan dapat langsung menuju titik akurat.
+                {srcInfo.verifikasiText && <span className="block mt-0.5 font-semibold text-emerald-700 dark:text-emerald-400">{srcInfo.verifikasiText}</span>}
+              </p>
+            </div>
+          </div>
+          {!srcInfo.isVerified && (
+            <button
+              onClick={handleVerifikasiRute}
+              disabled={verifikasiLoading}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm whitespace-nowrap active:scale-95 disabled:opacity-50"
+            >
+              {verifikasiLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+              <span>Verifikasi Rute Armada</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -462,8 +595,58 @@ export default function DetailPelangganPage() {
             <h2 className="font-bold text-slate-900 dark:text-zinc-100 text-base mb-4">Informasi</h2>
             <div className="space-y-3 text-sm">
               <div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">No. Telepon</p>
-                <p className="font-semibold text-slate-900 dark:text-zinc-100 text-sm">{data.noTelepon}</p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">No. Telepon &amp; WhatsApp</p>
+                <div className="flex items-center justify-between gap-2 mt-0.5 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-slate-900 dark:text-zinc-100 text-sm font-mono">{data.noTelepon || "—"}</p>
+                    {data.noTelepon && (
+                      <a
+                        href={`https://wa.me/${data.noTelepon.replace(/^0/, "62")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-bold"
+                        title="Chat via WhatsApp"
+                      >
+                        <MessageCircle size={13} />
+                        <span>Chat</span>
+                      </a>
+                    )}
+                  </div>
+                  {data.noTelepon && data.noTelepon.trim().length >= 9 && (
+                    <button
+                      type="button"
+                      onClick={handleCekWa}
+                      disabled={cekWaLoading}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-zinc-200 bg-slate-100 hover:bg-emerald-50 dark:bg-zinc-800 dark:hover:bg-emerald-950/40 rounded-lg border border-slate-200 dark:border-zinc-700 transition disabled:opacity-50"
+                    >
+                      {cekWaLoading ? <RefreshCw size={11} className="animate-spin text-emerald-700" /> : <RefreshCw size={11} />}
+                      <span>Cek Status WA</span>
+                    </button>
+                  )}
+                </div>
+                <div className="mt-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${waInfo.badgeClass}`}
+                    title={waInfo.detail}
+                  >
+                    <span>{waInfo.icon}</span>
+                    <span>{waInfo.label}</span>
+                    {waInfo.dateText && <span className="opacity-75 font-normal">({waInfo.dateText})</span>}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Sumber Pendaftaran</p>
+                <div className="mt-0.5">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${srcInfo.badgeClass}`}
+                  >
+                    <span>{srcInfo.label}</span>
+                  </span>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                    {srcInfo.detailText}
+                  </p>
+                </div>
               </div>
               <div>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Kategori</p>
