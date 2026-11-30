@@ -24,11 +24,22 @@ export async function GET(
     const tenantFilter = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
     const where: any = isNum ? { id: Number(id), ...tenantFilter } : { slug: id, ...tenantFilter };
 
-    let product = await prisma.produk.findFirst({
-      where,
-    });
+    let product: any = null;
 
-    // Fallback ke default products jika belum ada di database
+    // Untuk tenant pilot UPS HERU: periksa katalog kurasi Shopee Affiliate terlebih dahulu
+    if (tenantCtx.isPilot) {
+      product = DEFAULT_MARKETPLACE_PRODUCTS.find(
+        (p) => (isNum && p.id === Number(id)) || p.slug === id
+      );
+    }
+
+    if (!product) {
+      product = await prisma.produk.findFirst({
+        where,
+      });
+    }
+
+    // Fallback jika belum ada di database
     if (!product && tenantCtx.isPilot) {
       const fallback = DEFAULT_MARKETPLACE_PRODUCTS.find(
         (p) => (isNum && p.id === Number(id)) || p.slug === id

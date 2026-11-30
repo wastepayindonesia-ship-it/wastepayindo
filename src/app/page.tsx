@@ -901,8 +901,8 @@ export default async function LandingPage() {
                 href="/marketplace"
                 className="inline-flex items-center justify-center w-full sm:w-auto gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-bold text-xs sm:text-sm transition-all shadow-sm active:scale-95 text-center"
               >
-                <ShoppingBag className="w-4 h-4 text-[#0d7a75] dark:text-emerald-400 shrink-0" />
-                <span>Lihat Semua Produk (Maggot BSF, Kompos & Perlengkapan)</span>
+                <ShoppingBag className="w-4 h-4 text-[#ee4d2d] shrink-0" />
+                <span>Buka Katalog Lengkap Rekomendasi Alat Kebersihan & Pilah Sampah (Shopee Affiliate)</span>
                 <ChevronRight className="w-4 h-4 shrink-0" />
               </Link>
             </div>

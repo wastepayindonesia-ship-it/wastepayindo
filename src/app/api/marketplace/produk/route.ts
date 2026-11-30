@@ -33,13 +33,10 @@ export async function GET(request: Request) {
       ];
     }
 
-    let products = await prisma.produk.findMany({
-      where,
-      orderBy: { id: 'asc' },
-    });
+    let products: any[] = [];
 
-    // Fallback jika database produk belum terisi untuk tenant pilot UPS HERU
-    if (products.length === 0 && tenantCtx.isPilot) {
+    // Untuk tenant pilot UPS HERU: fokus 100% pada katalog Shopee Affiliate terkurasi
+    if (tenantCtx.isPilot) {
       let filtered = DEFAULT_MARKETPLACE_PRODUCTS;
       if (kategori && kategori !== 'semua') {
         filtered = filtered.filter((p) => p.kategori === kategori);
@@ -50,7 +47,26 @@ export async function GET(request: Request) {
           (p) => p.nama.toLowerCase().includes(s) || p.deskripsi.toLowerCase().includes(s)
         );
       }
-      products = filtered as any;
+      products = filtered as any[];
+    } else {
+      products = await prisma.produk.findMany({
+        where,
+        orderBy: { id: 'asc' },
+      });
+
+      if (products.length === 0) {
+        let filtered = DEFAULT_MARKETPLACE_PRODUCTS;
+        if (kategori && kategori !== 'semua') {
+          filtered = filtered.filter((p) => p.kategori === kategori);
+        }
+        if (search) {
+          const s = search.toLowerCase();
+          filtered = filtered.filter(
+            (p) => p.nama.toLowerCase().includes(s) || p.deskripsi.toLowerCase().includes(s)
+          );
+        }
+        products = filtered as any[];
+      }
     }
 
     const sanitizedProducts = products.map((p) => {
