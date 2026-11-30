@@ -89,15 +89,33 @@ export async function GET(request: Request) {
             ? `https://www.google.com/maps?q=${lat},${lng}`
             : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.pelanggan.alamat + " Depok")}`;
 
+          let jenisLabel = "Sampah Tidak Diangkut";
+          if (k.jenis === "sampah_menumpuk") jenisLabel = "Sampah Menumpuk";
+          else if (k.jenis === "lainnya") jenisLabel = "Keluhan Pelayanan";
+
+          // Hitung SLA human-readable
+          const createdTime = new Date(k.createdAt).getTime();
+          const diffMinutes = Math.max(0, Math.floor((Date.now() - createdTime) / 60000));
+          let slaText = "Baru saja";
+          if (diffMinutes < 60) {
+            slaText = `${diffMinutes} menit lalu`;
+          } else if (diffMinutes < 1440) {
+            slaText = `${Math.floor(diffMinutes / 60)} jam lalu`;
+          } else {
+            slaText = `${Math.floor(diffMinutes / 1440)} hari lalu`;
+          }
+
           return {
             id: k.id,
             jenis: k.jenis,
+            jenisLabel,
             deskripsi: k.deskripsi,
             foto: k.foto || null,
             status: k.status,
             tanggapan: k.tanggapan || null,
             createdAt: k.createdAt,
             updatedAt: k.updatedAt,
+            slaText,
             pelanggan: {
               id: k.pelanggan.id,
               nama: k.pelanggan.nama,

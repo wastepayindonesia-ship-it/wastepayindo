@@ -1625,6 +1625,7 @@
           if (cloudData.complaints && cloudData.complaints.length > 0) {
             activeComplaints = cloudData.complaints;
             populateWilayahDropdown();
+            render();
           }
         }
       } catch (errGet) {
