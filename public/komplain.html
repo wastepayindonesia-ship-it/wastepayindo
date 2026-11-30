@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Alat Kerja Penanganan Komplain — UPS HERU</title>
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card-bg: #131d31;
+      --card-border: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --red: #f43f5e;
+      --red-bg: rgba(244, 63, 94, 0.12);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --blue: #38bdf8;
+      --blue-bg: rgba(56, 189, 248, 0.12);
+      --purple: #a855f7;
+      --border-subtle: #243048;
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --red: #e11d48;
+      --red-bg: #ffe4e6;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --blue: #0284c7;
+      --blue-bg: #e0f2fe;
+      --border-subtle: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.4;
+      padding-bottom: 95px;
+    }
+
+    /* Screen Lock PIN */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #090d16;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lock-box {
+      background: #131d31;
+      border: 1px solid #243048;
+      border-radius: 20px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 360px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+
+    .lock-icon {
+      font-size: 44px;
+      margin-bottom: 12px;
+      display: inline-block;
+    }
+
+    .lock-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+
+    .lock-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 20px;
+      line-height: 1.4;
+    }
+
+    .pin-input {
+      width: 100%;
+      background: #0b1120;
+      border: 1.5px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      color: #38bdf8;
+      font-size: 24px;
+      letter-spacing: 12px;
+      text-align: center;
+      font-weight: 800;
+      margin-bottom: 16px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .pin-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    .btn-unlock {
+      width: 100%;
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .pin-hint {
+      margin-top: 14px;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    /* Top Sticky Header */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+    }
+
+    .header-content {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .app-branding {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-icon {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .sync-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    /* Container */
+    .main-container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px 12px 0 12px;
+    }
+
+    /* Stats KPI Bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .stat-num.total { color: var(--blue); }
+    .stat-num.baru { color: var(--red); }
+    .stat-num.proses { color: var(--amber); }
+    .stat-num.selesai { color: var(--primary); }
+
+    .stat-label {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    /* Filter & Search Bar */
+    .filter-section {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 8px;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 9px 12px 9px 34px;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .filter-tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .dropdown-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .select-wilayah {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      font-size: 11.5px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      outline: none;
+      font-weight: 600;
+    }
+
+    .btn-rekap {
+      background: #1e1b4b;
+      border: 1px solid #4338ca;
+      color: #a5b4fc;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    /* Cards List */
+    .cards-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .complaint-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 13px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .complaint-card.is-done {
+      border-color: #064e3b;
+      background: rgba(6, 78, 59, 0.08);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .cust-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cust-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ticket-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-weight: 800;
+    }
+
+    .privacy-tag {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .status-badge {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .status-badge.baru {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    .status-badge.proses {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .status-badge.selesai {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-badge.kendala {
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--purple);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .meta-chip {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .meta-chip.jenis {
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.3);
+      font-weight: 700;
+    }
+
+    .meta-chip.sla {
+      background: rgba(244, 63, 94, 0.12);
+      color: var(--red);
+      border-color: rgba(244, 63, 94, 0.3);
+      font-weight: 700;
+    }
+
+    .meta-chip.rute {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--blue);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+
+    /* Deskripsi Box */
+    .desc-box {
+      background: var(--bg);
+      border-left: 3px solid var(--primary);
+      padding: 8px 10px;
+      border-radius: 0 8px 8px 0;
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+
+    /* Visual Photo Identification Grid (Foto Rumah vs Foto Sampah) */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .photo-card {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .photo-thumb-wrap {
+      width: 100%;
+      height: 110px;
+      position: relative;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-badge-label {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      right: 4px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(4px);
+      color: #f8fafc;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .photo-empty {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-align: center;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Address & Maps Row */
+    .address-card {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .address-text {
+      font-size: 11.5px;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .patokan-text {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .btn-maps {
+      background: #0284c7;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-maps:hover {
+      background: #0369a1;
+    }
+
+    /* Action Form Panel */
+    .form-panel {
+      background: var(--bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .form-row-check {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .checkbox-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .form-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .form-select, .form-input {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+      margin-bottom: 8px;
+    }
+
+    .chips-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .quick-chip {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .quick-chip:hover, .quick-chip:active {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .camera-upload-wrap {
+      margin-bottom: 8px;
+    }
+
+    .btn-camera {
+      width: 100%;
+      background: #1e293b;
+      border: 1px dashed #475569;
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-camera.has-photo {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .photo-preview-wrap {
+      position: relative;
+      margin-top: 6px;
+      height: 90px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--primary);
+      display: none;
+    }
+
+    .photo-preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .btn-remove-photo {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(244, 63, 94, 0.9);
+      color: #ffffff;
+      border: none;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-save {
+      width: 100%;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+
+    .btn-save:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Modal Zoom Foto Fullscreen */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: rgba(255, 255, 255, 0.2);
+      border: none;
+      color: #ffffff;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-img-wrap {
+      max-width: 92vw;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .modal-img {
+      max-width: 100%;
+      max-height: 72vh;
+      border-radius: 12px;
+      object-fit: contain;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+
+    .modal-caption {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #e2e8f0;
+      font-weight: 700;
+      text-align: center;
+      background: rgba(30, 41, 59, 0.8);
+      padding: 6px 14px;
+      border-radius: 20px;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      z-index: 10000;
+      display: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--card-bg);
+      border: 1px dashed var(--border-subtle);
+      border-radius: 16px;
+      color: var(--text-muted);
+    }
+
+    .empty-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+
+<!-- 1. Screen Lock PIN -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-icon">🚛</div>
+    <h2 class="lock-title">Alat Kerja Komplain</h2>
+    <p class="lock-desc">
+      UPS HERU Kota Depok<br>
+      Khusus Petugas Lapangan & Armada
+    </p>
+    <input type="password" id="pinInput" class="pin-input" maxlength="4" placeholder="••••" autofocus inputmode="numeric">
+    <button class="btn-unlock" onclick="handleUnlock()">
+      <span>Buka Penanganan Komplain</span> ➔
+    </button>
+    <div class="pin-hint">Masukkan PIN dinas operasional (2026 / 7788 / 1234)</div>
+  </div>
+</div>
+
+<!-- 2. Main Application -->
+<div id="mainApp" style="display:none;">
+
+  <!-- Sticky Top Bar -->
+  <div class="top-bar">
+    <div class="header-content">
+      <div class="app-branding">
+        <span style="font-size:18px;">🚛</span>
+        <div class="app-title">
+          <span>Komplain Lapangan</span>
+          <span style="font-size:10px; background:#064e3b; color:#6ee7b7; padding:1px 6px; border-radius:8px; border:1px solid #059669;">UPS HERU</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="sync-badge" id="syncBadge">
+          <span id="syncDot">🟢</span>
+          <span id="syncText">Siap</span>
+        </div>
+        <button class="btn-icon" onclick="toggleTheme()" title="Ganti Tema">🌓</button>
+        <button class="btn-icon" onclick="lockApp()" title="Kunci Aplikasi">🔒</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-container">
+
+    <!-- KPI Summary Bar -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-num total" id="kpiTotal">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num baru" id="kpiBaru">0</div>
+        <div class="stat-label">Perlu Diangkut</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num proses" id="kpiProses">0</div>
+        <div class="stat-label">OTW / Proses</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num selesai" id="kpiSelesai">0</div>
+        <div class="stat-label">Selesai</div>
+      </div>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <div class="filter-section">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Cari nama warga, alamat, patokan, atau tiket..." oninput="handleSearch(this.value)">
+      </div>
+
+      <div class="filter-tabs">
+        <button class="tab-btn active" id="tab_all" onclick="setFilterTab('all')">Semua (<span id="countTabAll">0</span>)</button>
+        <button class="tab-btn" id="tab_baru" onclick="setFilterTab('baru')">🔴 Belum Diangkut (<span id="countTabBaru">0</span>)</button>
+        <button class="tab-btn" id="tab_proses" onclick="setFilterTab('proses')">🟡 OTW / Proses (<span id="countTabProses">0</span>)</button>
+        <button class="tab-btn" id="tab_selesai" onclick="setFilterTab('selesai')">🟢 Selesai (<span id="countTabSelesai">0</span>)</button>
+      </div>
+
+      <div class="dropdown-row">
+        <select id="wilayahFilter" class="select-wilayah" onchange="handleWilayahChange(this.value)">
+          <option value="all">📍 Semua Kelurahan / Zona</option>
+        </select>
+        <button class="btn-rekap" onclick="copyRekapWhatsApp()">
+          <span>📋</span> Salin Laporan WA
+        </button>
+      </div>
+    </div>
+
+    <!-- Complaint Cards Container -->
+    <div class="cards-container" id="cardsContainer">
+      <!-- Injected via JavaScript -->
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Fullscreen Image Viewer -->
+<div class="modal-overlay" id="imageModal" onclick="closeImageModal()">
+  <button class="modal-close-btn" onclick="closeImageModal()">&times;</button>
+  <div class="modal-img-wrap" onclick="event.stopPropagation()">
+    <img id="modalImg" class="modal-img" src="" alt="Preview Foto">
+    <div class="modal-caption" id="modalCaption">Fasilitas Foto Lapangan</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  // Master Initial Dataset (Offline Fallback & Instant Render)
+  const INITIAL_COMPLAINTS = [
+  {
+    "id": 101,
+    "displayId": 1,
+    "jenis": "tidak_diangkut",
+    "jenisLabel": "Sampah Tidak Diangkut",
+    "deskripsi": "Sampah rumah tangga 2 kantong besar di depan pagar belum diangkut sejak kemarin jadwal rutin terlewat.",
+    "foto": "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80",
+    "status": "baru",
+    "tanggapan": null,
+    "createdAt": "2026-11-30T07:15:00.000Z",
+    "slaText": "1 jam lalu (Urgen)",
+    "isUrgent": true,
+    "pelanggan": {
+      "id": 185,
+      "nama": "Sahrudin",
+      "kodePelanggan": "UP-0185",
+      "alamat": "Jl. Raya Abdul Gani RT 004/RW 002 No. 12",
+      "rtRw": "004/002",
+      "patokanLokasi": "Pagar hitam depan warung kelontong Barokah",
+      "fotoRumah": "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.4420814,
+      "lng": 106.8352357,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.4420814,106.8352357",
+      "kelurahan": "Kalibaru",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Senin, Kamis",
+      "rute": "Rute Armada 01"
+    }
+  },
+  {
+    "id": 102,
+    "displayId": 2,
+    "jenis": "sampah_menumpuk",
+    "jenisLabel": "Sampah Menumpuk",
+    "deskripsi": "Tong sampah depan rumah sudah penuh meluap karena ada sisa kardus packing dan sampah dapur menumpuk.",
+    "foto": "https://images.unsplash.com/photo-1605600659873-d808a13e4d2a?auto=format&fit=crop&w=600&q=80",
+    "status": "baru",
+    "tanggapan": null,
+    "createdAt": "2026-11-30T06:30:00.000Z",
+    "slaText": "2 jam lalu",
+    "isUrgent": true,
+    "pelanggan": {
+      "id": 189,
+      "nama": "Bayu Prasetyo",
+      "kodePelanggan": "UP-0189",
+      "alamat": "Jl. Raya Abdul Rahman No. 45 RT 003/001",
+      "rtRw": "003/001",
+      "patokanLokasi": "Rumah cat krem 2 lantai, sebelah bengkel motor farhan",
+      "fotoRumah": "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.4425857,
+      "lng": 106.8347748,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.4425857,106.8347748",
+      "kelurahan": "Kalibaru",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Senin, Kamis",
+      "rute": "Rute Armada 01"
+    }
+  },
+  {
+    "id": 103,
+    "displayId": 3,
+    "jenis": "tidak_diangkut",
+    "jenisLabel": "Sampah Tidak Diangkut",
+    "deskripsi": "Armada tadi pagi lewat tapi tong sampah warna biru di depan gang belum terambil.",
+    "foto": "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80",
+    "status": "proses",
+    "tanggapan": "Petugas Armada 02 sedang OTW ke lokasi penjemputan.",
+    "createdAt": "2026-11-30T05:45:00.000Z",
+    "slaText": "3 jam lalu",
+    "isUrgent": false,
+    "pelanggan": {
+      "id": 190,
+      "nama": "GYM BAHTERA (Bpk. Hendra)",
+      "kodePelanggan": "UP-0190",
+      "alamat": "Jl. Raya Abdul Gani Blok Bahtera RT 001/005",
+      "rtRw": "001/005",
+      "patokanLokasi": "Gedung ruko gym 2 lantai, tong sampah biru besar di trotoar depan",
+      "fotoRumah": "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.4425078,
+      "lng": 106.8348454,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.4425078,106.8348454",
+      "kelurahan": "Kalibaru",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Selasa, Jumat",
+      "rute": "Rute Armada 02"
+    }
+  },
+  {
+    "id": 104,
+    "displayId": 4,
+    "jenis": "sampah_menumpuk",
+    "jenisLabel": "Sampah Menumpuk",
+    "deskripsi": "Sampah dedaunan halaman dan sisa pangkasan dahan pohon sudah dimasukkan karung di pojok pagar.",
+    "foto": "https://images.unsplash.com/photo-1528323273322-d81458248d40?auto=format&fit=crop&w=600&q=80",
+    "status": "baru",
+    "tanggapan": null,
+    "createdAt": "2026-11-30T04:20:00.000Z",
+    "slaText": "4 jam lalu",
+    "isUrgent": false,
+    "pelanggan": {
+      "id": 195,
+      "nama": "Ibu Hj. Aminah",
+      "kodePelanggan": "UP-0195",
+      "alamat": "Perumahan Bumi Mekar Kencana Blok B2 No. 8",
+      "rtRw": "005/001",
+      "patokanLokasi": "Rumah cat hijau pagar putih, dekat pohon mangga",
+      "fotoRumah": "https://images.unsplash.com/photo-1518780664697-55e3ad937233?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.438512,
+      "lng": 106.840512,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.438512,106.840512",
+      "kelurahan": "Kalibaru",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Senin, Kamis",
+      "rute": "Rute Armada 01"
+    }
+  },
+  {
+    "id": 105,
+    "displayId": 5,
+    "jenis": "tidak_diangkut",
+    "jenisLabel": "Sampah Tidak Diangkut",
+    "deskripsi": "Jadwal penjemputan terlewat, sampah 1 tong plastik hitam sudah bau.",
+    "foto": "https://images.unsplash.com/photo-1503596476-1c12a8ba09a9?auto=format&fit=crop&w=600&q=80",
+    "status": "selesai",
+    "tanggapan": "Sampah sudah bersih terangkut oleh armada 01. Tong sampah dikosongkan.",
+    "fotoBuktiSelesai": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=80",
+    "createdAt": "2026-11-29T15:00:00.000Z",
+    "slaText": "Kemarin",
+    "isUrgent": false,
+    "pelanggan": {
+      "id": 204,
+      "nama": "Bpk. Dedi Supriyadi",
+      "kodePelanggan": "UP-0204",
+      "alamat": "Jl. Kp. Sawah RT 002/003 No. 19",
+      "rtRw": "002/003",
+      "patokanLokasi": "Depan lapangan bulutangkis warga, pintu gerbang abu-abu",
+      "fotoRumah": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.445123,
+      "lng": 106.837891,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.445123,106.837891",
+      "kelurahan": "Cilodong",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Rabu, Sabtu",
+      "rute": "Rute Armada 03"
+    }
+  },
+  {
+    "id": 106,
+    "displayId": 6,
+    "jenis": "lainnya",
+    "jenisLabel": "Keluhan Pelayanan",
+    "deskripsi": "Tong sampah setelah diangkut ditaruh di tengah jalan menghalangi mobil keluar gerbang.",
+    "foto": null,
+    "status": "baru",
+    "tanggapan": null,
+    "createdAt": "2026-11-30T08:00:00.000Z",
+    "slaText": "30 menit lalu (Baru)",
+    "isUrgent": true,
+    "pelanggan": {
+      "id": 210,
+      "nama": "Ibu Dewi Lestari",
+      "kodePelanggan": "UP-0210",
+      "alamat": "Perumahan Grand Cilodong Residence Blok D-05",
+      "rtRw": "006/004",
+      "patokanLokasi": "Rumah pojok/hook pagar kayu cokelat",
+      "fotoRumah": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80",
+      "lat": -6.440129,
+      "lng": 106.839451,
+      "gmapsUrl": "https://www.google.com/maps?q=-6.440129,106.839451",
+      "kelurahan": "Cilodong",
+      "wilayah": "Wilayah Timur",
+      "zona": "Zona Cilodong",
+      "jadwalHari": "Selasa, Jumat",
+      "rute": "Rute Armada 02"
+    }
+  }
+];
+
+  const STORAGE_KEY = "upsheru_komplain_state_v1";
+  const PIN_KEY = "upsheru_komplain_pin";
+  const VALID_PINS = ["2026", "7788", "1234"];
+
+  let userState = {};
+  let currentTab = "all";
+  let currentSearch = "";
+  let currentWilayah = "all";
+  let activeComplaints = [...INITIAL_COMPLAINTS];
+
+  function init() {
+    loadLocalState();
+    checkAuth();
+    populateWilayahDropdown();
+    render();
+    syncWithCloud();
+  }
+
+  function checkAuth() {
+    const savedPin = sessionStorage.getItem(PIN_KEY);
+    if (VALID_PINS.includes(savedPin)) {
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("mainApp").style.display = "block";
+    } else {
+      document.getElementById("lockScreen").style.display = "flex";
+      document.getElementById("mainApp").style.display = "none";
+    }
+  }
+
+  function handleUnlock() {
+    const pin = document.getElementById("pinInput").value.trim();
+    if (VALID_PINS.includes(pin)) {
+      sessionStorage.setItem(PIN_KEY, pin);
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("mainApp").style.display = "block";
+      showToast("Selamat bertugas, tim armada!");
+      syncWithCloud();
+    } else {
+      alert("PIN salah! Masukkan PIN otorisasi dinas yang valid (2026 / 7788 / 1234).");
+    }
+  }
+
+  function lockApp() {
+    sessionStorage.removeItem(PIN_KEY);
+    checkAuth();
+  }
+
+  function loadLocalState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) userState = JSON.parse(saved);
+    } catch (e) {
+      userState = {};
+    }
+  }
+
+  function saveLocalState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(userState));
+    updateKPIs();
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.innerText = msg;
+    el.style.display = "block";
+    setTimeout(() => { el.style.display = "none"; }, 2800);
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme") || "dark";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme_pref", next); } catch(e){}
+  }
+
+  try {
+    const savedTheme = localStorage.getItem("theme_pref");
+    if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+  } catch(e){}
+
+  function populateWilayahDropdown() {
+    const setW = new Set();
+    activeComplaints.forEach(c => {
+      if (c.pelanggan && c.pelanggan.kelurahan) setW.add(c.pelanggan.kelurahan);
+    });
+    const sel = document.getElementById("wilayahFilter");
+    sel.innerHTML = '<option value="all">📍 Semua Kelurahan / Zona</option>';
+    Array.from(setW).sort().forEach(w => {
+      const opt = document.createElement("option");
+      opt.value = w;
+      opt.innerText = "Kelurahan " + w;
+      sel.appendChild(opt);
+    });
+  }
+
+  function setFilterTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    const activeBtn = document.getElementById("tab_" + tab);
+    if (activeBtn) activeBtn.classList.add("active");
+    render();
+  }
+
+  function handleSearch(val) {
+    currentSearch = val.trim().toLowerCase();
+    render();
+  }
+
+  function handleWilayahChange(val) {
+    currentWilayah = val;
+    render();
+  }
+
+  function updateKPIs() {
+    let total = activeComplaints.length;
+    let baru = 0;
+    let proses = 0;
+    let selesai = 0;
+
+    activeComplaints.forEach(c => {
+      const st = userState[c.id] || {};
+      const statusFinal = st.status || c.status;
+      const isDone = st.isDone !== undefined ? st.isDone : (statusFinal === "selesai");
+
+      if (isDone || statusFinal === "selesai") {
+        selesai++;
+      } else if (statusFinal === "proses") {
+        proses++;
+      } else {
+        baru++;
+      }
+    });
+
+    document.getElementById("kpiTotal").innerText = total;
+    document.getElementById("kpiBaru").innerText = baru;
+    document.getElementById("kpiProses").innerText = proses;
+    document.getElementById("kpiSelesai").innerText = selesai;
+
+    document.getElementById("countTabAll").innerText = total;
+    document.getElementById("countTabBaru").innerText = baru;
+    document.getElementById("countTabProses").innerText = proses;
+    document.getElementById("countTabSelesai").innerText = selesai;
+  }
+
+  function openImageModal(imgUrl, caption) {
+    if (!imgUrl) return;
+    const modal = document.getElementById("imageModal");
+    const img = document.getElementById("modalImg");
+    const cap = document.getElementById("modalCaption");
+    img.src = imgUrl;
+    cap.innerText = caption || "Foto Lapangan";
+    modal.style.display = "flex";
+  }
+
+  function closeImageModal() {
+    document.getElementById("imageModal").style.display = "none";
+  }
+
+  function render() {
+    updateKPIs();
+    const container = document.getElementById("cardsContainer");
+    container.innerHTML = "";
+
+    const filtered = activeComplaints.filter(c => {
+      const st = userState[c.id] || {};
+      const statusFinal = st.status || c.status;
+      const isDone = st.isDone !== undefined ? st.isDone : (statusFinal === "selesai");
+
+      // Filter Tab
+      if (currentTab === "baru" && (isDone || statusFinal !== "baru")) return false;
+      if (currentTab === "proses" && (isDone || statusFinal !== "proses")) return false;
+      if (currentTab === "selesai" && !isDone && statusFinal !== "selesai") return false;
+
+      // Filter Wilayah
+      if (currentWilayah !== "all" && c.pelanggan && c.pelanggan.kelurahan !== currentWilayah) return false;
+
+      // Filter Search (nama warga, alamat, patokan, jenis, tiket) — CATATAN: NOMOR WARGA TIDAK DITAMPILKAN
+      if (currentSearch) {
+        const query = (
+          (c.pelanggan?.nama || "") + " " +
+          (c.pelanggan?.alamat || "") + " " +
+          (c.pelanggan?.patokanLokasi || "") + " " +
+          (c.pelanggan?.kodePelanggan || "") + " " +
+          (c.jenisLabel || "") + " " +
+          (c.deskripsi || "") + " " +
+          "#kmp-" + c.id
+        ).toLowerCase();
+        if (!query.includes(currentSearch)) return false;
+      }
+
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🎉</div>
+          <h3 style="font-size:15px; font-weight:800; color:var(--text); margin-bottom:4px;">Tidak Ada Komplain di Kategori Ini</h3>
+          <p style="font-size:12px;">Seluruh sampah di filter ini sudah ditangani atau tidak ditemukan kata kunci yang cocok.</p>
+        </div>
+      `;
+      return;
+    }
+
+    filtered.forEach(c => {
+      const st = userState[c.id] || {};
+      const statusFinal = st.status || c.status;
+      const isDone = st.isDone !== undefined ? Boolean(st.isDone) : (statusFinal === "selesai");
+      const noteFinal = st.note !== undefined ? st.note : (c.tanggapan || "");
+      const fotoBukti = st.fotoBukti || c.fotoBuktiSelesai || null;
+
+      const card = document.createElement("div");
+      card.className = "complaint-card" + (isDone ? " is-done" : "");
+      card.id = "card_" + c.id;
+
+      // Badge status
+      let badgeHtml = "";
+      if (isDone || statusFinal === "selesai") {
+        badgeHtml = '<span class="status-badge selesai">✅ Selesai Diangkut</span>';
+      } else if (statusFinal === "proses") {
+        badgeHtml = '<span class="status-badge proses">🛵 Sedang OTW</span>';
+      } else if (statusFinal === "kendala_akses" || statusFinal === "tunda_kapasitas") {
+        badgeHtml = '<span class="status-badge kendala">⚠️ Terkendala</span>';
+      } else {
+        badgeHtml = '<span class="status-badge baru">🔴 Perlu Diangkut</span>';
+      }
+
+      // Galeri Foto Visual: Foto Rumah vs Foto Sampah
+      const safeRumahUrl = c.pelanggan?.fotoRumah || "";
+      const safeSampahUrl = c.foto || "";
+
+      const fotoRumahHtml = safeRumahUrl
+        ? `<div class="photo-card" onclick="openImageModal('${safeRumahUrl}', '🏠 Foto Rumah: ${c.pelanggan?.nama || 'Warga'}')">
+            <div class="photo-thumb-wrap">
+              <img src="${safeRumahUrl}" class="photo-thumb" alt="Rumah ${c.pelanggan?.nama || ''}" loading="lazy">
+              <div class="photo-badge-label">
+                <span>🏠 Foto Rumah</span>
+                <span>🔍 Zoom</span>
+              </div>
+            </div>
+          </div>`
+        : `<div class="photo-card" style="cursor:default;">
+            <div class="photo-thumb-wrap">
+              <div class="photo-empty">
+                <span style="font-size:22px;">🏠</span>
+                <span>Belum Ada Foto Rumah</span>
+              </div>
+            </div>
+          </div>`;
+
+      const fotoSampahHtml = safeSampahUrl
+        ? `<div class="photo-card" onclick="openImageModal('${safeSampahUrl}', '🗑️ Foto Keluhan Sampah: ${c.pelanggan?.nama || 'Warga'}')">
+            <div class="photo-thumb-wrap">
+              <img src="${safeSampahUrl}" class="photo-thumb" alt="Sampah ${c.pelanggan?.nama || ''}" loading="lazy">
+              <div class="photo-badge-label">
+                <span>🗑️ Sampah Warga</span>
+                <span>🔍 Zoom</span>
+              </div>
+            </div>
+          </div>`
+        : `<div class="photo-card" style="cursor:default;">
+            <div class="photo-thumb-wrap">
+              <div class="photo-empty">
+                <span style="font-size:22px;">🗑️</span>
+                <span>Warga Tidak Unggah Foto</span>
+              </div>
+            </div>
+          </div>`;
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="cust-title-group">
+            <div class="cust-name">
+              <span>${c.pelanggan?.nama || "Warga"}</span>
+              <span class="ticket-badge">#KMP-${c.id}</span>
+              ${c.pelanggan?.kodePelanggan ? `<span class="ticket-badge" style="background:#1e1b4b; color:#a5b4fc; border-color:#4338ca;">${c.pelanggan.kodePelanggan}</span>` : ""}
+            </div>
+            <div class="privacy-tag">
+              <span>🔒 Privasi Terlindungi</span>
+              <span>•</span>
+              <span>${c.pelanggan?.kelurahan || "Depok"}</span>
+            </div>
+          </div>
+          <div>${badgeHtml}</div>
+        </div>
+
+        <div class="meta-row">
+          <span class="meta-chip jenis">⚠️ ${c.jenisLabel || "Sampah Tidak Diangkut"}</span>
+          <span class="meta-chip sla">⏱️ ${c.slaText || "Hari ini"}</span>
+          <span class="meta-chip rute">🚛 ${c.pelanggan?.rute || "Rute Rutin"} (${c.pelanggan?.jadwalHari || "Jadwal"})</span>
+        </div>
+
+        <div class="desc-box">
+          <b>Keluhan Warga:</b> "${c.deskripsi}"
+        </div>
+
+        <!-- 📸 Visual Identification: Foto Rumah & Foto Sampah Berdampingan -->
+        <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.3px;">
+          📸 Identifikasi Visual Lapangan:
+        </div>
+        <div class="photo-grid">
+          ${fotoRumahHtml}
+          ${fotoSampahHtml}
+        </div>
+
+        <!-- 📍 Alamat, Patokan & Navigasi Maps (TANPA MENAMPILKAN NOMOR TELEPON) -->
+        <div class="address-card">
+          <div class="address-text">
+            📍 <b>${c.pelanggan?.alamat || "-"}</b> (RT/RW: ${c.pelanggan?.rtRw || "-"})<br>
+            <div class="patokan-text">🏁 Patokan: ${c.pelanggan?.patokanLokasi || "-"}</div>
+          </div>
+          <a href="${c.pelanggan?.gmapsUrl || '#'}" target="_blank" class="btn-maps">
+            <span>🗺️</span> Buka Maps
+          </a>
+        </div>
+
+        <!-- Form Aksi Lapangan Petugas -->
+        <div class="form-panel">
+          <div class="form-row-check">
+            <label class="checkbox-label">
+              <input type="checkbox" id="checkDone_${c.id}" ${isDone ? "checked" : ""} onchange="toggleDone(${c.id}, this.checked)">
+              <span>Tandai Sudah Selesai Diangkut</span>
+            </label>
+            ${isDone ? '<span style="font-size:11px; color:#34d399; font-weight:700;">Status: Selesai</span>' : ''}
+          </div>
+
+          <label class="form-label">Tindakan / Status Lapangan:</label>
+          <select class="form-select" id="statusSelect_${c.id}">
+            <option value="selesai" ${statusFinal === "selesai" || isDone ? "selected" : ""}>✅ Sampah Selesai Diangkut & Bersih</option>
+            <option value="proses" ${statusFinal === "proses" && !isDone ? "selected" : ""}>🛵 Sedang OTW / Menuju Lokasi</option>
+            <option value="tunda_kapasitas" ${statusFinal === "tunda_kapasitas" ? "selected" : ""}>⏳ Butuh Armada Tambahan (Volume Besar)</option>
+            <option value="kendala_akses" ${statusFinal === "kendala_akses" ? "selected" : ""}>🚪 Pagar Terkunci / Rumah Kosong</option>
+            <option value="tidak_sesuai" ${statusFinal === "tidak_sesuai" ? "selected" : ""}>❌ Bukan Sampah Layanan (Puing/B3/Dahan)</option>
+          </select>
+
+          <label class="form-label">Pilih Catatan Cepat:</label>
+          <div class="chips-group">
+            <span class="quick-chip" onclick="addQuickNote(${c.id}, 'Sampah sudah bersih terangkut')">+ Bersih terangkut</span>
+            <span class="quick-chip" onclick="addQuickNote(${c.id}, 'Tong sampah sudah dikosongkan')">+ Tong kosong</span>
+            <span class="quick-chip" onclick="addQuickNote(${c.id}, 'Area sekitar sampah sudah disapu')">+ Area disapu</span>
+            <span class="quick-chip" onclick="addQuickNote(${c.id}, 'Pagar digembok, sampah ada di garasi')">+ Pagar digembok</span>
+          </div>
+
+          <input type="text" class="form-input" id="noteInput_${c.id}" placeholder="Catatan petugas (contoh: sampah diangkut bersih...)" value="${noteFinal}">
+
+          <!-- Bukti Foto Selesai -->
+          <div class="camera-upload-wrap">
+            <input type="file" id="cameraInput_${c.id}" accept="image/*" capture="environment" style="display:none;" onchange="handleCameraUpload(${c.id}, this)">
+            <button type="button" class="btn-camera ${fotoBukti ? 'has-photo' : ''}" id="btnCam_${c.id}" onclick="document.getElementById('cameraInput_${c.id}').click()">
+              <span>📷</span>
+              <span id="labelCam_${c.id}">${fotoBukti ? 'Ganti Foto Bukti Selesai' : 'Ambil Foto Bukti Selesai (Kamera)'}</span>
+            </button>
+            <div class="photo-preview-wrap" id="previewWrap_${c.id}" style="display:${fotoBukti ? 'block' : 'none'};">
+              <img src="${fotoBukti || ''}" class="photo-preview-img" id="previewImg_${c.id}" onclick="openImageModal(this.src, 'Foto Bukti Selesai')">
+              <button type="button" class="btn-remove-photo" onclick="removePhotoProof(${c.id})" title="Hapus foto">&times;</button>
+            </div>
+          </div>
+
+          <button class="btn-save" onclick="saveCardAction(${c.id})">
+            <span>💾</span> Simpan & Selesaikan
+          </button>
+        </div>
+      `;
+
+      container.appendChild(card);
+    });
+  }
+
+  function addQuickNote(id, text) {
+    const el = document.getElementById("noteInput_" + id);
+    if (!el) return;
+    if (el.value.trim()) {
+      el.value = el.value.trim() + "; " + text;
+    } else {
+      el.value = text;
+    }
+  }
+
+  function toggleDone(id, isChecked) {
+    if (!userState[id]) userState[id] = {};
+    userState[id].isDone = isChecked;
+    userState[id].status = isChecked ? "selesai" : "proses";
+    userState[id].updatedAt = new Date().toISOString();
+    saveLocalState();
+    render();
+    syncWithCloud();
+  }
+
+  function handleCameraUpload(id, input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const MAX_WIDTH = 1000;
+        const scale = Math.min(1, MAX_WIDTH / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedBase64 = canvas.toDataURL("image/jpeg", 0.75);
+
+        if (!userState[id]) userState[id] = {};
+        userState[id].fotoBukti = compressedBase64;
+        saveLocalState();
+
+        const wrap = document.getElementById("previewWrap_" + id);
+        const previewImg = document.getElementById("previewImg_" + id);
+        const labelCam = document.getElementById("labelCam_" + id);
+        const btnCam = document.getElementById("btnCam_" + id);
+
+        if (wrap && previewImg) {
+          previewImg.src = compressedBase64;
+          wrap.style.display = "block";
+        }
+        if (labelCam) labelCam.innerText = "Ganti Foto Bukti Selesai";
+        if (btnCam) btnCam.classList.add("has-photo");
+
+        showToast("📸 Foto bukti berhasil diambil!");
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removePhotoProof(id) {
+    if (userState[id]) {
+      delete userState[id].fotoBukti;
+      saveLocalState();
+    }
+    const wrap = document.getElementById("previewWrap_" + id);
+    const labelCam = document.getElementById("labelCam_" + id);
+    const btnCam = document.getElementById("btnCam_" + id);
+    if (wrap) wrap.style.display = "none";
+    if (labelCam) labelCam.innerText = "Ambil Foto Bukti Selesai (Kamera)";
+    if (btnCam) btnCam.classList.remove("has-photo");
+    showToast("Foto bukti dihapus.");
+  }
+
+  function saveCardAction(id) {
+    const statusSelect = document.getElementById("statusSelect_" + id);
+    const noteInput = document.getElementById("noteInput_" + id);
+    const status = statusSelect ? statusSelect.value : "selesai";
+    const note = noteInput ? noteInput.value.trim() : "";
+    const isDone = (status === "selesai");
+
+    if (!userState[id]) userState[id] = {};
+    userState[id].status = status;
+    userState[id].note = note;
+    userState[id].tanggapan = note;
+    userState[id].isDone = isDone;
+    userState[id].updatedAt = new Date().toISOString();
+
+    saveLocalState();
+    render();
+    showToast("✅ Berhasil disimpan! Mengirim ke server...");
+    syncWithCloud();
+  }
+
+  async function syncWithCloud() {
+    const badgeText = document.getElementById("syncText");
+    const badgeDot = document.getElementById("syncDot");
+    badgeText.innerText = "Menghubungkan...";
+    badgeDot.innerText = "🟡";
+
+    try {
+      const pin = sessionStorage.getItem(PIN_KEY) || "2026";
+
+      // 1. Ambil update dari server jika online
+      try {
+        const fetchRes = await fetch("/api/publik/komplain-sync?pin=" + encodeURIComponent(pin));
+        if (fetchRes.ok) {
+          const cloudData = await fetchRes.json();
+          if (cloudData.complaints && cloudData.complaints.length > 0) {
+            activeComplaints = cloudData.complaints;
+            populateWilayahDropdown();
+          }
+        }
+      } catch (errGet) {
+        console.warn("Offline fetch mode:", errGet);
+      }
+
+      // 2. Kirim update lokal ke server
+      const hasLocalUpdates = Object.keys(userState).length > 0;
+      if (hasLocalUpdates) {
+        const postRes = await fetch("/api/publik/komplain-sync", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-komplain-pin": pin,
+          },
+          body: JSON.stringify({
+            pin: pin,
+            updates: userState,
+          }),
+        });
+
+        if (!postRes.ok) throw new Error("Server menolak update.");
+      }
+
+      badgeText.innerText = "Tersinkron";
+      badgeDot.innerText = "🟢";
+      updateKPIs();
+    } catch (e) {
+      badgeText.innerText = "Mode Offline";
+      badgeDot.innerText = "🟠";
+    }
+  }
+
+  // 📋 Salin Laporan WhatsApp Siap Kirim ke Grup Lapangan (BEBAS NOMOR WARGA)
+  function copyRekapWhatsApp() {
+    let total = activeComplaints.length;
+    let selesai = 0;
+    let kendala = 0;
+    let baru = 0;
+    const rincian = [];
+
+    activeComplaints.forEach((c, idx) => {
+      const st = userState[c.id] || {};
+      const statusFinal = st.status || c.status;
+      const isDone = st.isDone !== undefined ? Boolean(st.isDone) : (statusFinal === "selesai");
+      const note = st.note || c.tanggapan || "-";
+
+      let statusLabel = "";
+      if (isDone || statusFinal === "selesai") {
+        selesai++;
+        statusLabel = "✅ SELESAI DIANGKUT";
+      } else if (statusFinal === "proses") {
+        statusLabel = "🛵 OTW / PROSES";
+      } else if (statusFinal === "kendala_akses" || statusFinal === "tunda_kapasitas") {
+        kendala++;
+        statusLabel = "⚠️ KENDALA LAPANGAN";
+      } else {
+        baru++;
+        statusLabel = "🔴 BELUM DIANGKUT";
+      }
+
+      // Format privasi: Tanpa nomor telepon warga sama sekali!
+      rincian.push(
+        (idx + 1) + ". [#KMP-" + c.id + "] " + (c.pelanggan?.nama || "Warga") + " (" + (c.pelanggan?.kelurahan || "Depok") + ")" +
+        "\n   📍 " + (c.pelanggan?.alamat || "-") +
+        "\n   ➡️ Status: " + statusLabel +
+        "\n   📝 Catatan: " + note
+      );
+    });
+
+    const now = new Date();
+    const tgl = now.toLocaleDateString("id-ID", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+
+    const pesan =
+"📢 *LAPORAN PENANGANAN KOMPLAIN ARMADA — UPS HERU*\n" +
+"📅 " + tgl + "\n" +
+"🚛 Unit: Armada Lapangan Penjemputan\n\n" +
+"📊 *Ringkasan Penanganan:*\n" +
+"- Total Komplain: " + total + "\n" +
+"- ✅ Selesai Diangkut: " + selesai + "\n" +
+"- 🔴 Belum Diangkut: " + baru + "\n" +
+"- ⚠️ Terkendala Lapangan: " + kendala + "\n\n" +
+"📋 *Rincian Penanganan Fisik (Privasi Warga Terlindungi):*\n" +
+rincian.join("\n\n") + "\n\n" +
+"Salam Bersih,\n" +
+"— Tim Armada Lapangan UPS HERU Kota Depok";
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(pesan).then(() => {
+        showToast("📋 Laporan WA berhasil disalin ke clipboard!");
+      }).catch(() => {
+        prompt("Salin teks laporan WA berikut:", pesan);
+      });
+    } else {
+      prompt("Salin teks laporan WA berikut:", pesan);
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>

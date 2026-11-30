@@ -52,6 +52,7 @@ export async function GET(request: Request) {
           longitude: true,
           patokanLokasi: true,
           rtRw: true,
+          fotoRumah: true,
           kelurahan: { select: { id: true, nama: true } },
           wilayah: { select: { id: true, nama: true, zona: { select: { id: true, nama: true } } } },
           jadwal: {

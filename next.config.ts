@@ -75,6 +75,27 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  async rewrites() {
+    return [
+      {
+        source: "/komplain-petugas",
+        destination: "/komplain-petugas.html",
+      },
+      {
+        source: "/alat-kerja-komplain",
+        destination: "/komplain-petugas.html",
+      },
+      {
+        source: "/followup",
+        destination: "/followup.html",
+      },
+      {
+        source: "/alat-kerja",
+        destination: "/followup.html",
+      },
+    ];
+  },
+
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
     return [

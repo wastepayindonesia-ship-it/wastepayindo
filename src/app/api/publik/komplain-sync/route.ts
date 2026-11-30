@@ -1,0 +1,288 @@
+import { NextResponse } from "next/server";
+import fs from "fs";
+import path from "path";
+import { prisma } from "@/lib/prisma";
+import { persistBase64Image } from "@/lib/server/media-storage";
+import { isWaEnabled, kirimWhatsApp, templateUpdateKomplainPelanggan } from "@/lib/wa";
+
+export const dynamic = "force-dynamic";
+
+const UPDATE_FILE = path.join(process.cwd(), "data", "komplain_updates.json");
+const MASTER_FILE = path.join(process.cwd(), "data", "komplain_master.json");
+const VALID_PINS = ["2026", "7788", "1234"];
+
+function getCorsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-komplain-pin",
+  };
+}
+
+function isAuthorizedPin(request: Request, bodyPin?: string | null) {
+  const url = new URL(request.url);
+  const headerPin = request.headers.get("x-komplain-pin");
+  const queryPin = url.searchParams.get("pin");
+  return (
+    VALID_PINS.includes(headerPin || "") ||
+    VALID_PINS.includes(queryPin || "") ||
+    VALID_PINS.includes(bodyPin || "")
+  );
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 204,
+    headers: getCorsHeaders(),
+  });
+}
+
+export async function GET(request: Request) {
+  if (!isAuthorizedPin(request)) {
+    return NextResponse.json(
+      { success: false, error: "Akses Ditolak: PIN Otorisasi Dibutuhkan" },
+      { status: 401, headers: getCorsHeaders() }
+    );
+  }
+
+  try {
+    let complaints: any[] = [];
+    let dbSuccess = false;
+
+    try {
+      const dbKomplain = await prisma.komplain.findMany({
+        include: {
+          pelanggan: {
+            select: {
+              id: true,
+              nama: true,
+              kodePelanggan: true,
+              alamat: true,
+              rtRw: true,
+              patokanLokasi: true,
+              fotoRumah: true,
+              latitude: true,
+              longitude: true,
+              kelurahan: { select: { nama: true } },
+              wilayah: { select: { nama: true, zona: { select: { nama: true } } } },
+              jadwal: {
+                where: { aktif: true },
+                take: 1,
+                select: {
+                  hari: true,
+                  rute: { select: { nama: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        take: 200,
+      });
+
+      if (dbKomplain && dbKomplain.length > 0) {
+        dbSuccess = true;
+        complaints = dbKomplain.map((k) => {
+          const lat = k.pelanggan.latitude || -6.442;
+          const lng = k.pelanggan.longitude || 106.835;
+          const gmapsUrl = k.pelanggan.latitude && k.pelanggan.longitude
+            ? `https://www.google.com/maps?q=${lat},${lng}`
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.pelanggan.alamat + " Depok")}`;
+
+          return {
+            id: k.id,
+            jenis: k.jenis,
+            deskripsi: k.deskripsi,
+            foto: k.foto || null,
+            status: k.status,
+            tanggapan: k.tanggapan || null,
+            createdAt: k.createdAt,
+            updatedAt: k.updatedAt,
+            pelanggan: {
+              id: k.pelanggan.id,
+              nama: k.pelanggan.nama,
+              kodePelanggan: k.pelanggan.kodePelanggan || `UP-${k.pelanggan.id}`,
+              alamat: k.pelanggan.alamat || "-",
+              rtRw: k.pelanggan.rtRw || "-",
+              patokanLokasi: k.pelanggan.patokanLokasi || "-",
+              fotoRumah: k.pelanggan.fotoRumah || null,
+              lat,
+              lng,
+              gmapsUrl,
+              kelurahan: k.pelanggan.kelurahan?.nama || "Kota Depok",
+              wilayah: k.pelanggan.wilayah?.nama || "-",
+              zona: k.pelanggan.wilayah?.zona?.nama || "-",
+              jadwalHari: k.pelanggan.jadwal?.[0]?.hari || "-",
+              rute: k.pelanggan.jadwal?.[0]?.rute?.nama || "-",
+            },
+          };
+        });
+      }
+    } catch (dbErr) {
+      console.warn("[komplain-sync] DB fetch skipped/failed, falling back to JSON:", dbErr);
+    }
+
+    // Fallback ke master file jika DB kosong atau gagal terkoneksi (mode offline-first)
+    if (!dbSuccess && fs.existsSync(MASTER_FILE)) {
+      try {
+        complaints = JSON.parse(fs.readFileSync(MASTER_FILE, "utf8"));
+      } catch (e) {
+        console.error("Gagal membaca master file komplain:", e);
+      }
+    }
+
+    // Ambil local updates yang tersimpan di file
+    let updates: Record<string, any> = {};
+    if (fs.existsSync(UPDATE_FILE)) {
+      try {
+        updates = JSON.parse(fs.readFileSync(UPDATE_FILE, "utf8"));
+      } catch (e) {
+        updates = {};
+      }
+    }
+
+    // Gabungkan updates ke komplain
+    complaints = complaints.map((k) => {
+      const up = updates[String(k.id)];
+      if (up) {
+        return {
+          ...k,
+          status: up.status || k.status,
+          tanggapan: up.tanggapan || up.note || k.tanggapan,
+          fotoBuktiSelesai: up.fotoBukti || null,
+          isDone: up.isDone ?? (up.status === "selesai"),
+          updatedAt: up.updatedAt || k.updatedAt,
+        };
+      }
+      return k;
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        count: complaints.length,
+        complaints,
+        updatedAt: new Date().toISOString(),
+      },
+      { headers: getCorsHeaders() }
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message },
+      { status: 500, headers: getCorsHeaders() }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    if (!isAuthorizedPin(request, body.pin)) {
+      return NextResponse.json(
+        { success: false, error: "Akses Ditolak: PIN Otorisasi Dibutuhkan" },
+        { status: 401, headers: getCorsHeaders() }
+      );
+    }
+
+    // Mendukung update satuan maupun batch
+    const updatesPayload: Record<string, any> = body.updates || {};
+    if (body.id) {
+      updatesPayload[String(body.id)] = {
+        status: body.status,
+        note: body.note || body.tanggapan,
+        tanggapan: body.tanggapan || body.note,
+        fotoBukti: body.fotoBukti,
+        isDone: body.isDone ?? (body.status === "selesai"),
+        updatedAt: body.updatedAt || new Date().toISOString(),
+      };
+    }
+
+    // 1. Simpan ke JSON file (offline-resilient cache)
+    let existingUpdates: Record<string, any> = {};
+    if (fs.existsSync(UPDATE_FILE)) {
+      try {
+        existingUpdates = JSON.parse(fs.readFileSync(UPDATE_FILE, "utf8"));
+      } catch (e) {
+        existingUpdates = {};
+      }
+    }
+
+    const merged = { ...existingUpdates, ...updatesPayload };
+    fs.mkdirSync(path.dirname(UPDATE_FILE), { recursive: true });
+    fs.writeFileSync(UPDATE_FILE, JSON.stringify(merged, null, 2), "utf8");
+
+    // 2. Sinkronkan ke database PostgreSQL (Idempoten)
+    let dbUpdatedCount = 0;
+    const updateEntries = Object.entries(updatesPayload);
+
+    for (const [idStr, upd] of updateEntries) {
+      const id = parseInt(idStr, 10);
+      if (isNaN(id)) continue;
+
+      try {
+        const komplain = await prisma.komplain.findUnique({
+          where: { id },
+          include: {
+            pelanggan: {
+              select: { id: true, nama: true, noTelepon: true },
+            },
+          },
+        });
+
+        if (komplain) {
+          let savedFoto = komplain.foto;
+          if (upd.fotoBukti) {
+            const persisted = await persistBase64Image(upd.fotoBukti, "komplain");
+            if (persisted) savedFoto = persisted;
+          }
+
+          const newStatus = upd.status || komplain.status;
+          const newTanggapan = upd.tanggapan || upd.note || komplain.tanggapan;
+
+          await prisma.komplain.update({
+            where: { id },
+            data: {
+              status: newStatus,
+              tanggapan: newTanggapan,
+              ...(savedFoto !== komplain.foto ? { foto: savedFoto } : {}),
+            },
+          });
+          dbUpdatedCount++;
+
+          // Jika selesai, kirim notifikasi WA ke warga via server (privasi nomor warga terjaga)
+          if (newStatus === "selesai" && isWaEnabled() && komplain.pelanggan?.noTelepon) {
+            try {
+              const pesan = templateUpdateKomplainPelanggan({
+                tiketId: komplain.id,
+                namaPelanggan: komplain.pelanggan.nama,
+                status: "selesai",
+                tanggapan: newTanggapan || "Sampah selesai diangkut oleh armada lapangan.",
+              });
+              await kirimWhatsApp(komplain.pelanggan.noTelepon, pesan).catch(() => {});
+            } catch (errWa) {
+              console.warn("[komplain-sync] Gagal kirim WA konfirmasi:", errWa);
+            }
+          }
+        }
+      } catch (errDb) {
+        console.warn(`[komplain-sync] Gagal update komplain #${id} di DB:`, errDb);
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Status komplain berhasil disimpan & disinkronkan!",
+        count: Object.keys(merged).length,
+        dbUpdatedCount,
+        savedAt: new Date().toISOString(),
+      },
+      { headers: getCorsHeaders() }
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err.message },
+      { status: 500, headers: getCorsHeaders() }
+    );
+  }
+}
