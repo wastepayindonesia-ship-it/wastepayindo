@@ -19,6 +19,32 @@ function getCorsHeaders() {
   };
 }
 
+function maskNomor(val: string | null | undefined): string {
+  if (!val) return "-";
+  const str = String(val).trim();
+  const digits = str.replace(/\D/g, "");
+  // Jika format nomor HP Indonesia (10-14 digit)
+  if (digits.length >= 10 && (digits.startsWith("08") || digits.startsWith("628"))) {
+    const prefix = digits.startsWith("628") ? "08" + digits.slice(3, 5) : digits.slice(0, 4);
+    const suffix = digits.slice(-4);
+    return `${prefix}-xxxx-${suffix}`;
+  }
+  // Jika format angka panjang (>= 8 digit)
+  if (digits.length >= 8) {
+    return `${digits.slice(0, 3)}-xxxx-${digits.slice(-3)}`;
+  }
+  // Jika kode teks seperti UP-0185
+  if (str.length > 5) {
+    return `${str.slice(0, 3)}xx${str.slice(-2)}`;
+  }
+  return str;
+}
+
+function maskTextPhone(text: string | null | undefined): string {
+  if (!text) return "";
+  return text.replace(/(08\d{2}|\+?628\d{2})\d{4,6}(\d{4})/g, "$1-xxxx-$2");
+}
+
 function isAuthorizedPin(request: Request, bodyPin?: string | null) {
   const url = new URL(request.url);
   const headerPin = request.headers.get("x-komplain-pin");
@@ -56,6 +82,7 @@ export async function GET(request: Request) {
             select: {
               id: true,
               nama: true,
+              noTelepon: true,
               kodePelanggan: true,
               alamat: true,
               rtRw: true,
@@ -109,17 +136,18 @@ export async function GET(request: Request) {
             id: k.id,
             jenis: k.jenis,
             jenisLabel,
-            deskripsi: k.deskripsi,
+            deskripsi: maskTextPhone(k.deskripsi),
             foto: k.foto || null,
             status: k.status,
-            tanggapan: k.tanggapan || null,
+            tanggapan: k.tanggapan ? maskTextPhone(k.tanggapan) : null,
             createdAt: k.createdAt,
             updatedAt: k.updatedAt,
             slaText,
             pelanggan: {
               id: k.pelanggan.id,
               nama: k.pelanggan.nama,
-              kodePelanggan: k.pelanggan.kodePelanggan || `UP-${k.pelanggan.id}`,
+              kodePelanggan: maskNomor(k.pelanggan.kodePelanggan || `UP-${k.pelanggan.id}`),
+              nomorMasked: maskNomor(k.pelanggan.noTelepon || k.pelanggan.kodePelanggan),
               alamat: k.pelanggan.alamat || "-",
               rtRw: k.pelanggan.rtRw || "-",
               patokanLokasi: k.pelanggan.patokanLokasi || "-",
@@ -143,7 +171,16 @@ export async function GET(request: Request) {
     // Fallback ke master file jika DB kosong atau gagal terkoneksi (mode offline-first)
     if (!dbSuccess && fs.existsSync(MASTER_FILE)) {
       try {
-        complaints = JSON.parse(fs.readFileSync(MASTER_FILE, "utf8"));
+        const rawList = JSON.parse(fs.readFileSync(MASTER_FILE, "utf8"));
+        complaints = rawList.map((k: any) => ({
+          ...k,
+          deskripsi: maskTextPhone(k.deskripsi),
+          pelanggan: {
+            ...k.pelanggan,
+            kodePelanggan: maskNomor(k.pelanggan?.kodePelanggan),
+            nomorMasked: maskNomor(k.pelanggan?.phone || k.pelanggan?.noTelepon || k.pelanggan?.kodePelanggan),
+          },
+        }));
       } catch (e) {
         console.error("Gagal membaca master file komplain:", e);
       }

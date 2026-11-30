@@ -406,6 +406,21 @@
       font-weight: 800;
     }
 
+    .phone-tag-masked {
+      background: rgba(168, 85, 247, 0.12);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
     .privacy-tag {
       font-size: 9.5px;
       color: var(--text-muted);
@@ -1207,6 +1222,24 @@
     updateKPIs();
   }
 
+  function maskNomor(val) {
+    if (!val) return "-";
+    const str = String(val).trim();
+    const digits = str.replace(/\D/g, "");
+    if (digits.length >= 10 && (digits.startsWith("08") || digits.startsWith("628"))) {
+      const prefix = digits.startsWith("628") ? "08" + digits.slice(3, 5) : digits.slice(0, 4);
+      const suffix = digits.slice(-4);
+      return prefix + "-xxxx-" + suffix;
+    }
+    if (digits.length >= 8) {
+      return digits.slice(0, 3) + "-xxxx-" + digits.slice(-3);
+    }
+    if (str.length > 5) {
+      return str.slice(0, 3) + "xx" + str.slice(-2);
+    }
+    return str;
+  }
+
   function showToast(msg) {
     const el = document.getElementById("toast");
     el.innerText = msg;
@@ -1421,10 +1454,10 @@
             <div class="cust-name">
               <span>${c.pelanggan?.nama || "Warga"}</span>
               <span class="ticket-badge">#KMP-${c.id}</span>
-              ${c.pelanggan?.kodePelanggan ? `<span class="ticket-badge" style="background:#1e1b4b; color:#a5b4fc; border-color:#4338ca;">${c.pelanggan.kodePelanggan}</span>` : ""}
+              ${(c.pelanggan?.nomorMasked || c.pelanggan?.kodePelanggan) ? `<span class="phone-tag-masked">📱 ${maskNomor(c.pelanggan?.nomorMasked || c.pelanggan?.kodePelanggan)}</span>` : ""}
             </div>
             <div class="privacy-tag">
-              <span>🔒 Privasi Terlindungi</span>
+              <span>🔒 No: ${maskNomor(c.pelanggan?.nomorMasked || c.pelanggan?.kodePelanggan)} (Disensor xxx)</span>
               <span>•</span>
               <span>${c.pelanggan?.kelurahan || "Depok"}</span>
             </div>
@@ -1687,9 +1720,10 @@
         statusLabel = "🔴 BELUM DIANGKUT";
       }
 
-      // Format privasi: Tanpa nomor telepon warga sama sekali!
+      // Format privasi: Nomor pelanggan disensor sebagian (xxx)
+      const noMasked = maskNomor(c.pelanggan?.nomorMasked || c.pelanggan?.kodePelanggan);
       rincian.push(
-        (idx + 1) + ". [#KMP-" + c.id + "] " + (c.pelanggan?.nama || "Warga") + " (" + (c.pelanggan?.kelurahan || "Depok") + ")" +
+        (idx + 1) + ". [#KMP-" + c.id + "] " + (c.pelanggan?.nama || "Warga") + " (" + noMasked + " - " + (c.pelanggan?.kelurahan || "Depok") + ")" +
         "\n   📍 " + (c.pelanggan?.alamat || "-") +
         "\n   ➡️ Status: " + statusLabel +
         "\n   📝 Catatan: " + note
