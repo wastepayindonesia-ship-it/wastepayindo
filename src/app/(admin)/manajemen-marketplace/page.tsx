@@ -21,8 +21,30 @@ import {
   Layers,
   Leaf,
   Filter,
+  ExternalLink,
+  Save,
+  Link2,
+  Sparkles,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
+
+interface AffiliateProductItem {
+  id: number;
+  kodeBarang: string;
+  nama: string;
+  slug: string;
+  kategori: string;
+  harga: number;
+  stok: number;
+  satuan: string;
+  beratGram: number;
+  deskripsi: string;
+  foto: string;
+  shopeeUrl?: string;
+  badge?: string;
+  rating?: number;
+  terjual?: string;
+}
 
 interface ProdukItem {
   id: number;
@@ -123,7 +145,7 @@ const KATEGORI_OPTIONS = [
 export default function ManajemenMarketplacePage() {
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"orders" | "products">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "products" | "affiliate">("affiliate");
 
   // Orders State
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
@@ -135,6 +157,14 @@ export default function ManajemenMarketplacePage() {
   const [products, setProducts] = useState<ProdukItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [searchProduct, setSearchProduct] = useState("");
+
+  // Shopee Affiliate & Kode Barang State
+  const [affiliateProducts, setAffiliateProducts] = useState<AffiliateProductItem[]>([]);
+  const [loadingAffiliate, setLoadingAffiliate] = useState(true);
+  const [searchAffiliate, setSearchAffiliate] = useState("");
+  const [editingUrls, setEditingUrls] = useState<Record<string, string>>({});
+  const [savingKode, setSavingKode] = useState<string | null>(null);
+  const [savingAllAffiliate, setSavingAllAffiliate] = useState(false);
 
   // Modal Kelola Order
   const [selectedOrder, setSelectedOrder] = useState<MarketplaceOrder | null>(null);
@@ -201,10 +231,85 @@ export default function ManajemenMarketplacePage() {
     }
   }, [showToast]);
 
+  // Fetch Affiliate Products
+  const fetchAffiliateProducts = useCallback(async () => {
+    try {
+      setLoadingAffiliate(true);
+      const res = await fetch("/api/admin/marketplace/affiliate");
+      const json = await res.json();
+      if (json.ok && Array.isArray(json.data)) {
+        setAffiliateProducts(json.data);
+        const map: Record<string, string> = {};
+        json.data.forEach((p: AffiliateProductItem) => {
+          map[p.kodeBarang] = p.shopeeUrl || "";
+        });
+        setEditingUrls(map);
+      } else {
+        showToast(json.error || "Gagal memuat produk Shopee Affiliate", "error");
+      }
+    } catch {
+      showToast("Gagal memuat produk Shopee Affiliate", "error");
+    } finally {
+      setLoadingAffiliate(false);
+    }
+  }, [showToast]);
+
   useEffect(() => {
     fetchOrders();
     fetchProducts();
-  }, [fetchOrders, fetchProducts]);
+    fetchAffiliateProducts();
+  }, [fetchOrders, fetchProducts, fetchAffiliateProducts]);
+
+  // Save Single Shopee Affiliate Link
+  const handleSaveSingleAffiliate = async (kodeBarang: string) => {
+    const url = (editingUrls[kodeBarang] || "").trim();
+    if (!url) {
+      showToast(`Link Shopee untuk [${kodeBarang}] tidak boleh kosong`, "error");
+      return;
+    }
+    setSavingKode(kodeBarang);
+    try {
+      const res = await fetch("/api/admin/marketplace/affiliate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kodeBarang, shopeeUrl: url }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        showToast(`Link Shopee [${kodeBarang}] berhasil disimpan!`, "success");
+        fetchAffiliateProducts();
+      } else {
+        showToast(json.error || "Gagal menyimpan link affiliate", "error");
+      }
+    } catch {
+      showToast("Terjadi kesalahan jaringan saat menyimpan link", "error");
+    } finally {
+      setSavingKode(null);
+    }
+  };
+
+  // Save All Shopee Affiliate Links (Batch)
+  const handleSaveAllAffiliate = async () => {
+    setSavingAllAffiliate(true);
+    try {
+      const res = await fetch("/api/admin/marketplace/affiliate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batch: editingUrls }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        showToast("Semua link Shopee Affiliate berhasil disimpan!", "success");
+        fetchAffiliateProducts();
+      } else {
+        showToast(json.error || "Gagal menyimpan batch affiliate", "error");
+      }
+    } catch {
+      showToast("Terjadi gangguan koneksi", "error");
+    } finally {
+      setSavingAllAffiliate(false);
+    }
+  };
 
   // Open Edit Order Modal
   const openEditOrderModal = (order: MarketplaceOrder) => {
@@ -382,6 +487,17 @@ export default function ManajemenMarketplacePage() {
 
         {/* View Switcher Tabs */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-zinc-800 rounded-2xl self-start md:self-auto border border-slate-200 dark:border-zinc-700">
+          <button
+            onClick={() => setActiveTab("affiliate")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+              activeTab === "affiliate"
+                ? "bg-[#ee4d2d] text-white shadow-sm"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
+            }`}
+          >
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span>Shopee Affiliate ({affiliateProducts.length})</span>
+          </button>
           <button
             onClick={() => setActiveTab("orders")}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
@@ -786,6 +902,168 @@ export default function ManajemenMarketplacePage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================== */}
+      {/* TAB 3: PENGATURAN SHOPEE AFFILIATE & KODE BARANG */}
+      {/* ========================================================== */}
+      {activeTab === "affiliate" && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="bg-gradient-to-r from-orange-500 via-[#ee4d2d] to-amber-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-black">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Pengaturan Link Afiliasi Shopee Resmi</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black">
+              Kelola Kode Barang & Tautan Shopee Affiliate
+            </h2>
+            <p className="text-xs sm:text-sm text-orange-100 max-w-3xl leading-relaxed">
+              Masukkan tautan Shopee Affiliate Anda (contoh: <code className="bg-black/30 px-1.5 py-0.5 rounded text-white font-mono">https://s.shopee.co.id/...</code>) untuk setiap kode barang. Setiap link yang disimpan di sini akan langsung menjadi target tombol <strong>&quot;Beli di Shopee&quot;</strong> di etalase publik warga.
+            </p>
+          </div>
+
+          {/* Controls: Search, Refresh, Batch Save */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Cari berdasarkan Kode Barang (TS-01), Nama, Kategori..."
+                value={searchAffiliate}
+                onChange={(e) => setSearchAffiliate(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => fetchAffiliateProducts()}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 shadow-sm"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh</span>
+              </button>
+              <button
+                onClick={handleSaveAllAffiliate}
+                disabled={savingAllAffiliate}
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-bold shadow-md shadow-[#ee4d2d]/25 transition-all disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingAllAffiliate ? "Menyimpan Semua..." : "Simpan Semua Link"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Affiliate Product List */}
+          {loadingAffiliate ? (
+            <div className="py-20 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800">
+              <div className="w-8 h-8 border-2 border-[#ee4d2d] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+              <p className="text-xs font-bold text-slate-500">Memuat daftar barang affiliate...</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {affiliateProducts
+                .filter((p) => {
+                  if (!searchAffiliate.trim()) return true;
+                  const q = searchAffiliate.toLowerCase();
+                  return (
+                    p.kodeBarang.toLowerCase().includes(q) ||
+                    p.nama.toLowerCase().includes(q) ||
+                    p.kategori.toLowerCase().includes(q)
+                  );
+                })
+                .map((prod) => {
+                  const currentInput = editingUrls[prod.kodeBarang] ?? (prod.shopeeUrl || "");
+                  const isSavingThis = savingKode === prod.kodeBarang;
+                  return (
+                    <div
+                      key={prod.id}
+                      className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm hover:border-[#ee4d2d]/60 transition-all flex flex-col lg:flex-row lg:items-center gap-4 justify-between"
+                    >
+                      {/* Left: Thumbnail & Details */}
+                      <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                        <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-800 shrink-0 border border-slate-200 dark:border-zinc-700">
+                          <img
+                            src={prod.foto || "/images/upsheru-product-fallback.svg"}
+                            alt={prod.nama}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                            }}
+                          />
+                        </div>
+
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-2.5 py-0.5 rounded-md bg-[#ee4d2d] text-white font-mono font-black text-xs">
+                              {prod.kodeBarang}
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-500 uppercase">
+                              {prod.kategori.replace(/_/g, " ")}
+                            </span>
+                            {prod.badge && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ee4d2d]">
+                                {prod.badge}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                            {prod.nama}
+                          </h3>
+
+                          <p className="text-xs font-black text-[#ee4d2d]">
+                            Rp {prod.harga.toLocaleString("id-ID")}
+                            <span className="text-[10px] text-slate-400 font-normal"> / {prod.satuan}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Right: URL Input & Actions */}
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-3/5">
+                        <div className="relative flex-1">
+                          <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="url"
+                            placeholder="https://s.shopee.co.id/..."
+                            value={currentInput}
+                            onChange={(e) =>
+                              setEditingUrls({ ...editingUrls, [prod.kodeBarang]: e.target.value })
+                            }
+                            className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/80 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {currentInput ? (
+                            <a
+                              href={currentInput}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d] transition-all"
+                              title="Buka / Tes Link di Tab Baru"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          ) : null}
+
+                          <button
+                            onClick={() => handleSaveSingleAffiliate(prod.kodeBarang)}
+                            disabled={isSavingThis}
+                            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-zinc-800 hover:bg-[#ee4d2d] dark:hover:bg-[#ee4d2d] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{isSavingThis ? "Simpan..." : "Simpan"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
           )}
         </div>

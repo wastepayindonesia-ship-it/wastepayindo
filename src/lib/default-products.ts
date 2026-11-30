@@ -1,5 +1,6 @@
 export interface MarketplaceProductItem {
   id: number;
+  kodeBarang: string; // Kode unik katalog (e.g. TS-01, TS-02, BP-01, dll.)
   nama: string;
   slug: string;
   kategori: string;
@@ -21,6 +22,7 @@ export interface MarketplaceProductItem {
 export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   {
     id: 1,
+    kodeBarang: "TS-01",
     nama: "Tong Sampah Injak Pedal Dustbin (40 Liter) Anti Kucing & Lalat",
     slug: "tong-sampah-injak-pedal-dustbin-40l",
     kategori: "tempat_sampah",
@@ -33,7 +35,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
     foto: "https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=800&q=80",
     aktif: true,
     tenantId: "tenant-pilot-upsheru",
-    shopeeUrl: "https://shopee.co.id/search?keyword=tong+sampah+injak+pedal+40+liter",
+    shopeeUrl: "https://s.shopee.co.id/907B0Fth3a?exp_info=tt_pV3oZrB2",
     rating: 4.9,
     terjual: "2.4rb+ Terjual",
     badge: "Paling Laris di Shopee",
@@ -41,6 +43,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 2,
+    kodeBarang: "TS-02",
     nama: "Tempat Sampah Pilah 2 in 1 (40 Liter) Organik & Anorganik",
     slug: "tempat-sampah-pilah-2in1",
     kategori: "tempat_sampah",
@@ -53,7 +56,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
     foto: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80",
     aktif: true,
     tenantId: "tenant-pilot-upsheru",
-    shopeeUrl: "https://shopee.co.id/search?keyword=tempat+sampah+pilah+organik+anorganik",
+    shopeeUrl: "https://s.shopee.co.id/1gKaGp5tTh",
     rating: 4.8,
     terjual: "1.1rb+ Terjual",
     badge: "Rekomendasi Pemilahan",
@@ -61,6 +64,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 3,
+    kodeBarang: "TS-03",
     nama: "Tong Sampah Outdoor Roda Besar (120 Liter) Heavy Duty Pagar Depan",
     slug: "tong-sampah-outdoor-roda-120l",
     kategori: "tempat_sampah",
@@ -81,6 +85,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 4,
+    kodeBarang: "KS-01",
     nama: "Kantong Sampah Biodegradable Ramah Lingkungan (Roll 50 Lembar)",
     slug: "kantong-sampah-biodegradable-roll",
     kategori: "kantong_sampah",
@@ -101,6 +106,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 5,
+    kodeBarang: "KS-02",
     nama: "Plastik Sampah Hitam Roll Jumbo (60x100 cm) Tebal Anti Bocor",
     slug: "plastik-sampah-hitam-jumbo",
     kategori: "kantong_sampah",
@@ -121,6 +127,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 6,
+    kodeBarang: "KP-01",
     nama: "Ember Komposter Rumahan Lengkap Kran Pupuk Cair POC (25 Liter)",
     slug: "ember-komposter-rumahan-kran-poc",
     kategori: "komposter_biopori",
@@ -141,6 +148,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 7,
+    kodeBarang: "BP-01",
     nama: "Alat Bor Biopori Tanah Spiral Besi Baja Tahan Karat",
     slug: "alat-bor-biopori-spiral-baja",
     kategori: "komposter_biopori",
@@ -161,6 +169,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 8,
+    kodeBarang: "BP-02",
     nama: "Pipa Biopori Resapan Air & Sampah Organik (Pralon + Tutup)",
     slug: "pipa-biopori-resapan-tutup",
     kategori: "komposter_biopori",
@@ -181,6 +190,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 9,
+    kodeBarang: "CB-01",
     nama: "Bio-Aktivator Mikroba EM4 Dekomposer Pengurai Sampah (1 Liter)",
     slug: "em4-dekomposer-pengurai-sampah",
     kategori: "cairan_anti_bau",
@@ -201,6 +211,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 10,
+    kodeBarang: "CB-02",
     nama: "Spray Penghilang Bau Sampah & Anti Lalat Organik (500 ml)",
     slug: "spray-penghilang-bau-sampah-organik",
     kategori: "cairan_anti_bau",
@@ -221,6 +232,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 11,
+    kodeBarang: "ST-01",
     nama: "Sarung Tangan Karet Tebal Safety Anti Robek Heavy Duty",
     slug: "sarung-tangan-karet-safety-heavy-duty",
     kategori: "safety_alat",
@@ -242,6 +254,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   // Invariant backward-compatibility items (tetap ada agar test & referensi slug lama lolos 100%)
   {
     id: 12,
+    kodeBarang: "PK-01",
     nama: "Pupuk Kompos Organik Teruji (5 kg) [Pilihan Shopee]",
     slug: "pupuk-kompos-organik-5kg",
     kategori: "komposter_biopori",
@@ -262,6 +275,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 13,
+    kodeBarang: "PK-02",
     nama: "Pupuk Kompos Super Organik Curah (20 kg) [Pilihan Shopee]",
     slug: "pupuk-kompos-super-20kg",
     kategori: "komposter_biopori",
@@ -282,6 +296,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 14,
+    kodeBarang: "PC-01",
     nama: "Pupuk Organik Cair POC Nutrisi Tanaman (1 Liter) [Pilihan Shopee]",
     slug: "poc-nutrisi-tanaman-1l",
     kategori: "cairan_anti_bau",
@@ -302,6 +317,7 @@ export const DEFAULT_MARKETPLACE_PRODUCTS: MarketplaceProductItem[] = [
   },
   {
     id: 15,
+    kodeBarang: "MG-01",
     nama: "Maggot BSF Kering Pakan Ternak Gurih (500 gr) [Pilihan Shopee]",
     slug: "maggot-bsf-kering-500g",
     kategori: "komposter_biopori",

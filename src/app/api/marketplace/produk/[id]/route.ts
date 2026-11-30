@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { handleCorsPreflight, buildCorsHeaders } from '@/lib/server/wastepay-backend-core-services';
 import { resolveTenantByHost, buildTenantFilter } from '@/lib/tenant';
 import { DEFAULT_MARKETPLACE_PRODUCTS } from '@/lib/default-products';
+import { getCuratedAffiliateProducts } from '@/lib/shopee-affiliate-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +29,9 @@ export async function GET(
 
     // Untuk tenant pilot UPS HERU: periksa katalog kurasi Shopee Affiliate terlebih dahulu
     if (tenantCtx.isPilot) {
-      product = DEFAULT_MARKETPLACE_PRODUCTS.find(
-        (p) => (isNum && p.id === Number(id)) || p.slug === id
+      const curated = await getCuratedAffiliateProducts();
+      product = curated.find(
+        (p) => (isNum && p.id === Number(id)) || p.slug === id || p.kodeBarang === id
       );
     }
 

@@ -21,6 +21,7 @@ import {
 
 interface MarketplaceProduct {
   id: number;
+  kodeBarang?: string;
   nama: string;
   slug: string;
   kategori: string;
@@ -161,6 +162,11 @@ export default function ProdukDetailPage({
                 <span className="px-3 py-1 bg-[#ee4d2d] text-white rounded-full text-xs font-black shadow-sm uppercase tracking-wider">
                   {product.badge || "Pilihan Shopee"}
                 </span>
+                {product.kodeBarang && (
+                  <span className="px-3 py-1 bg-black/80 text-white font-mono font-bold rounded-full text-xs shadow-sm">
+                    {product.kodeBarang}
+                  </span>
+                )}
                 <span className="px-3 py-1 bg-black/70 text-white backdrop-blur-md rounded-full text-xs font-bold flex items-center gap-1">
                   <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
                   <span>Rating {product.rating || 4.9}</span>
@@ -228,7 +234,13 @@ export default function ProdukDetailPage({
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 Spesifikasi & Informasi Tambahan
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="p-3 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/60">
+                  <span className="text-[10px] text-orange-700 dark:text-orange-400 block uppercase font-bold">Kode Barang</span>
+                  <span className="font-mono font-black text-[#ee4d2d] text-sm">
+                    {product.kodeBarang || "-"}
+                  </span>
+                </div>
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-800/60">
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Kategori</span>
                   <span className="font-bold text-slate-800 dark:text-zinc-200 capitalize">

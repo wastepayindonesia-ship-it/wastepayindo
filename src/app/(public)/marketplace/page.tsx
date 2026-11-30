@@ -20,6 +20,7 @@ import {
 
 interface MarketplaceProduct {
   id: number;
+  kodeBarang?: string;
   nama: string;
   slug: string;
   kategori: string;
@@ -192,6 +193,13 @@ export default function MarketplacePage() {
                       <span className="absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#ee4d2d] text-white shadow-sm z-10">
                         {product.badge || "Pilihan Shopee"}
                       </span>
+
+                      {/* Kode Barang Top Right */}
+                      {product.kodeBarang && (
+                        <span className="absolute top-2.5 right-2.5 text-[10px] font-mono font-black px-2 py-0.5 rounded-md bg-black/75 text-white backdrop-blur-sm z-10">
+                          {product.kodeBarang}
+                        </span>
+                      )}
 
                       {/* Terjual / Rating Bottom */}
                       <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-semibold text-white pointer-events-none">

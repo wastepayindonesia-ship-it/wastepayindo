@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { handleCorsPreflight, buildCorsHeaders } from '@/lib/server/wastepay-backend-core-services';
 import { resolveTenantByHost, buildTenantFilter } from '@/lib/tenant';
 import { DEFAULT_MARKETPLACE_PRODUCTS } from '@/lib/default-products';
+import { getCuratedAffiliateProducts } from '@/lib/shopee-affiliate-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
 
     // Untuk tenant pilot UPS HERU: fokus 100% pada katalog Shopee Affiliate terkurasi
     if (tenantCtx.isPilot) {
-      let filtered = DEFAULT_MARKETPLACE_PRODUCTS;
+      let filtered = await getCuratedAffiliateProducts();
       if (kategori && kategori !== 'semua') {
         filtered = filtered.filter((p) => p.kategori === kategori);
       }
