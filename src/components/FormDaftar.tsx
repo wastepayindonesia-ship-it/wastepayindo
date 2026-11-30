@@ -125,6 +125,7 @@ export default function FormDaftar({
   const [gpsData, setGpsData] = useState<{ lat: number; lng: number; acc: number } | null>(null);
   const [koordinatSumber, setKoordinatSumber] = useState<"gps_perangkat" | "manual" | "exif_foto" | "">("");
   const [gpsDenied, setGpsDenied] = useState(false);
+  const [bukaPeta, setBukaPeta] = useState(false);
   const [fotoRumah, setFotoRumah] = useState("");
   const [fotoLoading, setFotoLoading] = useState(false);
   const [exifNotif, setExifNotif] = useState<string | null>(null);
@@ -705,44 +706,44 @@ export default function FormDaftar({
   return (
     <form
       onSubmit={submit}
-      className={`bg-white dark:bg-zinc-900 transition-colors shadow-xl shadow-slate-200/50 dark:shadow-none ${
+      className={`bg-white dark:bg-zinc-900 transition-colors shadow-lg shadow-slate-200/40 dark:shadow-none ${
         isPetugas
-          ? "p-3 sm:p-4 space-y-4 rounded-2xl border border-slate-200 dark:border-zinc-800"
-          : "rounded-[2rem] border border-slate-200/90 dark:border-zinc-800 p-5 sm:p-8 space-y-7"
+          ? "p-3 sm:p-4 space-y-3.5 rounded-2xl border border-slate-200 dark:border-zinc-800"
+          : "rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-zinc-800 p-3.5 sm:p-6 md:p-8 space-y-4 sm:space-y-6"
       }`}
     >
       {/* ── HEADER: STATUS PENDAFTARAN (PELANGGAN BARU VS LAMA) ── */}
       {!isPetugas && (
-        <div className="space-y-4 border-b border-slate-100 dark:border-zinc-800 pb-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="space-y-3 border-b border-slate-100 dark:border-zinc-800 pb-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
             <div>
-              <h2 className="font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white">
+              <h2 className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white">
                 Formulir Pendaftaran Warga
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                 Layanan pengangkutan sampah rutin wilayah {city}
               </p>
             </div>
-            <span className="self-start sm:self-auto font-bold text-xs tracking-wide bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 px-3 py-1 rounded-full shadow-sm">
+            <span className="self-start sm:self-auto font-bold text-[11px] tracking-wide bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-0.5 rounded-full shadow-sm">
               REG-2026 · Online
             </span>
           </div>
 
           {/* Segmented Control Pill Switcher */}
-          <div className="bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-2xl grid grid-cols-2 gap-1 border border-slate-200/70 dark:border-zinc-700">
+          <div className="bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl grid grid-cols-2 gap-1 border border-slate-200/70 dark:border-zinc-700">
             <button
               type="button"
               onClick={() => {
                 setModePendaftar("baru");
                 setPesan("");
               }}
-              className={`py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 min-h-[44px] ${
+              className={`py-2 px-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 min-h-[38px] cursor-pointer ${
                 modePendaftar === "baru"
                   ? "bg-white dark:bg-zinc-900 text-emerald-800 dark:text-emerald-300 shadow-sm border border-slate-200/60 dark:border-zinc-700"
                   : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
               }`}
             >
-              <User className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <User className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               <span>Pelanggan Baru</span>
             </button>
             <button
@@ -751,13 +752,13 @@ export default function FormDaftar({
                 setModePendaftar("lama");
                 setPesan("");
               }}
-              className={`py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 min-h-[44px] ${
+              className={`py-2 px-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 min-h-[38px] cursor-pointer ${
                 modePendaftar === "lama"
                   ? "bg-white dark:bg-zinc-900 text-sky-800 dark:text-sky-300 shadow-sm border border-slate-200/60 dark:border-zinc-700"
                   : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
               }`}
             >
-              <RefreshCw className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+              <RefreshCw className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400 shrink-0" />
               <span>Pelanggan Lama (Update)</span>
             </button>
           </div>
@@ -867,22 +868,22 @@ export default function FormDaftar({
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4">
           {/* Nomor WhatsApp */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1">
               <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-notelp">
                 Nomor WhatsApp Warga <span className="text-rose-500">*</span>
               </label>
               {cekWaLoading && (
-                <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
                   <RefreshCw className="w-3 h-3 animate-spin" />
-                  <span>Validasi server WA…</span>
+                  <span>Validasi server…</span>
                 </span>
               )}
             </div>
             <div className="relative">
-              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="d-notelp"
                 type="tel"
@@ -890,14 +891,14 @@ export default function FormDaftar({
                 value={noTelepon}
                 onChange={(e) => setNoTelepon(e.target.value)}
                 placeholder="Contoh: 081234567890"
-                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl pl-10 pr-4 py-3 text-slate-900 dark:text-zinc-100 text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400"
+                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl pl-9 pr-3 py-2 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400 min-h-[40px]"
               />
             </div>
 
             {/* WA Validation Indicator */}
             {cekWaPesan && (
               <div
-                className={`mt-2 p-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                className={`mt-1.5 p-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${
                   cekWaPesan.waAktif === false || cekWaPesan.terdaftar
                     ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
                     : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
@@ -917,11 +918,11 @@ export default function FormDaftar({
 
           {/* Nama Lengkap */}
           <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1.5" htmlFor="d-nama">
+            <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-nama">
               Nama Lengkap Pemesan <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="d-nama"
                 type="text"
@@ -929,14 +930,14 @@ export default function FormDaftar({
                 value={nama}
                 onChange={(e) => setNama(e.target.value)}
                 placeholder="Contoh: Bpk. H. Ahmad Fauzi"
-                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl pl-10 pr-4 py-3 text-slate-900 dark:text-zinc-100 text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400"
+                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl pl-9 pr-3 py-2 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400 min-h-[40px]"
               />
             </div>
           </div>
         </div>
 
         {/* ── PILIHAN KOORDINATOR AREA / SKEMA KOLEKTIF ── */}
-        <div className="bg-slate-50 dark:bg-zinc-800/50 p-4 rounded-2xl border border-slate-200 dark:border-zinc-700/80 space-y-3">
+        <div className="bg-slate-50 dark:bg-zinc-800/50 p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-zinc-700/80 space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-1">
             <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
               <Users className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
@@ -954,7 +955,7 @@ export default function FormDaftar({
                 setSkemaBayar("mandiri");
                 setIndukKolektifId("");
               }}
-              className={`p-3 rounded-xl border text-left transition-all ${
+              className={`p-2.5 rounded-xl border text-left transition-all ${
                 skemaBayar === "mandiri"
                   ? "bg-white dark:bg-zinc-800 border-emerald-500 ring-2 ring-emerald-500/20"
                   : "bg-slate-100/60 dark:bg-zinc-800/30 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400"
@@ -965,8 +966,8 @@ export default function FormDaftar({
                   {skemaBayar === "mandiri" && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                 </div>
                 <div>
-                  <p className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">Bayar Mandiri</p>
-                  <p className="text-[11px] text-slate-500">Iuran ditagihkan langsung ke saya (QRIS/Transfer)</p>
+                  <p className="font-extrabold text-xs text-slate-900 dark:text-white">Bayar Mandiri</p>
+                  <p className="text-[10px] text-slate-500">Iuran ditagihkan langsung ke saya (QRIS/Transfer)</p>
                 </div>
               </div>
             </button>
@@ -974,7 +975,7 @@ export default function FormDaftar({
             <button
               type="button"
               onClick={() => setSkemaBayar("kolektif_anggota")}
-              className={`p-3 rounded-xl border text-left transition-all ${
+              className={`p-2.5 rounded-xl border text-left transition-all ${
                 skemaBayar === "kolektif_anggota"
                   ? "bg-white dark:bg-zinc-800 border-emerald-500 ring-2 ring-emerald-500/20"
                   : "bg-slate-100/60 dark:bg-zinc-800/30 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400"
@@ -985,8 +986,8 @@ export default function FormDaftar({
                   {skemaBayar === "kolektif_anggota" && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                 </div>
                 <div>
-                  <p className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">Ikut Koordinator Area / RT</p>
-                  <p className="text-[11px] text-slate-500">Iuran dikoordinasi paguyuban RT/Komplek</p>
+                  <p className="font-extrabold text-xs text-slate-900 dark:text-white">Ikut Koordinator Area / RT</p>
+                  <p className="text-[10px] text-slate-500">Iuran dikoordinasi paguyuban RT/Komplek</p>
                 </div>
               </div>
             </button>
@@ -994,7 +995,7 @@ export default function FormDaftar({
 
           {/* Dropdown Koordinator Area */}
           {skemaBayar === "kolektif_anggota" && (
-            <div className="pt-2 animate-in fade-in duration-200 space-y-1.5">
+            <div className="pt-1.5 animate-in fade-in duration-200 space-y-1">
               <label className="text-xs font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-koordinator">
                 Pilih Koordinator Area Anda <span className="text-rose-500">*</span>
               </label>
@@ -1003,7 +1004,7 @@ export default function FormDaftar({
                 value={indukKolektifId}
                 onChange={(e) => setIndukKolektifId(e.target.value)}
                 required={skemaBayar === "kolektif_anggota"}
-                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[44px]"
+                className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
               >
                 <option value="">-- Pilih Nama Koordinator / Grup RT --</option>
                 {koordinatorFiltered.map((k) => (
@@ -1018,23 +1019,23 @@ export default function FormDaftar({
 
         {/* Pilihan Paket Retribusi */}
         <div>
-          <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1.5" htmlFor="d-kategori">
+          <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-kategori">
             Kategori Retribusi &amp; Layanan <span className="text-rose-500">*</span>
           </label>
           <select
             id="d-kategori"
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
-            className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[46px]"
+            className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
           >
             {opsi?.kategoriTarif.map((k) => (
               <option key={k.kategori} value={k.kategori}>
-                {k.label} - Rp {k.tarif.toLocaleString("id-ID")}/bulan
+                {k.label} - Rp {k.tarif.toLocaleString("id-ID")}/bln (± Rp {Math.round(k.tarif / 30).toLocaleString("id-ID")}/hari)
               </option>
             ))}
           </select>
           {tarifKategori?.deskripsi && (
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 italic">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1 italic">
               {tarifKategori.deskripsi}
             </p>
           )}
@@ -1054,84 +1055,110 @@ export default function FormDaftar({
           </h3>
         </div>
 
-        {/* ── 📍 1. TITIK LOKASI GPS & PETA INTERAKTIF (DI POSISI PERTAMA AGAR OTOMATIS ISI KEC/KEL/ALAMAT) ── */}
+        {/* ── 📍 1. TITIK LOKASI GPS & PETA INTERAKTIF ── */}
         <div
           id="section-titik-kordinat"
-          className={`rounded-2xl p-4 sm:p-5 space-y-3.5 transition-all border ${
+          className={`rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-all border ${
             !gpsData || !gpsData.lat || !gpsData.lng
-              ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-2 ring-amber-500/10"
+              ? "bg-amber-50/60 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-1 ring-amber-500/10"
               : "bg-slate-50 dark:bg-zinc-800/40 border-emerald-300 dark:border-emerald-800"
           }`}
         >
           <div className="flex items-center justify-between flex-wrap gap-1">
-            <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              <span>
-                Titik Koordinat GPS Penjemputan <span className="text-rose-500 font-black">* (Wajib)</span>
-              </span>
-            </label>
+            <div>
+              <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                <span>Titik Koordinat GPS Penjemputan</span>
+                <span className="text-rose-500 font-black">*</span>
+              </label>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                Titik presisi agar truk armada sampah tepat berhenti di depan rumah Anda.
+              </p>
+            </div>
             <span
-              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
                 gpsData && gpsData.lat && gpsData.lng
                   ? "text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700"
                   : "text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950 border-amber-300 dark:border-amber-700"
               }`}
             >
-              {gpsData && gpsData.lat && gpsData.lng ? "✓ Titik Terkunci" : "Wajib Ditentukan"}
+              {gpsData && gpsData.lat && gpsData.lng ? "✓ Terkunci" : "Wajib"}
             </span>
           </div>
 
-          {/* Penjelasan Keperluan Armada Truk / Motor Pickup */}
-          <div className="p-3 sm:p-3.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-950 dark:text-emerald-200 flex items-start gap-2.5">
-            <Truck className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <p className="font-extrabold text-emerald-900 dark:text-emerald-300">
-                Keperluan Rute Armada Pengangkut
-              </p>
-              <p className="text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
-                Titik koordinat GPS wajib ditentukan dengan tepat agar armada motor/truk sampah kami dapat langsung menuju lokasi tempat/tong sampah depan rumah Anda tanpa tersasar atau terlewat.
-              </p>
-            </div>
-          </div>
+          {/* Action Row: Tombol Ambil GPS & Toggle Buka Peta */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={getGps}
+              disabled={gpsLoading}
+              className="w-full border border-emerald-500 rounded-xl font-black flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition-all disabled:opacity-50 min-h-[40px] py-2 px-3 text-xs active:scale-95 cursor-pointer"
+            >
+              <MapPin className={`w-3.5 h-3.5 shrink-0 ${gpsLoading ? "animate-bounce" : ""}`} />
+              <span>{gpsLoading ? "Mengambil Sinyal GPS…" : "🛰️ Kunci Titik GPS Saya (Otomatis)"}</span>
+            </button>
 
-          <div className="space-y-3">
-            {/* Tombol Ambil GPS */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={getGps}
-                disabled={gpsLoading}
-                className="w-full border border-emerald-400 dark:border-emerald-600 rounded-xl font-black flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white shadow-md transition-all disabled:opacity-50 min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
-              >
-                <MapPin className={`w-4 h-4 shrink-0 ${gpsLoading ? "animate-bounce" : ""}`} />
-                <span>{gpsLoading ? "Mengambil Sinyal GPS…" : "🛰️ Ambil Titik GPS Saya (Otomatis Isi Wilayah)"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
+            <button
+              type="button"
+              onClick={() => {
+                if (!gpsData) {
                   setGpsData({ lat: -6.424838, lng: 106.832667, acc: 200 });
                   setKoordinatSumber("manual");
                   handleReverseGeocode(-6.424838, 106.832667);
-                }}
-                className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all min-h-[48px] py-3 text-xs sm:text-sm active:scale-95"
-              >
-                <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                <span>Tandai Manual di Peta</span>
-              </button>
+                }
+                setBukaPeta((prev) => !prev);
+              }}
+              className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all min-h-[40px] py-2 px-3 text-xs active:scale-95 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{bukaPeta ? "Sembunyikan Peta" : "🗺️ Buka / Geser Titik di Peta"}</span>
+            </button>
+          </div>
+
+          {gpsDenied && (
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <p>
+                Izin GPS belum aktif. Silakan ketuk tombol <strong>Buka Peta</strong> di atas lalu tandai tepat di depan rumah Anda.
+              </p>
             </div>
+          )}
 
-            {gpsDenied && (
-              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <p>
-                  Izin GPS browser belum aktif. Anda dapat langsung <strong>mengetuk titik pada peta di bawah</strong> tepat di depan rumah Anda.
-                </p>
+          {/* Status Singkat Titik GPS Terkunci (1 Baris Ringkas) */}
+          {gpsData && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="font-bold text-emerald-900 dark:text-emerald-200 truncate">
+                  Lokasi Terkunci: {gpsData.lat.toFixed(5)}, {gpsData.lng.toFixed(5)}
+                </span>
+                {gpsData.acc > 0 && (
+                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 shrink-0 font-mono">
+                    (±{Math.round(gpsData.acc)}m)
+                  </span>
+                )}
               </div>
-            )}
+              <div className="flex items-center gap-1.5">
+                {geocodeLoading && (
+                  <span className="text-[10px] font-semibold text-emerald-700 animate-pulse flex items-center gap-1">
+                    <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                    <span>Wilayah…</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBukaPeta((prev) => !prev)}
+                  className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 underline shrink-0 cursor-pointer"
+                >
+                  {bukaPeta ? "Tutup Peta" : "Lihat Peta"}
+                </button>
+              </div>
+            </div>
+          )}
 
-            {/* Peta Satelit Interaktif */}
-            <div className="rounded-2xl border border-slate-200 dark:border-zinc-700 overflow-hidden shadow-sm">
+          {/* Peta Satelit Interaktif (Hanya Dirender Saat Dibutuhkan/Dibuka) */}
+          {bukaPeta && (
+            <div className="rounded-xl border border-slate-200 dark:border-zinc-700 overflow-hidden shadow-sm animate-in fade-in zoom-in-95 duration-200">
               <PetaLokasi
                 latitude={gpsData?.lat ?? null}
                 longitude={gpsData?.lng ?? null}
@@ -1140,50 +1167,23 @@ export default function FormDaftar({
                   setKoordinatSumber("manual");
                   handleReverseGeocode(lat, lng);
                 }}
-                className="h-64 sm:h-72 w-full"
+                className="h-56 sm:h-64 w-full"
               />
             </div>
-
-            {/* Status Titik GPS & Deteksi Wilayah */}
-            {gpsData && (
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2 flex-wrap">
-                <div className="space-y-0.5">
-                  <p className="font-extrabold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                    <span>Titik Lokasi Tersimpan</span>
-                  </p>
-                  <p className="font-mono text-emerald-700 dark:text-emerald-400">
-                    {gpsData.lat.toFixed(6)}, {gpsData.lng.toFixed(6)}
-                    {gpsData.acc > 0 && ` (Akurasi: ±${Math.round(gpsData.acc)}m)`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {geocodeLoading && (
-                    <span className="text-[11px] font-semibold text-emerald-700 animate-pulse flex items-center gap-1">
-                      <RefreshCw className="w-3 h-3 animate-spin" />
-                      <span>Mendeteksi wilayah...</span>
-                    </span>
-                  )}
-                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-zinc-800 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700">
-                    {koordinatSumber === "gps_perangkat" ? "GPS Perangkat" : koordinatSumber === "exif_foto" ? "Kamera Foto" : "Sentuh Peta"}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
         {/* ── 2. KECAMATAN & KELURAHAN (OTOMATIS TERISI DARI GPS DI ATAS) ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1">
               <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-kec">
                 Kecamatan <span className="text-rose-500">*</span>
               </label>
               {kecamatan && (
-                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
+                <span className="text-[10px] sm:text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-0.5">
                   <Check className="w-3 h-3" />
-                  <span>Terpilih</span>
+                  <span>OK</span>
                 </span>
               )}
             </div>
@@ -1195,26 +1195,26 @@ export default function FormDaftar({
                 setKecamatan(e.target.value);
                 setKelurahan("");
               }}
-              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[46px]"
+              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-2.5 sm:px-3 py-2 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
             >
-              <option value="">-- Pilih Kecamatan --</option>
+              <option value="">-- Pilih Kec --</option>
               {opsi?.wilayah.map((w) => (
                 <option key={w.kecamatan} value={w.kecamatan}>
-                  Kecamatan {w.kecamatan}
+                  Kec. {w.kecamatan}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1">
               <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-kel">
                 Kelurahan <span className="text-rose-500">*</span>
               </label>
               {kelurahan && (
-                <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
+                <span className="text-[10px] sm:text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold inline-flex items-center gap-0.5">
                   <Sparkles className="w-3 h-3" />
-                  <span>Dari GPS</span>
+                  <span>GPS</span>
                 </span>
               )}
             </div>
@@ -1224,12 +1224,12 @@ export default function FormDaftar({
               value={kelurahan}
               onChange={(e) => setKelurahan(e.target.value)}
               disabled={!kecamatan}
-              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50 min-h-[46px]"
+              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-2.5 sm:px-3 py-2 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-50 min-h-[40px]"
             >
-              <option value="">-- Pilih Kelurahan --</option>
+              <option value="">-- Pilih Kel --</option>
               {kelurahanList.map((k) => (
                 <option key={k} value={k}>
-                  Kelurahan {k}
+                  Kel. {k}
                 </option>
               ))}
             </select>
@@ -1238,14 +1238,14 @@ export default function FormDaftar({
 
         {/* ── 3. ALAMAT LENGKAP & PATOKAN ── */}
         <div>
-          <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+          <div className="flex items-center justify-between mb-1 flex-wrap gap-1">
             <label className="text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-300" htmlFor="d-alamat">
               Alamat Lengkap Rumah <span className="text-rose-500">*</span>
             </label>
             {geocodeLoading && (
               <span className="text-[11px] text-sky-600 font-semibold inline-flex items-center gap-1">
                 <RefreshCw className="w-3 h-3 animate-spin" />
-                <span>Mendeteksi nama jalan dari GPS…</span>
+                <span>Mendeteksi jalan dari GPS…</span>
               </span>
             )}
           </div>
@@ -1255,15 +1255,15 @@ export default function FormDaftar({
             rows={2}
             value={alamat}
             onChange={(e) => setAlamat(e.target.value)}
-            placeholder="Contoh: Jl. H. Abdul Gani No. 24, Blok B3, Perumahan Griya Kalibaru"
-            className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-zinc-100 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400"
+            placeholder="Contoh: Jl. H. Abdul Gani No. 24, Blok B3, Griya Kalibaru"
+            className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400"
           />
 
           {/* Tombol Terapkan Saran Geocode jika berbeda */}
           {geocodeSuggestion && (
-            <div className="mt-1.5 p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs flex items-center justify-between gap-2">
-              <span className="text-sky-900 dark:text-sky-200 truncate">
-                ✨ Terdeteksi dari GPS: <strong>{geocodeSuggestion}</strong>
+            <div className="mt-1 p-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs flex items-center justify-between gap-2">
+              <span className="text-sky-900 dark:text-sky-200 truncate text-[11px]">
+                ✨ Dari GPS: <strong>{geocodeSuggestion}</strong>
               </span>
               <button
                 type="button"
@@ -1271,7 +1271,7 @@ export default function FormDaftar({
                   setAlamat(geocodeSuggestion);
                   setGeocodeSuggestion(null);
                 }}
-                className="px-2.5 py-1 bg-sky-700 text-white font-bold rounded-lg shrink-0 text-xs hover:bg-sky-800"
+                className="px-2 py-0.5 bg-sky-700 text-white font-bold rounded-lg shrink-0 text-[11px] hover:bg-sky-800"
               >
                 Gunakan
               </button>
@@ -1279,10 +1279,10 @@ export default function FormDaftar({
           )}
         </div>
 
-        {/* RT, RW, Patokan */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* RT, RW, Patokan (Mobile: RT & RW 50%-50%, Patokan baris kedua) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-rt">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-rt">
               RT (Opsional)
             </label>
             <input
@@ -1290,11 +1290,11 @@ export default function FormDaftar({
               value={rt}
               onChange={(e) => setRt(e.target.value)}
               placeholder="Contoh: 03"
-              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[44px]"
+              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-rw">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-rw">
               RW (Opsional)
             </label>
             <input
@@ -1302,11 +1302,11 @@ export default function FormDaftar({
               value={rw}
               onChange={(e) => setRw(e.target.value)}
               placeholder="Contoh: 07"
-              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[44px]"
+              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
             />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-patokan">
+          <div className="col-span-2 sm:col-span-1">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-300 mb-1" htmlFor="d-patokan">
               Patokan Pagar / Landmark
             </label>
             <input
@@ -1314,7 +1314,7 @@ export default function FormDaftar({
               value={patokanLokasi}
               onChange={(e) => setPatokanLokasi(e.target.value)}
               placeholder="Pagar hitam seberang masjid"
-              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2.5 text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[44px]"
+              className="w-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[40px]"
             />
           </div>
         </div>
@@ -1322,9 +1322,9 @@ export default function FormDaftar({
         {/* ── 📸 4. UPLOAD / KAMERA FOTO DEPAN RUMAH (WAJIB) ── */}
         <div
           id="section-foto-rumah"
-          className={`rounded-2xl p-4 sm:p-5 space-y-3 transition-all border ${
+          className={`rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-all border ${
             !fotoRumah
-              ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-2 ring-amber-500/10"
+              ? "bg-amber-50/60 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700/80 ring-1 ring-amber-500/10"
               : "bg-slate-50 dark:bg-zinc-800/40 border-emerald-300 dark:border-emerald-800"
           }`}
         >
@@ -1332,17 +1332,17 @@ export default function FormDaftar({
             <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
               <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span>
-                Foto Depan Rumah / Pagar Tempat Sampah <span className="text-rose-500 font-black">* (Wajib)</span>
+                Foto Pagar / Depan Rumah <span className="text-rose-500 font-black">* (Wajib)</span>
               </span>
             </label>
             <span
-              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
                 fotoRumah
                   ? "text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700"
                   : "text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950 border-amber-300 dark:border-amber-700"
               }`}
             >
-              {fotoRumah ? "✓ Foto Terlampir" : "Wajib Dilampirkan"}
+              {fotoRumah ? "✓ Terlampir" : "Wajib"}
             </span>
           </div>
 
@@ -1411,30 +1411,30 @@ export default function FormDaftar({
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => kameraRef.current?.click()}
                   disabled={fotoLoading}
-                  className="w-full border border-emerald-300 dark:border-emerald-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 shadow-sm transition-all disabled:opacity-50 min-h-[48px] py-2.5 text-xs sm:text-sm active:scale-95"
+                  className="w-full border border-emerald-300 dark:border-emerald-700 rounded-xl font-bold flex items-center justify-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 shadow-sm transition-all disabled:opacity-50 min-h-[40px] py-2 px-2.5 text-xs sm:text-sm active:scale-95 cursor-pointer"
                 >
-                  <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <Camera className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                   <span>{fotoLoading ? "Memproses..." : "Buka Kamera HP"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => galeriRef.current?.click()}
                   disabled={fotoLoading}
-                  className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all disabled:opacity-50 min-h-[48px] py-2.5 text-xs sm:text-sm active:scale-95"
+                  className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-1.5 bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all disabled:opacity-50 min-h-[40px] py-2 px-2.5 text-xs sm:text-sm active:scale-95 cursor-pointer"
                 >
-                  <ImageIcon className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                  <ImageIcon className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>{fotoLoading ? "Memproses..." : "Pilih Galeri"}</span>
                 </button>
               </div>
-              <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300 leading-relaxed flex items-center gap-1.5 pt-0.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-                <span>Foto depan rumah atau pagar tempat sampah wajib dilampirkan agar armada kami mengenali titik penjemputan dengan tepat.</span>
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug flex items-center gap-1.5 pt-0.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>Foto depan rumah atau pagar tempat sampah untuk verifikasi armada.</span>
               </p>
             </div>
           )}

@@ -112,7 +112,7 @@ export default async function DaftarPage({
           <p className="text-xs sm:text-base md:text-lg text-slate-600 dark:text-zinc-400 mt-2 sm:mt-4 leading-relaxed font-medium">
             {tarifMin > 0 ? (
               <>
-                Solusi kebersihan rumah Anda dengan retribusi mulai dari <span className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/40 px-2 py-0.5 rounded-md">{formatRupiah(tarifMin)}/bulan</span>.{" "}
+                Solusi kebersihan rumah Anda dengan retribusi mulai dari <span className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/40 px-2 py-0.5 rounded-md">{formatRupiah(tarifMin)}/bulan</span> <span className="text-emerald-800 dark:text-emerald-300 font-semibold text-xs">(± {formatRupiah(Math.round(tarifMin / 30))}/hari)</span>.{" "}
                 Isi formulir terpandu di bawah, dan biarkan tim armada kami yang mengurus sisanya.
               </>
             ) : (
