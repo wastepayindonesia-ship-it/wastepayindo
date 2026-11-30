@@ -291,7 +291,13 @@ export async function POST(request: Request) {
             if (persisted) savedFoto = persisted;
           }
 
-          const newStatus = upd.status || komplain.status;
+          let rawStatus = upd.status || komplain.status;
+          let newStatus = rawStatus;
+          if (rawStatus === "proses" || rawStatus === "tunda_kapasitas" || rawStatus === "kendala_akses") {
+            newStatus = "diproses";
+          } else if (rawStatus === "selesai") {
+            newStatus = "selesai";
+          }
           const newTanggapan = upd.tanggapan || upd.note || komplain.tanggapan;
 
           await prisma.komplain.update({
