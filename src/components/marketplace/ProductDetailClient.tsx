@@ -11,7 +11,7 @@ import {
   Info,
   Store,
 } from "lucide-react";
-import type { PublicAffiliateProductDTO } from "@/lib/marketplace/catalog";
+import type { PublicAffiliateProductDTO } from "@/lib/marketplace/shared";
 
 interface ProductDetailClientProps {
   product: PublicAffiliateProductDTO;

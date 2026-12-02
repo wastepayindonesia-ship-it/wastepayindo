@@ -15,7 +15,7 @@ import {
 import {
   AFFILIATE_CATEGORIES,
   type PublicAffiliateProductDTO,
-} from "@/lib/marketplace/catalog";
+} from "@/lib/marketplace/shared";
 
 interface MarketplaceCatalogClientProps {
   initialProducts: PublicAffiliateProductDTO[];
