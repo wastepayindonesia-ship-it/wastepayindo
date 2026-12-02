@@ -1048,7 +1048,7 @@ function TenantsContent() {
                             className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-mono focus:outline-none focus:border-emerald-500"
                           />
                           <p className="text-[10px] text-slate-500 mt-1">
-                            UPS HERU Pilot Token: <code className="text-emerald-400">yZeWGJymbrnTpub2x5rL</code>
+                            Diambil dari dashboard Fonnte / env server (<code className="text-emerald-400">WA_API_KEY_HERU</code>).
                           </p>
                         </div>
                         <div>

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyKomplainToken } from "@/lib/komplain-token";
 import { persistBase64Image } from "@/lib/server/media-storage";
-import { isWaEnabled, kirimWhatsApp, templateUpdateKomplainPelanggan } from "@/lib/wa";
+import { kirimNotifUpdateKomplainPelanggan } from "@/lib/server/komplain-notif";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -160,8 +160,9 @@ export async function POST(request: Request) {
       catatan ||
       "Sampah telah selesai dijemput oleh armada lapangan. Terima kasih atas laporannya.";
 
-    const updated = await prisma.komplain.update({
-      where: { id: komplain.id },
+    // Atomic claim: mencegah race condition dua request paralel mengirim WA dobel
+    const claimed = await prisma.komplain.updateMany({
+      where: { id: komplain.id, status: { not: "selesai" } },
       data: {
         status: "selesai",
         tanggapan: tanggapanFinal,
@@ -169,35 +170,33 @@ export async function POST(request: Request) {
       },
     });
 
-    // Otomatis kirim konfirmasi WA ke warga pelapor
+    if (claimed.count === 0) {
+      return NextResponse.json({
+        ok: true,
+        sudahSelesai: true,
+        message: "Laporan penjemputan sampah ini sudah tercatat selesai sebelumnya.",
+        komplain: {
+          id: komplain.id,
+          status: "selesai",
+          tanggapan: komplain.tanggapan,
+        },
+      });
+    }
+
+    // Otomatis kirim konfirmasi WA ke warga pelapor secara idempoten + catat log Notifikasi
     let notifWargaTerkirim = false;
-    if (isWaEnabled() && komplain.pelanggan.noTelepon) {
+    if (komplain.pelanggan.noTelepon) {
       try {
-        const pesanWa = templateUpdateKomplainPelanggan({
+        const notifRes = await kirimNotifUpdateKomplainPelanggan({
           tiketId: komplain.id,
+          pelangganId: komplain.pelanggan.id,
           namaPelanggan: komplain.pelanggan.nama,
+          noTelepon: komplain.pelanggan.noTelepon,
           status: "selesai",
           tanggapan: tanggapanFinal,
+          tenantId: komplain.tenantId,
         });
-
-        const hasilWa = await kirimWhatsApp(komplain.pelanggan.noTelepon, pesanWa);
-        if (hasilWa.ok) {
-          notifWargaTerkirim = true;
-        }
-
-        await prisma.notifikasi.create({
-          data: {
-            tipe: "komplain_selesai",
-            judul: `Konfirmasi Penjemputan Sampah #KMP-${komplain.id}`,
-            pesan: pesanWa,
-            penerima: komplain.pelanggan.noTelepon,
-            status: hasilWa.ok ? "terkirim" : "gagal",
-            error: hasilWa.error,
-            dikirimPada: hasilWa.ok ? new Date() : null,
-            pelangganId: komplain.pelanggan.id,
-            tenantId: komplain.tenantId,
-          },
-        });
+        notifWargaTerkirim = notifRes.sent;
       } catch (errWa) {
         console.error("[Komplain Selesai] Gagal kirim WA ke pelanggan:", errWa);
       }
@@ -208,9 +207,9 @@ export async function POST(request: Request) {
       message: "Pengaduan berhasil diselesaikan! Konfirmasi telah dikirimkan ke WhatsApp warga.",
       notifWargaTerkirim,
       komplain: {
-        id: updated.id,
-        status: updated.status,
-        tanggapan: updated.tanggapan,
+        id: komplain.id,
+        status: "selesai",
+        tanggapan: tanggapanFinal,
       },
     });
   } catch (error) {

@@ -727,6 +727,39 @@ model Produk {
   @@index([tenantId])
 }
 
+model ShopeeAffiliateProduct {
+  id             Int      @id @default(autoincrement())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kodeBarang     String?
+  title          String
+  slug           String
+  description    String?
+  imageUrl       String
+  affiliateUrl   String
+  originalUrl    String?
+  shopId         String?
+  itemId         String?
+  shopName       String?
+  category       String   @default("tempat_sampah")
+  price          Float    @default(0)
+  priceMax       Float?
+  rating         Float?
+  salesCount     Int?
+  commissionRate String?
+  badge          String?
+  isFeatured     Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  clicks         Int      @default(0)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, isActive, isFeatured, sortOrder])
+  @@index([tenantId, category, isActive])
+}
+
 model MarketplaceOrder {
   id           Int                    @id @default(autoincrement())
   noPesanan    String                 @unique // format: ORD/YYYYMMDD/XXXX
@@ -1148,6 +1181,7 @@ model Tenant {
   pesananPickup      PesananPickup[]
   marketplaceOrderItems MarketplaceOrderItem[]
   marketplaceOrders  MarketplaceOrder[]
+  shopeeAffiliateProducts ShopeeAffiliateProduct[]
   kategoriTarif      KategoriTarif[]
   zonaPetugas        ZonaPetugas[]
   chatPesan          ChatPesan[]

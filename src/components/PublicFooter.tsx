@@ -52,7 +52,7 @@ export default function PublicFooter({
               </li>
               <li>
                 <Link href="/marketplace" className="hover:text-emerald-400 transition-colors">
-                  Toko Pupuk Kompos & Olahan
+                  Katalog Kebersihan (Shopee)
                 </Link>
               </li>
               <li>

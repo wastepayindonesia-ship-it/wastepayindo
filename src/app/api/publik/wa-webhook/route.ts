@@ -4,20 +4,20 @@ import { processIncomingWaMessage } from "@/lib/server/wa-bot-service";
 import { kirimWhatsApp } from "@/lib/wa";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { allowAttempt } from "@/lib/rate-limit";
-import { appendFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
 import {
   getAllActiveTakeovers,
+  isWaAutoReplyEnabled,
   releaseTakeover,
   setTakeover,
 } from "@/lib/server/wa-takeover-service";
 
 export const dynamic = "force-dynamic";
 
-function logWebhookHit(data: any) {
+function logWebhookHit(data: { event?: string; cleanSender?: string; sender?: string; message?: unknown; [key: string]: unknown }) {
   // Hanya log ringkasan metadata ke console saat dev (jangan tulis PII ke public uploads)
   if (process.env.NODE_ENV !== "production") {
-    console.log("[Webhook Hit]", data?.sender, data?.message?.slice?.(0, 30));
+    const preview = typeof data?.message === "string" ? data.message.slice(0, 30) : undefined;
+    console.log("[Webhook Hit]", data?.event || "event", data?.cleanSender ?? data?.sender, preview);
   }
 }
 
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
   // Aksi operasional & debug wajib menyertakan secret
   if (action || isDebug) {
     const authHeader = request.headers.get("x-webhook-secret") || url.searchParams.get("secret") || "";
-    const expectedSecret = process.env.WEBHOOK_SECRET || process.env.JWT_SECRET || "";
+    const expectedSecret = process.env.WA_WEBHOOK_SECRET?.trim() || process.env.WEBHOOK_SECRET?.trim() || "";
     if (!expectedSecret || !verifySecret(authHeader, expectedSecret)) {
       return NextResponse.json({ error: "Unauthorized: Webhook secret diperlukan" }, { status: 401 });
     }
@@ -102,6 +102,7 @@ export async function GET(request: Request) {
     {
       status: "ok",
       service: "WastePay WhatsApp Bot Webhook (Fonnte Compatible)",
+      autoReplyEnabled: isWaAutoReplyEnabled(),
       timestamp: new Date().toISOString(),
       documentation: "Hubungkan URL ini ke Fonnte Dashboard: https://md.fonnte.com/ (Menu Device > Webhook)",
     },
@@ -221,6 +222,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isWaAutoReplyEnabled()) {
+      logWebhookHit({
+        event: "auto_reply_paused",
+        cleanSender,
+        isGroup,
+        fromMe,
+      });
+      return NextResponse.json({
+        status: true,
+        sent: false,
+        autoReplyPaused: true,
+      });
+    }
+
     // Cek jika pengirim adalah perangkat bot itu sendiri (hindari infinite loop / echo)
     const normSender = cleanSender.replace(/^62/, "0");
     const normDevice = cleanDevice.replace(/^62/, "0");
@@ -245,7 +260,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         status: true,
         sent: false,
-        message: "Pesan grup diabaikan oleh bot",
+        reason: "Pesan grup diabaikan oleh bot",
       });
     }
 
@@ -261,7 +276,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         status: true,
         sent: false,
-        message: "Pesan keluar dari admin diabaikan & Human Takeover otomatis aktif",
+        reason: "Pesan keluar dari admin diabaikan & Human Takeover otomatis aktif",
         takeoverTarget: customerPhone || undefined,
       });
     }
@@ -276,7 +291,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         status: true,
         sent: false,
-        message: "Pesan beruntun diredam oleh anti-burst cooldown",
+        reason: "Pesan beruntun diredam oleh anti-burst cooldown",
       });
     }
 
@@ -361,20 +376,10 @@ export async function POST(request: Request) {
     // Tidak mengembalikan key 'reply', 'message', atau 'response' di JSON body
     // untuk mencegah Fonnte mengirim balasan kedua (Double-Reply elimination)
     // dan melindungi kerahasiaan data (PII) dari HTTP response.
-    if (isTest) {
-      return NextResponse.json({
-        status: true,
-        sent,
-      });
-    }
-
     return NextResponse.json({
       status: true,
       sent,
-      error: sendError,
-      reply: result.reply || undefined,
-      message: result.reply || undefined,
-      response: result.reply ? [{ message: result.reply, target: cleanSender }] : undefined,
+      ...(sendError ? { error: sendError } : {}),
     });
   } catch (err: any) {
     console.error("Error in wa-webhook handler:", err);

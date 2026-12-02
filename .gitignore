@@ -53,6 +53,7 @@ next-env.d.ts
 *.db
 /data/chat_wa/
 /data/wa_inbox/
+/data/wa_bot_state.json
 
 # server & app logs
 *.log

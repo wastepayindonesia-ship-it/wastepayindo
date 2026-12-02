@@ -1,901 +1,592 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ShoppingBag,
-  Package,
-  Search,
-  RefreshCw,
+  Sparkles,
   Plus,
   Edit3,
   Trash2,
-  CheckCircle2,
-  Clock,
-  Truck,
-  X,
-  MessageCircle,
-  Eye,
-  AlertCircle,
-  TrendingUp,
-  DollarSign,
-  Layers,
-  Leaf,
-  Filter,
   ExternalLink,
-  Save,
+  Settings,
+  CheckCircle2,
+  AlertCircle,
+  Upload,
   Link2,
-  Sparkles,
+  Eye,
+  EyeOff,
+  Save,
+  X,
+  RefreshCw,
+  MousePointerClick,
 } from "lucide-react";
 import { useToast } from "@/components/Toast";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
-interface AffiliateProductItem {
+interface AdminProduct {
   id: number;
-  kodeBarang: string;
-  nama: string;
+  kodeBarang: string | null;
+  title: string;
   slug: string;
-  kategori: string;
-  harga: number;
-  stok: number;
-  satuan: string;
-  beratGram: number;
-  deskripsi: string;
-  foto: string;
-  shopeeUrl?: string;
-  badge?: string;
-  rating?: number;
-  terjual?: string;
+  description: string | null;
+  imageUrl: string;
+  affiliateUrl: string;
+  originalUrl: string | null;
+  shopId: string | null;
+  itemId: string | null;
+  shopName: string | null;
+  category: string;
+  price: number;
+  priceMax: number | null;
+  rating: number | null;
+  salesCount: number | null;
+  commissionRate: string | null;
+  badge: string | null;
+  isFeatured: boolean;
+  isActive: boolean;
+  clicks: number;
+  sortOrder: number;
 }
 
-interface ProdukItem {
-  id: number;
-  nama: string;
+interface CategoryOpt {
   slug: string;
-  kategori: string;
-  harga: number;
-  stok: number;
-  satuan: string;
-  beratGram: number;
-  deskripsi: string;
-  foto: string | null;
-  aktif: boolean;
+  label: string;
 }
 
-interface OrderItemDetail {
-  id: number;
-  produkId: number;
-  jumlah: number;
-  hargaSatuan: number;
-  subtotal: number;
-  produk: ProdukItem;
-}
-
-interface MarketplaceOrder {
-  id: number;
-  noPesanan: string;
-  namaPembeli: string;
-  noTelepon: string;
-  email: string | null;
-  alamat: string;
-  kelurahan: string | null;
-  kecamatan: string | null;
-  catatan: string | null;
-  totalHarga: number;
-  ongkir: number;
-  status: string;
-  metodeBayar: string;
-  buktiBayar: string | null;
-  tanggalBayar: string | null;
-  kurirNama: string | null;
-  noResi: string | null;
-  createdAt: string;
-  items: OrderItemDetail[];
-}
-
-const ORDER_STATUS_TABS = [
-  { id: "semua", label: "Semua Pesanan" },
-  { id: "menunggu_pembayaran", label: "Menunggu Bayar" },
-  { id: "diproses", label: "Diproses" },
-  { id: "dikirim", label: "Dikirim" },
-  { id: "selesai", label: "Selesai" },
-  { id: "dibatalkan", label: "Dibatalkan" },
-];
-
-const ORDER_STATUS_BADGES: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  menunggu_pembayaran: {
-    label: "Menunggu Bayar",
-    bg: "bg-amber-50 dark:bg-amber-950/40",
-    text: "text-amber-700 dark:text-amber-400",
-    border: "border-amber-200 dark:border-amber-800",
-  },
-  diproses: {
-    label: "Sedang Dikemas",
-    bg: "bg-blue-50 dark:bg-blue-950/40",
-    text: "text-blue-700 dark:text-blue-400",
-    border: "border-blue-200 dark:border-blue-800",
-  },
-  dikirim: {
-    label: "Sedang Dikirim",
-    bg: "bg-purple-50 dark:bg-purple-950/40",
-    text: "text-purple-700 dark:text-purple-400",
-    border: "border-purple-200 dark:border-purple-800",
-  },
-  selesai: {
-    label: "Selesai",
-    bg: "bg-emerald-50 dark:bg-emerald-950/40",
-    text: "text-emerald-700 dark:text-emerald-400",
-    border: "border-emerald-200 dark:border-emerald-800",
-  },
-  dibatalkan: {
-    label: "Dibatalkan",
-    bg: "bg-rose-50 dark:bg-rose-950/40",
-    text: "text-rose-700 dark:text-rose-400",
-    border: "border-rose-200 dark:border-rose-800",
-  },
+const EMPTY_FORM = {
+  kodeBarang: "",
+  title: "",
+  description: "",
+  imageUrl: "",
+  affiliateUrl: "",
+  originalUrl: "",
+  shopId: "",
+  itemId: "",
+  shopName: "",
+  category: "tempat_sampah",
+  price: "",
+  priceMax: "",
+  rating: "",
+  salesCount: "",
+  commissionRate: "",
+  badge: "",
+  isFeatured: false,
+  isActive: true,
+  sortOrder: "0",
 };
-
-const KATEGORI_OPTIONS = [
-  { id: "pupuk_kompos", label: "Pupuk Kompos Organik" },
-  { id: "pupuk_cair", label: "Pupuk Cair (POC)" },
-  { id: "maggot", label: "Maggot BSF" },
-  { id: "tempat_sampah", label: "Tempat Sampah Terpilah" },
-  { id: "kantong_sampah", label: "Kantong Biodegradable" },
-  { id: "alat_kebersihan", label: "Alat Kebersihan" },
-];
 
 export default function ManajemenMarketplacePage() {
   const { showToast } = useToast();
+  const [tab, setTab] = useState<"katalog" | "api">("katalog");
 
-  const [activeTab, setActiveTab] = useState<"orders" | "products" | "affiliate">("affiliate");
+  const [items, setItems] = useState<AdminProduct[]>([]);
+  const [categories, setCategories] = useState<CategoryOpt[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // Orders State
-  const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(true);
-  const [activeOrderStatus, setActiveOrderStatus] = useState("semua");
-  const [searchOrder, setSearchOrder] = useState("");
+  // Shopee Open API status
+  const [apiStatus, setApiStatus] = useState<{
+    configured: boolean;
+    source: string | null;
+    appIdMasked: string | null;
+  }>({ configured: false, source: null, appIdMasked: null });
+  const [appId, setAppId] = useState("");
+  const [appSecret, setAppSecret] = useState("");
+  const [savingApi, setSavingApi] = useState(false);
+  const [testingApi, setTestingApi] = useState(false);
 
-  // Products State
-  const [products, setProducts] = useState<ProdukItem[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
-  const [searchProduct, setSearchProduct] = useState("");
+  // Modal Add/Edit
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [pasteUrl, setPasteUrl] = useState("");
+  const [lookingUp, setLookingUp] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [savingItem, setSavingItem] = useState(false);
+  const [lookupHint, setLookupHint] = useState<string | null>(null);
 
-  // Shopee Affiliate & Kode Barang State
-  const [affiliateProducts, setAffiliateProducts] = useState<AffiliateProductItem[]>([]);
-  const [loadingAffiliate, setLoadingAffiliate] = useState(true);
-  const [searchAffiliate, setSearchAffiliate] = useState("");
-  const [editingUrls, setEditingUrls] = useState<Record<string, string>>({});
-  const [savingKode, setSavingKode] = useState<string | null>(null);
-  const [savingAllAffiliate, setSavingAllAffiliate] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
 
-  // Modal Kelola Order
-  const [selectedOrder, setSelectedOrder] = useState<MarketplaceOrder | null>(null);
-  const [editStatus, setEditStatus] = useState("");
-  const [editKurir, setEditKurir] = useState("");
-  const [editResi, setEditResi] = useState("");
-  const [savingOrder, setSavingOrder] = useState(false);
-
-  // Modal Tambah / Edit Produk
-  const [showProductModal, setShowProductModal] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<ProdukItem | null>(null);
-  const [prodForm, setProdForm] = useState({
-    nama: "",
-    slug: "",
-    kategori: "pupuk_kompos",
-    harga: "",
-    stok: "10",
-    satuan: "sak",
-    beratGram: "5000",
-    deskripsi: "",
-    foto: "",
-    aktif: true,
-  });
-  const [savingProduct, setSavingProduct] = useState(false);
-
-  // Fetch Orders
-  const fetchOrders = useCallback(async () => {
+  const loadData = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoadingOrders(true);
-      const q = new URLSearchParams();
-      if (activeOrderStatus !== "semua") q.set("status", activeOrderStatus);
-      if (searchOrder.trim()) q.set("search", searchOrder.trim());
-      q.set("limit", "100");
-
-      const res = await fetch(`/api/admin/marketplace/orders?${q.toString()}`);
-      const json = await res.json();
-      if (json.ok && Array.isArray(json.data)) {
-        setOrders(json.data);
-      } else {
-        showToast(json.error || "Gagal memuat pesanan marketplace", "error");
+      const [resItems, resApi] = await Promise.all([
+        fetch("/api/admin/marketplace/items"),
+        fetch("/api/admin/marketplace/shopee-config"),
+      ]);
+      const jsonItems = await resItems.json().catch(() => null);
+      if (jsonItems?.ok) {
+        setItems(jsonItems.data || []);
+        setCategories(jsonItems.categories || []);
       }
-    } catch {
-      showToast("Gagal memuat pesanan marketplace", "error");
-    } finally {
-      setLoadingOrders(false);
-    }
-  }, [activeOrderStatus, searchOrder, showToast]);
-
-  // Fetch Products
-  const fetchProducts = useCallback(async () => {
-    try {
-      setLoadingProducts(true);
-      const res = await fetch("/api/admin/marketplace/produk");
-      const json = await res.json();
-      if (json.ok && Array.isArray(json.data)) {
-        setProducts(json.data);
-      } else {
-        showToast(json.error || "Gagal memuat produk", "error");
-      }
-    } catch {
-      showToast("Gagal memuat produk", "error");
-    } finally {
-      setLoadingProducts(false);
-    }
-  }, [showToast]);
-
-  // Fetch Affiliate Products
-  const fetchAffiliateProducts = useCallback(async () => {
-    try {
-      setLoadingAffiliate(true);
-      const res = await fetch("/api/admin/marketplace/affiliate");
-      const json = await res.json();
-      if (json.ok && Array.isArray(json.data)) {
-        setAffiliateProducts(json.data);
-        const map: Record<string, string> = {};
-        json.data.forEach((p: AffiliateProductItem) => {
-          map[p.kodeBarang] = p.shopeeUrl || "";
+      const jsonApi = await resApi.json().catch(() => null);
+      if (jsonApi?.ok) {
+        setApiStatus({
+          configured: Boolean(jsonApi.configured),
+          source: jsonApi.source || null,
+          appIdMasked: jsonApi.appIdMasked || null,
         });
-        setEditingUrls(map);
-      } else {
-        showToast(json.error || "Gagal memuat produk Shopee Affiliate", "error");
       }
     } catch {
-      showToast("Gagal memuat produk Shopee Affiliate", "error");
+      showToast("Gagal memuat data marketplace", "error");
     } finally {
-      setLoadingAffiliate(false);
+      setLoading(false);
     }
   }, [showToast]);
 
   useEffect(() => {
-    fetchOrders();
-    fetchProducts();
-    fetchAffiliateProducts();
-  }, [fetchOrders, fetchProducts, fetchAffiliateProducts]);
+    loadData();
+  }, [loadData]);
 
-  // Save Single Shopee Affiliate Link
-  const handleSaveSingleAffiliate = async (kodeBarang: string) => {
-    const url = (editingUrls[kodeBarang] || "").trim();
-    if (!url) {
-      showToast(`Link Shopee untuk [${kodeBarang}] tidak boleh kosong`, "error");
+  function openNewModal() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setPasteUrl("");
+    setLookupHint(null);
+    setModalOpen(true);
+  }
+
+  function openEditModal(item: AdminProduct) {
+    setEditingId(item.id);
+    setForm({
+      kodeBarang: item.kodeBarang || "",
+      title: item.title,
+      description: item.description || "",
+      imageUrl: item.imageUrl,
+      affiliateUrl: item.affiliateUrl,
+      originalUrl: item.originalUrl || "",
+      shopId: item.shopId || "",
+      itemId: item.itemId || "",
+      shopName: item.shopName || "",
+      category: item.category,
+      price: item.price ? String(item.price) : "",
+      priceMax: item.priceMax ? String(item.priceMax) : "",
+      rating: item.rating ? String(item.rating) : "",
+      salesCount: item.salesCount ? String(item.salesCount) : "",
+      commissionRate: item.commissionRate || "",
+      badge: item.badge || "",
+      isFeatured: item.isFeatured,
+      isActive: item.isActive,
+      sortOrder: String(item.sortOrder || 0),
+    });
+    setPasteUrl(item.affiliateUrl);
+    setLookupHint(null);
+    setModalOpen(true);
+  }
+
+  async function handleLookupShopee() {
+    if (!pasteUrl.trim()) {
+      showToast("Tempel link produk atau shortlink Shopee dulu", "error");
       return;
     }
-    setSavingKode(kodeBarang);
+    setLookingUp(true);
+    setLookupHint(null);
     try {
-      const res = await fetch("/api/admin/marketplace/affiliate", {
+      const res = await fetch("/api/admin/marketplace/lookup-shopee", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kodeBarang, shopeeUrl: url }),
+        body: JSON.stringify({ url: pasteUrl.trim() }),
       });
       const json = await res.json();
-      if (json.ok) {
-        showToast(`Link Shopee [${kodeBarang}] berhasil disimpan!`, "success");
-        fetchAffiliateProducts();
-      } else {
-        showToast(json.error || "Gagal menyimpan link affiliate", "error");
+      if (!json.ok) {
+        showToast(json.error || "Link Shopee tidak valid", "error");
+        return;
       }
-    } catch {
-      showToast("Terjadi kesalahan jaringan saat menyimpan link", "error");
-    } finally {
-      setSavingKode(null);
-    }
-  };
 
-  // Save All Shopee Affiliate Links (Batch)
-  const handleSaveAllAffiliate = async () => {
-    setSavingAllAffiliate(true);
-    try {
-      const res = await fetch("/api/admin/marketplace/affiliate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batch: editingUrls }),
-      });
-      const json = await res.json();
-      if (json.ok) {
-        showToast("Semua link Shopee Affiliate berhasil disimpan!", "success");
-        fetchAffiliateProducts();
-      } else {
-        showToast(json.error || "Gagal menyimpan batch affiliate", "error");
+      if (json.duplicate && (!editingId || json.duplicate.id !== editingId)) {
+        setLookupHint(`Perhatian: produk ini sudah ada di katalog (${json.duplicate.title}).`);
+      } else if (json.apiWarning) {
+        setLookupHint(json.apiWarning);
+      } else if (json.message) {
+        setLookupHint(json.message);
       }
-    } catch {
-      showToast("Terjadi gangguan koneksi", "error");
-    } finally {
-      setSavingAllAffiliate(false);
-    }
-  };
 
-  // Open Edit Order Modal
-  const openEditOrderModal = (order: MarketplaceOrder) => {
-    setSelectedOrder(order);
-    setEditStatus(order.status);
-    setEditKurir(order.kurirNama || "");
-    setEditResi(order.noResi || "");
-  };
+      const p = json.parsed || {};
+      setForm((prev) => ({
+        ...prev,
+        title: p.title || prev.title,
+        imageUrl: p.imageUrl || prev.imageUrl,
+        affiliateUrl: p.affiliateUrl || prev.affiliateUrl,
+        originalUrl: p.originalUrl || prev.originalUrl,
+        shopId: p.shopId || prev.shopId,
+        itemId: p.itemId || prev.itemId,
+        shopName: p.shopName || prev.shopName,
+        price: p.price ? String(p.price) : prev.price,
+        priceMax: p.priceMax ? String(p.priceMax) : prev.priceMax,
+        rating: p.rating ? String(p.rating) : prev.rating,
+        salesCount: p.salesCount ? String(p.salesCount) : prev.salesCount,
+        commissionRate: p.commissionRate || prev.commissionRate,
+      }));
 
-  // Save Order Status
-  const handleSaveOrder = async () => {
-    if (!selectedOrder) return;
-    setSavingOrder(true);
-    try {
-      const res = await fetch(`/api/admin/marketplace/orders/${selectedOrder.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: editStatus,
-          kurirNama: editKurir.trim() || null,
-          noResi: editResi.trim() || null,
-        }),
-      });
-      const json = await res.json();
-      if (json.ok) {
-        showToast("Status pesanan berhasil diperbarui", "success");
-        setSelectedOrder(null);
-        fetchOrders();
+      if (json.apiConnected && p.title && p.imageUrl) {
+        showToast("Judul, foto, & harga berhasil ditarik otomatis dari Shopee API!");
       } else {
-        showToast(json.error || "Gagal memperbarui pesanan", "error");
+        showToast("Link Shopee berhasil diproses.");
       }
     } catch {
       showToast("Gagal menghubungi server", "error");
     } finally {
-      setSavingOrder(false);
+      setLookingUp(false);
     }
-  };
+  }
 
-  // Open Add / Edit Product Modal
-  const openProductForm = (prod?: ProdukItem) => {
-    if (prod) {
-      setEditingProduct(prod);
-      setProdForm({
-        nama: prod.nama,
-        slug: prod.slug,
-        kategori: prod.kategori,
-        harga: String(prod.harga),
-        stok: String(prod.stok),
-        satuan: prod.satuan,
-        beratGram: String(prod.beratGram),
-        deskripsi: prod.deskripsi,
-        foto: prod.foto || "",
-        aktif: prod.aktif,
-      });
-    } else {
-      setEditingProduct(null);
-      setProdForm({
-        nama: "",
-        slug: "",
-        kategori: "pupuk_kompos",
-        harga: "",
-        stok: "20",
-        satuan: "sak",
-        beratGram: "5000",
-        deskripsi: "",
-        foto: "",
-        aktif: true,
-      });
-    }
-    setShowProductModal(true);
-  };
-
-  // Save Product (Add or Edit)
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prodForm.nama.trim() || !prodForm.harga || !prodForm.deskripsi.trim()) {
-      showToast("Nama, harga, dan deskripsi wajib diisi", "error");
-      return;
-    }
-
-    setSavingProduct(true);
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImg(true);
     try {
-      const url = editingProduct
-        ? `/api/admin/marketplace/produk/${editingProduct.id}`
-        : `/api/admin/marketplace/produk`;
-      const method = editingProduct ? "PATCH" : "POST";
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/marketplace/upload-image", {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json();
+      if (json.ok && json.url) {
+        setForm((prev) => ({ ...prev, imageUrl: json.url }));
+        showToast("Foto berhasil diunggah");
+      } else {
+        showToast(json.error || "Gagal unggah foto", "error");
+      }
+    } catch {
+      showToast("Gagal unggah foto", "error");
+    } finally {
+      setUploadingImg(false);
+      e.target.value = "";
+    }
+  }
 
-      const res = await fetch(url, {
+  async function handleSaveItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (savingItem) return;
+    setSavingItem(true);
+    try {
+      const endpoint = editingId
+        ? `/api/admin/marketplace/items/${editingId}`
+        : "/api/admin/marketplace/items";
+      const method = editingId ? "PUT" : "POST";
+
+      const res = await fetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nama: prodForm.nama.trim(),
-          slug: prodForm.slug.trim() || undefined,
-          kategori: prodForm.kategori,
-          harga: Number(prodForm.harga),
-          stok: Number(prodForm.stok),
-          satuan: prodForm.satuan,
-          beratGram: Number(prodForm.beratGram),
-          deskripsi: prodForm.deskripsi.trim(),
-          foto: prodForm.foto.trim() || null,
-          aktif: prodForm.aktif,
+          ...form,
+          price: Number(form.price) || 0,
+          priceMax: form.priceMax ? Number(form.priceMax) : null,
+          rating: form.rating ? Number(form.rating) : null,
+          salesCount: form.salesCount ? Number(form.salesCount) : null,
+          sortOrder: Number(form.sortOrder) || 0,
         }),
       });
+      const json = await res.json();
+      if (!json.ok) {
+        showToast(json.error || "Gagal menyimpan produk", "error");
+        return;
+      }
+      showToast(editingId ? "Produk diperbarui" : "Produk ditambahkan ke katalog");
+      setModalOpen(false);
+      loadData();
+    } catch {
+      showToast("Gagal menghubungi server", "error");
+    } finally {
+      setSavingItem(false);
+    }
+  }
 
+  async function handleToggleActive(item: AdminProduct) {
+    try {
+      const res = await fetch(`/api/admin/marketplace/items/${item.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !item.isActive }),
+      });
       const json = await res.json();
       if (json.ok) {
-        showToast(
-          editingProduct ? "Produk berhasil diperbarui" : "Produk baru berhasil ditambahkan",
-          "success"
-        );
-        setShowProductModal(false);
-        fetchProducts();
-      } else {
-        showToast(json.error || "Gagal menyimpan produk", "error");
+        showToast(item.isActive ? "Produk disembunyikan" : "Produk ditayangkan");
+        loadData();
       }
     } catch {
-      showToast("Gagal menyimpan produk", "error");
-    } finally {
-      setSavingProduct(false);
+      showToast("Gagal mengubah status produk", "error");
     }
-  };
+  }
 
-  // Delete Product
-  const handleDeleteProduct = async (id: number, nama: string) => {
-    if (!confirm(`Hapus produk "${nama}"?`)) return;
+  async function handleDeleteConfirmed() {
+    if (!deleteTarget) return;
     try {
-      const res = await fetch(`/api/admin/marketplace/produk/${id}`, {
+      const res = await fetch(`/api/admin/marketplace/items/${deleteTarget.id}`, {
         method: "DELETE",
       });
       const json = await res.json();
       if (json.ok) {
-        showToast("Produk berhasil dihapus", "success");
-        fetchProducts();
+        showToast("Produk dihapus");
+        setDeleteTarget(null);
+        loadData();
       } else {
         showToast(json.error || "Gagal menghapus produk", "error");
       }
     } catch {
       showToast("Gagal menghapus produk", "error");
     }
-  };
+  }
 
-  // Summary Metrics
-  const totalOrdersCount = orders.length;
-  const menungguBayarCount = orders.filter((o) => o.status === "menunggu_pembayaran").length;
-  const diprosesCount = orders.filter((o) => o.status === "diproses").length;
-  const selesaiCount = orders.filter((o) => o.status === "selesai").length;
-  const totalOmset = orders
-    .filter((o) => o.status !== "dibatalkan")
-    .reduce((sum, o) => sum + o.totalHarga, 0);
+  async function handleSaveApi(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingApi(true);
+    try {
+      const res = await fetch("/api/admin/marketplace/shopee-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save", appId, appSecret }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        showToast(json.error || "Gagal menyimpan kredensial", "error");
+        return;
+      }
+      setAppId("");
+      setAppSecret("");
+      setApiStatus({
+        configured: true,
+        source: json.source || "tenant_db",
+        appIdMasked: json.appIdMasked || null,
+      });
+      if (json.testedOk) {
+        showToast("Kredensial tersimpan & koneksi Shopee Open API berhasil!");
+      } else {
+        showToast(`Tersimpan, namun tes koneksi gagal: ${json.testError || "periksa App ID/Secret"}`, "error");
+      }
+    } catch {
+      showToast("Gagal menghubungi server", "error");
+    } finally {
+      setSavingApi(false);
+    }
+  }
 
-  // Filtered Products
-  const filteredProducts = products.filter(
-    (p) =>
-      p.nama.toLowerCase().includes(searchProduct.toLowerCase()) ||
-      p.kategori.toLowerCase().includes(searchProduct.toLowerCase())
-  );
+  async function handleTestApi() {
+    setTestingApi(true);
+    try {
+      const res = await fetch("/api/admin/marketplace/shopee-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test", appId, appSecret }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        showToast(json.message || "Koneksi Shopee Open API berhasil!");
+      } else {
+        showToast(json.error || "Tes koneksi gagal", "error");
+      }
+    } catch {
+      showToast("Gagal tes koneksi", "error");
+    } finally {
+      setTestingApi(false);
+    }
+  }
+
+  const totalClicks = items.reduce((s, i) => s + (i.clicks || 0), 0);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
-            <ShoppingBag className="w-6 h-6" />
-          </div>
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <ShoppingBag className="w-6 h-6 text-[#ee4d2d]" />
+            <span>Shopee Affiliate Marketplace</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">
+            Tempel link Shopee untuk menarik judul & foto otomatis lewat Shopee Affiliate Open API.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/marketplace"
+            target="_blank"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5"
+          >
+            <span>Lihat Katalog</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={openNewModal}
+            className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tambah Produk Shopee</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Summary & API Status Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-              Marketplace Produk Resmi UPS HERU
-            </h1>
-            <p className="text-xs md:text-sm text-slate-500 dark:text-zinc-400">
-              Kelola etalase pupuk kompos organik, pupuk cair POC, maggot, dan pesanan warga.
-            </p>
+            <span className="text-xs text-slate-500 block">Produk Tayang</span>
+            <span className="text-2xl font-black text-slate-900 dark:text-white">
+              {items.filter((i) => i.isActive).length}
+              <span className="text-xs font-medium text-slate-400 ml-1">/ {items.length}</span>
+            </span>
           </div>
+          <ShoppingBag className="w-8 h-8 text-emerald-600/30" />
         </div>
 
-        {/* View Switcher Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-zinc-800 rounded-2xl self-start md:self-auto border border-slate-200 dark:border-zinc-700">
-          <button
-            onClick={() => setActiveTab("affiliate")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === "affiliate"
-                ? "bg-[#ee4d2d] text-white shadow-sm"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>Shopee Affiliate ({affiliateProducts.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("orders")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === "orders"
-                ? "bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-400 shadow-sm"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Pesanan Warga ({totalOrdersCount})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("products")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
-              activeTab === "products"
-                ? "bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-400 shadow-sm"
-                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
-            }`}
-          >
-            <Leaf className="w-4 h-4" />
-            <span>Katalog & Stok ({products.length})</span>
-          </button>
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <span className="text-xs text-slate-500 block">Total Klik ke Shopee</span>
+            <span className="text-2xl font-black text-[#ee4d2d]">{totalClicks.toLocaleString("id-ID")}</span>
+          </div>
+          <MousePointerClick className="w-8 h-8 text-[#ee4d2d]/30" />
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <span className="text-xs text-slate-500 block">Shopee Open API</span>
+            {apiStatus.configured ? (
+              <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
+                <CheckCircle2 className="w-4 h-4" /> Terkonfigurasi ({apiStatus.appIdMasked})
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTab("api")}
+                className="text-xs font-bold text-amber-600 hover:underline inline-flex items-center gap-1 mt-1"
+              >
+                <AlertCircle className="w-4 h-4" /> Belum diatur — Klik untuk isi
+              </button>
+            )}
+          </div>
+          <Sparkles className="w-8 h-8 text-amber-500/30" />
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Total Pesanan</span>
-          <span className="text-2xl font-black text-slate-900 dark:text-white mt-1 block tabular-nums">
-            {totalOrdersCount}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Semua pesanan masuk</span>
-        </div>
-
-        <div className="bg-white dark:bg-zinc-900 border border-amber-200/70 dark:border-amber-900/50 rounded-2xl p-4 shadow-sm">
-          <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider block">Menunggu Bayar</span>
-          <span className="text-2xl font-black text-amber-700 dark:text-amber-300 mt-1 block tabular-nums">
-            {menungguBayarCount}
-          </span>
-          <span className="text-[10px] text-amber-700/80 mt-0.5 block">Perlu verifikasi</span>
-        </div>
-
-        <div className="bg-white dark:bg-zinc-900 border border-blue-200/70 dark:border-blue-900/50 rounded-2xl p-4 shadow-sm">
-          <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">Sedang Dikemas</span>
-          <span className="text-2xl font-black text-blue-700 dark:text-blue-300 mt-1 block tabular-nums">
-            {diprosesCount}
-          </span>
-          <span className="text-[10px] text-blue-600/80 mt-0.5 block">Siap kirim ke kurir</span>
-        </div>
-
-        <div className="bg-white dark:bg-zinc-900 border border-emerald-200/70 dark:border-emerald-900/50 rounded-2xl p-4 shadow-sm">
-          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block">Pesanan Selesai</span>
-          <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 mt-1 block tabular-nums">
-            {selesaiCount}
-          </span>
-          <span className="text-[10px] text-emerald-700/80 mt-0.5 block">Diterima warga</span>
-        </div>
-
-        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Total Omset Produk</span>
-          <span className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-1 block tabular-nums truncate">
-            Rp {totalOmset.toLocaleString("id-ID")}
-          </span>
-          <span className="text-[10px] text-slate-500 mt-0.5 block">Penjualan produk UPS</span>
-        </div>
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-slate-200 dark:border-zinc-800">
+        <button
+          type="button"
+          onClick={() => setTab("katalog")}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            tab === "katalog"
+              ? "border-emerald-700 text-emerald-700 dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Katalog Produk ({items.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("api")}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 ${
+            tab === "api"
+              ? "border-emerald-700 text-emerald-700 dark:text-emerald-400"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span>Pengaturan Shopee Open API</span>
+        </button>
       </div>
 
-      {/* ========================================================== */}
-      {/* TAB 1: DAFTAR PESANAN WARGA */}
-      {/* ========================================================== */}
-      {activeTab === "orders" && (
-        <div className="space-y-4">
-          {/* Controls: Search & Filter */}
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Cari No Pesanan, Nama Pembeli, No WA, atau Alamat..."
-                value={searchOrder}
-                onChange={(e) => setSearchOrder(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <button
-              onClick={() => fetchOrders()}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 shadow-sm"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh</span>
-            </button>
-          </div>
-
-          {/* Status Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {ORDER_STATUS_TABS.map((tab) => {
-              const active = activeOrderStatus === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveOrderStatus(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                    active
-                      ? "bg-emerald-700 text-white shadow-sm"
-                      : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Order Cards Grid */}
-          {loadingOrders ? (
-            <div className="py-20 text-center">
-              <div className="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs font-bold text-slate-500">Memuat data pesanan...</p>
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="py-16 text-center bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-3xl p-6">
-              <Package className="w-12 h-12 text-slate-300 dark:text-zinc-700 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-slate-800 dark:text-zinc-200">Tidak ada pesanan</h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
-                Belum ada pesanan belanja untuk filter status ini.
+      {/* Tab 1: Product Table */}
+      {tab === "katalog" && (
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+          {loading ? (
+            <div className="p-12 text-center text-xs text-slate-500">Memuat katalog...</div>
+          ) : items.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <p className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                Belum ada produk di katalog
               </p>
+              <button
+                type="button"
+                onClick={openNewModal}
+                className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold"
+              >
+                + Tambah Produk Pertama
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {orders.map((order) => {
-                const badge = ORDER_STATUS_BADGES[order.status] || {
-                  label: order.status,
-                  bg: "bg-slate-100",
-                  text: "text-slate-700",
-                  border: "border-slate-200",
-                };
-                const waPhone = order.noTelepon.replace(/^0/, "62").replace(/[^0-9]/g, "");
-
-                return (
-                  <div
-                    key={order.id}
-                    className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between hover:border-emerald-400/70 transition-all space-y-4"
-                  >
-                    <div className="space-y-3">
-                      {/* Header */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-black font-mono text-slate-400 uppercase tracking-wider block">
-                            {order.noPesanan}
-                          </span>
-                          <h4 className="text-sm font-black text-slate-900 dark:text-white mt-0.5">
-                            {order.namaPembeli}
-                          </h4>
-                          <span className="text-[10px] text-slate-400 block mt-0.5">
-                            {new Date(order.createdAt).toLocaleString("id-ID")}
-                          </span>
-                        </div>
-
-                        <span
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${badge.bg} ${badge.text} ${badge.border} shrink-0`}
-                        >
-                          {badge.label}
-                        </span>
-                      </div>
-
-                      {/* Detail Alamat */}
-                      <div className="text-xs text-slate-600 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/50 p-2.5 rounded-xl space-y-1">
-                        <p className="line-clamp-2">{order.alamat}</p>
-                        {order.kelurahan && (
-                          <p className="text-[11px] text-slate-400">
-                            Kel. {order.kelurahan}, Kec. {order.kecamatan || "Beji"}
-                          </p>
-                        )}
-                        {order.catatan && (
-                          <p className="text-[11px] text-amber-700 dark:text-amber-400 italic pt-1 border-t border-slate-200/60 dark:border-zinc-700">
-                            &quot;{order.catatan}&quot;
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Items List */}
-                      <div className="space-y-1.5 border-t border-slate-100 dark:border-zinc-800 pt-2.5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          Daftar Produk ({order.items.length})
-                        </span>
-                        <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
-                          {order.items.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between text-xs py-0.5"
-                            >
-                              <span className="text-slate-800 dark:text-zinc-200 truncate pr-2">
-                                {item.produk?.nama || "Produk"}
-                                <span className="text-slate-400 ml-1">×{item.jumlah}</span>
-                              </span>
-                              <span className="font-bold text-slate-900 dark:text-white tabular-nums shrink-0">
-                                Rp {item.subtotal.toLocaleString("id-ID")}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Akumulasi Perhitungan Terpisah & Kurir */}
-                      <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 rounded-xl p-3 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">Subtotal Produk:</span>
-                          <span className="font-bold text-slate-800 dark:text-zinc-200">
-                            Rp {(order.totalHarga - order.ongkir).toLocaleString("id-ID")}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-slate-500">Biaya Pengiriman:</span>
-                          <span className="font-bold text-slate-800 dark:text-zinc-200">
-                            {order.ongkir === 0 ? "GRATIS" : `Rp ${order.ongkir.toLocaleString("id-ID")}`}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
-                          <span className="font-bold text-slate-800 dark:text-zinc-200">Total Akhir:</span>
-                          <span className="font-black text-[#0d7a75] dark:text-emerald-300 text-sm">
-                            Rp {order.totalHarga.toLocaleString("id-ID")}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
-                          <span>Metode Pembayaran:</span>
-                          <span className={`font-bold px-1.5 py-0.5 rounded ${
-                            order.metodeBayar.includes("duitku") || order.metodeBayar.includes("qris")
-                              ? "bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300"
-                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
-                          }`}>
-                            {order.metodeBayar.includes("duitku") || order.metodeBayar.includes("qris")
-                              ? "Duitku Gateway (QRIS/VA)"
-                              : "COD (Tunai ke Kurir)"}
-                          </span>
-                        </div>
-                        {order.tanggalBayar && (
-                          <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 pt-0.5">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Lunas: {new Date(order.tanggalBayar).toLocaleDateString("id-ID")}</span>
-                          </div>
-                        )}
-                        {order.kurirNama && (
-                          <div className="flex items-center justify-between text-[11px] pt-1 text-slate-500">
-                            <span>Kurir / Resi:</span>
-                            <span className="font-mono font-bold text-slate-700 dark:text-zinc-300">
-                              {order.kurirNama} {order.noResi ? `(${order.noResi})` : ""}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Footer Actions */}
-                    <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                      <a
-                        href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                          `Halo Kak ${order.namaPembeli}, kami dari Marketplace UPS HERU mengenai status pesanan no: ${order.noPesanan}.`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 transition-all border border-emerald-200 dark:border-emerald-800"
-                        title="Chat WhatsApp Pembeli"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                      </a>
-
-                      <button
-                        onClick={() => openEditOrderModal(order)}
-                        className="flex-1 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 shadow-sm"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Update Status & Resi</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ========================================================== */}
-      {/* TAB 2: KATALOG & STOK PRODUK */}
-      {/* ========================================================== */}
-      {activeTab === "products" && (
-        <div className="space-y-4">
-          {/* Header Action: Add product & Search */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
-              <input
-                type="text"
-                placeholder="Cari nama produk..."
-                value={searchProduct}
-                onChange={(e) => setSearchProduct(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-
-            <button
-              onClick={() => openProductForm()}
-              className="w-full sm:w-auto px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tambah Produk Baru</span>
-            </button>
-          </div>
-
-          {/* Product Grid */}
-          {loadingProducts ? (
-            <div className="py-20 text-center">
-              <div className="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-              <p className="text-xs font-bold text-slate-500">Memuat katalog produk...</p>
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="py-16 text-center bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-3xl p-6">
-              <Leaf className="w-12 h-12 text-slate-300 dark:text-zinc-700 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-slate-800 dark:text-zinc-200">Tidak ada produk</h3>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
-                Belum ada produk yang cocok dengan pencarian.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {filteredProducts.map((prod) => (
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+              {items.map((item) => (
                 <div
-                  key={prod.id}
-                  className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between hover:border-emerald-400 transition-all space-y-3"
+                  key={item.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-zinc-800/40"
                 >
-                  <div className="space-y-2">
-                    {/* Image / Thumbnail */}
-                    <div className="w-full h-36 bg-slate-100 dark:bg-zinc-800 rounded-xl overflow-hidden relative flex items-center justify-center">
-                      {prod.foto ? (
-                        <img
-                          src={prod.foto}
-                          alt={prod.nama}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <Leaf className="w-10 h-10 text-emerald-700/40" />
-                      )}
-                      {!prod.aktif && (
-                        <div className="absolute inset-0 bg-black/50 backdrop-blur-2xs flex items-center justify-center">
-                          <span className="text-[10px] font-black uppercase text-white bg-rose-600 px-2 py-0.5 rounded-md">
-                            Nonaktif
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <img
+                      src={item.imageUrl || "/images/upsheru-product-fallback.svg"}
+                      alt={item.title}
+                      className="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-200 dark:border-zinc-700"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                      }}
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.kodeBarang && (
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+                            {item.kodeBarang}
                           </span>
-                        </div>
-                      )}
-                      <span className="absolute top-2 left-2 text-[10px] font-bold bg-white/90 dark:bg-zinc-900/90 backdrop-blur-sm px-2 py-0.5 rounded-md text-slate-700 dark:text-zinc-300 shadow-sm">
-                        {prod.kategori.replace(/_/g, " ")}
-                      </span>
-                    </div>
-
-                    {/* Info */}
-                    <div>
-                      <h4 className="font-black text-slate-900 dark:text-white text-sm line-clamp-1">
-                        {prod.nama}
-                      </h4>
-                      <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
-                        Rp {prod.harga.toLocaleString("id-ID")}{" "}
-                        <span className="text-[11px] font-medium text-slate-400">/{prod.satuan}</span>
-                      </p>
-                    </div>
-
-                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">
-                      {prod.deskripsi}
-                    </p>
-
-                    {/* Stock & Weight */}
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100 dark:border-zinc-800">
-                      <span className="text-slate-500">Stok Tersedia:</span>
-                      <span
-                        className={`font-black ${
-                          prod.stok <= 5
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-slate-900 dark:text-white"
-                        }`}
-                      >
-                        {prod.stok} {prod.satuan}
-                      </span>
+                        )}
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            item.isActive
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"
+                          }`}
+                        >
+                          {item.isActive ? "Tayang" : "Nonaktif"}
+                        </span>
+                        {item.commissionRate && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-[#ee4d2d]">
+                            Komisi {item.commissionRate}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1">
+                        {item.title}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span className="font-bold text-[#ee4d2d]">
+                          Rp {item.price.toLocaleString("id-ID")}
+                        </span>
+                        <span>• {item.clicks} klik</span>
+                        <a
+                          href={item.affiliateUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>Link Shopee</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => openProductForm(prod)}
-                      className="flex-1 py-1.5 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-all flex items-center justify-center gap-1.5"
+                      type="button"
+                      onClick={() => handleToggleActive(item)}
+                      title={item.isActive ? "Sembunyikan" : "Tayangkan"}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
+                      {item.isActive ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                     </button>
                     <button
-                      onClick={() => handleDeleteProduct(prod.id, prod.nama)}
-                      className="p-1.5 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all"
-                      title="Hapus Produk"
+                      type="button"
+                      onClick={() => openEditModal(item)}
+                      title="Edit"
+                      className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      title="Hapus"
+                      className="p-2 rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -907,459 +598,284 @@ export default function ManajemenMarketplacePage() {
         </div>
       )}
 
-      {/* ========================================================== */}
-      {/* TAB 3: PENGATURAN SHOPEE AFFILIATE & KODE BARANG */}
-      {/* ========================================================== */}
-      {activeTab === "affiliate" && (
-        <div className="space-y-6">
-          {/* Header Banner */}
-          <div className="bg-gradient-to-r from-orange-500 via-[#ee4d2d] to-amber-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-black">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Pengaturan Link Afiliasi Shopee Resmi</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black">
-              Kelola Kode Barang & Tautan Shopee Affiliate
+      {/* Tab 2: Shopee Open API Credentials */}
+      {tab === "api" && (
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 max-w-xl space-y-5 shadow-sm">
+          <div className="space-y-1">
+            <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
+              Kredensial Shopee Affiliate Open API
             </h2>
-            <p className="text-xs sm:text-sm text-orange-100 max-w-3xl leading-relaxed">
-              Masukkan tautan Shopee Affiliate Anda (contoh: <code className="bg-black/30 px-1.5 py-0.5 rounded text-white font-mono">https://s.shopee.co.id/...</code>) untuk setiap kode barang. Setiap link yang disimpan di sini akan langsung menjadi target tombol <strong>&quot;Beli di Shopee&quot;</strong> di etalase publik warga.
+            <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+              Ambil <strong>App ID</strong> dan <strong>App Secret</strong> dari portal resmi{" "}
+              <code className="text-emerald-700 dark:text-emerald-400">open-api.affiliate.shopee.co.id</code>{" "}
+              (atau menu API di Shopee Affiliate). Kredensial disimpan terenkripsi AES-256-GCM di server.
             </p>
           </div>
 
-          {/* Controls: Search, Refresh, Batch Save */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <form onSubmit={handleSaveApi} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                App ID
+              </label>
               <input
                 type="text"
-                placeholder="Cari berdasarkan Kode Barang (TS-01), Nama, Kategori..."
-                value={searchAffiliate}
-                onChange={(e) => setSearchAffiliate(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]"
+                value={appId}
+                onChange={(e) => setAppId(e.target.value)}
+                placeholder={apiStatus.appIdMasked ? `Tersimpan (${apiStatus.appIdMasked}) — isi untuk ganti` : "Contoh: 11314392149"}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-mono"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                App Secret
+              </label>
+              <input
+                type="password"
+                value={appSecret}
+                onChange={(e) => setAppSecret(e.target.value)}
+                placeholder={apiStatus.configured ? "•••••••••••• (isi untuk ganti)" : "Tempel App Secret Shopee Affiliate"}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-mono"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <button
-                onClick={() => fetchAffiliateProducts()}
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 shadow-sm"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Refresh</span>
-              </button>
-              <button
-                onClick={handleSaveAllAffiliate}
-                disabled={savingAllAffiliate}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white text-xs font-bold shadow-md shadow-[#ee4d2d]/25 transition-all disabled:opacity-50"
+                type="submit"
+                disabled={savingApi}
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <Save className="w-4 h-4" />
-                <span>{savingAllAffiliate ? "Menyimpan Semua..." : "Simpan Semua Link"}</span>
+                <span>{savingApi ? "Menyimpan..." : "Simpan & Tes Koneksi"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTestApi}
+                disabled={testingApi}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${testingApi ? "animate-spin" : ""}`} />
+                <span>{testingApi ? "Menguji..." : "Tes Koneksi"}</span>
               </button>
             </div>
-          </div>
-
-          {/* Affiliate Product List */}
-          {loadingAffiliate ? (
-            <div className="py-20 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200 dark:border-zinc-800">
-              <div className="w-8 h-8 border-2 border-[#ee4d2d] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <p className="text-xs font-bold text-slate-500">Memuat daftar barang affiliate...</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {affiliateProducts
-                .filter((p) => {
-                  if (!searchAffiliate.trim()) return true;
-                  const q = searchAffiliate.toLowerCase();
-                  return (
-                    p.kodeBarang.toLowerCase().includes(q) ||
-                    p.nama.toLowerCase().includes(q) ||
-                    p.kategori.toLowerCase().includes(q)
-                  );
-                })
-                .map((prod) => {
-                  const currentInput = editingUrls[prod.kodeBarang] ?? (prod.shopeeUrl || "");
-                  const isSavingThis = savingKode === prod.kodeBarang;
-                  return (
-                    <div
-                      key={prod.id}
-                      className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm hover:border-[#ee4d2d]/60 transition-all flex flex-col lg:flex-row lg:items-center gap-4 justify-between"
-                    >
-                      {/* Left: Thumbnail & Details */}
-                      <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                        <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-800 shrink-0 border border-slate-200 dark:border-zinc-700">
-                          <img
-                            src={prod.foto || "/images/upsheru-product-fallback.svg"}
-                            alt={prod.nama}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
-                            }}
-                          />
-                        </div>
-
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2.5 py-0.5 rounded-md bg-[#ee4d2d] text-white font-mono font-black text-xs">
-                              {prod.kodeBarang}
-                            </span>
-                            <span className="text-[11px] font-bold text-slate-500 uppercase">
-                              {prod.kategori.replace(/_/g, " ")}
-                            </span>
-                            {prod.badge && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ee4d2d]">
-                                {prod.badge}
-                              </span>
-                            )}
-                          </div>
-
-                          <h3 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                            {prod.nama}
-                          </h3>
-
-                          <p className="text-xs font-black text-[#ee4d2d]">
-                            Rp {prod.harga.toLocaleString("id-ID")}
-                            <span className="text-[10px] text-slate-400 font-normal"> / {prod.satuan}</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Right: URL Input & Actions */}
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-3/5">
-                        <div className="relative flex-1">
-                          <Link2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                          <input
-                            type="url"
-                            placeholder="https://s.shopee.co.id/..."
-                            value={currentInput}
-                            onChange={(e) =>
-                              setEditingUrls({ ...editingUrls, [prod.kodeBarang]: e.target.value })
-                            }
-                            className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-800/80 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#ee4d2d]"
-                          />
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {currentInput ? (
-                            <a
-                              href={currentInput}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:text-[#ee4d2d] hover:border-[#ee4d2d] transition-all"
-                              title="Buka / Tes Link di Tab Baru"
-                            >
-                              <ExternalLink className="w-4 h-4" />
-                            </a>
-                          ) : null}
-
-                          <button
-                            onClick={() => handleSaveSingleAffiliate(prod.kodeBarang)}
-                            disabled={isSavingThis}
-                            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-zinc-800 hover:bg-[#ee4d2d] dark:hover:bg-[#ee4d2d] text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                          >
-                            <Save className="w-3.5 h-3.5" />
-                            <span>{isSavingThis ? "Simpan..." : "Simpan"}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
+          </form>
         </div>
       )}
 
-      {/* ========================================================== */}
-      {/* MODAL UPDATE STATUS PESANAN */}
-      {/* ========================================================== */}
-      {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in overflow-y-auto">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 shrink-0">
-              <div>
-                <span className="text-[10px] font-mono font-black text-slate-400 block">
-                  {selectedOrder.noPesanan}
-                </span>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  Update Pesanan Marketplace
-                </h3>
-              </div>
+      {/* Add/Edit Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-xl p-5 sm:p-6 space-y-5 shadow-2xl my-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="font-black text-base text-slate-900 dark:text-white">
+                {editingId ? "Edit Produk Shopee" : "Tambah Produk Shopee Affiliate"}
+              </h2>
               <button
-                onClick={() => setSelectedOrder(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto py-3 space-y-3 text-xs pr-1">
-              {/* Ringkasan Akumulasi Terpisah */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/60 space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Pembeli:</span>
-                  <span className="font-bold text-slate-800 dark:text-zinc-200">{selectedOrder.namaPembeli} ({selectedOrder.noTelepon})</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Subtotal Produk:</span>
-                  <span className="font-bold text-slate-800 dark:text-zinc-200">
-                    Rp {(selectedOrder.totalHarga - selectedOrder.ongkir).toLocaleString("id-ID")}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Biaya Kirim:</span>
-                  <span className="font-bold text-slate-800 dark:text-zinc-200">
-                    {selectedOrder.ongkir === 0 ? "GRATIS" : `Rp ${selectedOrder.ongkir.toLocaleString("id-ID")}`}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-zinc-700 font-extrabold text-slate-900 dark:text-white">
-                  <span>Total Tagihan:</span>
-                  <span className="text-emerald-700 dark:text-emerald-400">
-                    Rp {selectedOrder.totalHarga.toLocaleString("id-ID")}
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1 text-[11px] text-slate-500">
-                  <span>Metode:</span>
-                  <span className="font-bold uppercase text-slate-700 dark:text-zinc-300">
-                    {selectedOrder.metodeBayar}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                  Status Pesanan
-                </label>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option value="menunggu_pembayaran">Menunggu Pembayaran</option>
-                  <option value="diproses">Diproses (Sedang Dikemas)</option>
-                  <option value="dikirim">Dikirim (Dalam Pengantaran)</option>
-                  <option value="selesai">Selesai (Pesanan Diterima)</option>
-                  <option value="dibatalkan">Dibatalkan</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                  Nama Kurir / Petugas Pengantar
-                </label>
+            {/* 1-Click Shopee Link Lookup */}
+            <div className="p-3.5 rounded-2xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 space-y-2">
+              <label className="block text-xs font-bold text-[#ee4d2d]">
+                1. Tempel Link Produk / Shortlink Shopee (Tarik Judul & Foto Otomatis)
+              </label>
+              <div className="flex gap-2">
                 <input
-                  type="text"
-                  placeholder="Misal: Kurir Internal UPS / JNE / Gosend"
-                  value={editKurir}
-                  onChange={(e) => setEditKurir(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  type="url"
+                  value={pasteUrl}
+                  onChange={(e) => setPasteUrl(e.target.value)}
+                  placeholder="https://s.shopee.co.id/... atau https://shopee.co.id/...-i.123.456"
+                  className="flex-1 px-3 py-2 rounded-xl border border-orange-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
                 />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                  Nomor Resi / Pelacakan
-                </label>
-                <input
-                  type="text"
-                  placeholder="Misal: RESI-UPS-00129"
-                  value={editResi}
-                  onChange={(e) => setEditResi(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
-              <button
-                type="button"
-                onClick={() => setSelectedOrder(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl transition-all"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveOrder}
-                disabled={savingOrder}
-                className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-50"
-              >
-                {savingOrder ? "Menyimpan..." : "Simpan Perubahan"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================== */}
-      {/* MODAL TAMBAH / EDIT PRODUK */}
-      {/* ========================================================== */}
-      {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in overflow-y-auto">
-          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800 shrink-0">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {editingProduct ? "Edit Produk UPS HERU" : "Tambah Produk Baru"}
-              </h3>
-              <button
-                onClick={() => setShowProductModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProduct} className="flex-1 min-h-0 flex flex-col">
-              <div className="flex-1 min-h-0 overflow-y-auto py-3 space-y-3.5 text-xs pr-1">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                    Nama Produk *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Misal: Pupuk Kompos Organik TPS 3R (5 Kg)"
-                    value={prodForm.nama}
-                    onChange={(e) => setProdForm({ ...prodForm, nama: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-bold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Kategori *
-                    </label>
-                    <select
-                      value={prodForm.kategori}
-                      onChange={(e) => setProdForm({ ...prodForm, kategori: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      {KATEGORI_OPTIONS.map((k) => (
-                        <option key={k.id} value={k.id}>
-                          {k.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Harga Satuan (Rp) *
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      placeholder="15000"
-                      value={prodForm.harga}
-                      onChange={(e) => setProdForm({ ...prodForm, harga: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Stok *
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      value={prodForm.stok}
-                      onChange={(e) => setProdForm({ ...prodForm, stok: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Satuan *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="sak, botol, kg, pcs"
-                      value={prodForm.satuan}
-                      onChange={(e) => setProdForm({ ...prodForm, satuan: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                      Berat (Gram) *
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      value={prodForm.beratGram}
-                      onChange={(e) => setProdForm({ ...prodForm, beratGram: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                    URL Foto Produk
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://... atau /images/produk.jpg"
-                    value={prodForm.foto}
-                    onChange={(e) => setProdForm({ ...prodForm, foto: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-[11px]"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
-                    Deskripsi & Manfaat *
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    placeholder="Jelaskan spesifikasi, kandungan hara, cara pakai, dan manfaat produk..."
-                    value={prodForm.deskripsi}
-                    onChange={(e) => setProdForm({ ...prodForm, deskripsi: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="prodAktif"
-                    checked={prodForm.aktif}
-                    onChange={(e) => setProdForm({ ...prodForm, aktif: e.target.checked })}
-                    className="w-4 h-4 rounded-md text-emerald-700 focus:ring-emerald-500"
-                  />
-                  <label htmlFor="prodAktif" className="font-bold text-slate-800 dark:text-zinc-200">
-                    Tampilkan produk ini di etalase toko (Aktif)
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-zinc-800 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowProductModal(false)}
-                  className="px-4 py-2.5 text-xs font-bold text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 rounded-xl transition-all"
+                  onClick={handleLookupShopee}
+                  disabled={lookingUp}
+                  className="px-3.5 py-2 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] disabled:opacity-50 text-white text-xs font-bold shrink-0 inline-flex items-center gap-1.5"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>{lookingUp ? "Menarik..." : "Tarik Data"}</span>
+                </button>
+              </div>
+              {lookupHint && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                  {lookupHint}
+                </p>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveItem} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold mb-1">Judul Produk *</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Kode Barang</label>
+                  <input
+                    type="text"
+                    value={form.kodeBarang}
+                    onChange={(e) => setForm({ ...form, kodeBarang: e.target.value })}
+                    placeholder="TS-03"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">Link Affiliate Shopee *</label>
+                <input
+                  type="url"
+                  required
+                  value={form.affiliateUrl}
+                  onChange={(e) => setForm({ ...form, affiliateUrl: e.target.value })}
+                  placeholder="https://s.shopee.co.id/..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold">URL Foto Produk / Upload *</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    placeholder="https://down-id.img.susercontent.com/... atau upload"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                  />
+                  <label className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-bold cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5 shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingImg ? "..." : "Upload"}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {form.imageUrl && (
+                  <img
+                    src={form.imageUrl}
+                    alt="Preview"
+                    className="w-24 h-16 rounded-lg object-cover border border-slate-200 dark:border-zinc-700"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                    }}
+                  />
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold mb-1">Kategori</label>
+                  <select
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Harga (Rp)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.price}
+                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Badge (Opsional)</label>
+                  <input
+                    type="text"
+                    value={form.badge}
+                    onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                    placeholder="Rekomendasi"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">Catatan / Alasan Rekomendasi</label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs pt-1">
+                <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                  />
+                  <span>Tayangkan di Katalog</span>
+                </label>
+                <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.isFeatured}
+                    onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                  />
+                  <span>Utamakan di Urutan Atas</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-bold"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={savingProduct}
-                  className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-50"
+                  disabled={savingItem}
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold"
                 >
-                  {savingProduct ? "Menyimpan..." : "Simpan Produk"}
+                  {savingItem ? "Menyimpan..." : "Simpan Produk"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Hapus Produk Affiliate?"
+        message={`Produk "${deleteTarget?.title || ""}" akan dihapus dari katalog Shopee Affiliate.`}
+        confirmText="Hapus"
+        variant="danger"
+        onConfirm={handleDeleteConfirmed}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

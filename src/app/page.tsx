@@ -17,9 +17,6 @@ import {
   ChevronRight,
   Sparkles,
   AlertCircle,
-  ShoppingBag,
-  PackageCheck,
-  Leaf,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -32,7 +29,6 @@ import LiveActivityCard from "@/components/landing/LiveActivityCard";
 import { generateLocalBusinessJsonLd } from "@/lib/seo";
 import { DEFAULT_ARTIKEL, getArticleCoverImage, cleanArticleSnippet } from "@/lib/default-articles";
 import ArticleImage from "@/components/ArticleImage";
-import ProductImage from "@/components/ProductImage";
 import { NativeGuardedLink } from "@/components/mobile/LandingApkBanner";
 import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import { getLayananImages } from "@/lib/layanan-images";
@@ -253,7 +249,7 @@ export default async function LandingPage() {
                   </Link>
                 </div>
 
-                {/* Sub links: Pickup Sampah Besar & Marketplace */}
+                {/* Sub links: Pickup Sampah Besar */}
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-600 dark:text-zinc-400 w-full min-w-0">
                   <div className="inline-flex items-center gap-1 min-w-0">
                     <span className="text-slate-500 dark:text-zinc-400">Sampah besar / puing?</span>
@@ -261,14 +257,6 @@ export default async function LandingPage() {
                       <span>Pickup Sekali Angkut</span>
                       <ChevronRight className="w-3 h-3" />
                     </Link>
-                  </div>
-                  <span className="hidden sm:inline text-slate-300 dark:text-zinc-700">•</span>
-                  <div className="inline-flex items-center gap-1 min-w-0">
-                    <span className="text-slate-500 dark:text-zinc-400">Butuh pupuk kompos?</span>
-                    <a href="#produk-olahan" className="text-emerald-700 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-0.5">
-                      <span>Lihat Produk Olahan</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </a>
                   </div>
                 </div>
               </div>
@@ -663,248 +651,6 @@ export default async function LandingPage() {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 6b. Produk Resmi Olahan TPS 3R UPS HERU (Kotak2 Produk Seperti Paket Layanan) ── */}
-        <section id="produk-olahan" className="py-10 sm:py-16 md:py-20 px-4 sm:px-6 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800">
-          <div className="max-w-6xl mx-auto space-y-6 sm:space-y-12">
-            <div className="text-center max-w-2xl mx-auto space-y-2 sm:space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0d7a75] dark:text-emerald-400 flex items-center justify-center gap-1.5">
-                <Leaf className="w-3.5 h-3.5" />
-                <span>Ekonomi Sirkular Kota Depok</span>
-              </span>
-              <h2 className="text-xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">
-                Produk Resmi Olahan TPS 3R UPS HERU
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
-                Pilih produk turunan hasil biokonversi dan daur ulang sampah terpilah. Setiap pembelian langsung membuka halaman produk resmi untuk pemesanan instan tanpa repot.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
-              {/* Box 1: Pupuk Kompos Organik 5kg */}
-              <div className="group bg-slate-50 dark:bg-zinc-950 border-2 border-slate-200 dark:border-zinc-800 hover:border-[#0d7a75] dark:hover:border-emerald-500 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl transition-all duration-300">
-                <div className="bg-[#0d7a75] text-white text-[11px] font-extrabold uppercase py-1.5 px-4 text-center tracking-wider flex items-center justify-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>Pilihan Terfavorit Pekarangan</span>
-                </div>
-
-                <div className="relative aspect-[21/9] sm:aspect-[16/10] w-full bg-slate-900 overflow-hidden border-b border-slate-100 dark:border-zinc-800">
-                  <ProductImage
-                    src="https://images.unsplash.com/photo-1585314062340-f1a5a7c9328d?auto=format&fit=crop&w=800&q=80"
-                    alt="Pupuk Kompos Organik TPS 3R UPS HERU 5kg"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <span className="absolute bottom-2 left-3 sm:bottom-2.5 sm:left-3.5 text-[11px] font-bold text-white drop-shadow flex items-center gap-1.5 z-10">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    Pupuk Organik Matang (5 Kg)
-                  </span>
-                </div>
-
-                <div className="p-4 sm:p-7 flex-1 flex flex-col justify-between space-y-3.5 sm:space-y-4">
-                  <div className="space-y-3 sm:space-y-4">
-                    <div>
-                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                        Pupuk Kompos Organik (5 kg)
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        Fermentasi sampah organik dapur warga TPS 3R Kalibaru
-                      </p>
-                    </div>
-                    <div className="py-2 sm:py-2.5 border-y border-slate-200/80 dark:border-zinc-800">
-                      <span className="text-xs text-slate-400 font-medium">Harga Resmi</span>
-                      <div className="flex items-baseline gap-1 mt-0.5">
-                        <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rp 25.000</span>
-                        <span className="text-xs text-slate-500">/ sak</span>
-                      </div>
-                    </div>
-                    <ul className="space-y-2 sm:space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 font-medium">
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0d7a75] shrink-0 mt-0.5" />
-                        <span>Kaya unsur hara makro & mikro alami</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0d7a75] shrink-0 mt-0.5" />
-                        <span>Menggemburkan tanah & menyuburkan tanaman</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0d7a75] shrink-0 mt-0.5" />
-                        <span>Steril dari bakteri jahat & bebas biji gulma</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#0d7a75] shrink-0 mt-0.5" />
-                        <span>Bisa diantar kurir atau ambil di lokasi TPS 3R</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 sm:pt-4">
-                    <Link
-                      href="/marketplace/pupuk-kompos-organik-5kg"
-                      className="w-full min-h-[44px] py-2.5 sm:py-3.5 bg-[#0d7a75] hover:bg-[#0b6460] text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>Buka Produk & Pesan</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Box 2: Pupuk Organik Cair (POC) 1 Liter */}
-              <div className="group bg-slate-50 dark:bg-zinc-950 border-2 border-slate-200 dark:border-zinc-800 hover:border-emerald-500 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl transition-all duration-300">
-                <div className="bg-emerald-700 text-white text-[11px] font-extrabold uppercase py-1.5 px-4 text-center tracking-wider flex items-center justify-center gap-1.5">
-                  <Leaf className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>Konsentrat Nutrisi Daun & Akar</span>
-                </div>
-
-                <div className="relative aspect-[21/9] sm:aspect-[16/10] w-full bg-slate-900 overflow-hidden border-b border-slate-100 dark:border-zinc-800">
-                  <ProductImage
-                    src="https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=600&q=80"
-                    alt="Pupuk Organik Cair POC UPS HERU 1 Liter"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <span className="absolute bottom-2 left-3 sm:bottom-2.5 sm:left-3.5 text-[11px] font-bold text-white drop-shadow flex items-center gap-1.5 z-10">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    Bio-Nutrisi Tanaman (1 Liter)
-                  </span>
-                </div>
-
-                <div className="p-4 sm:p-7 flex-1 flex flex-col justify-between space-y-3.5 sm:space-y-4">
-                  <div className="space-y-3 sm:space-y-4">
-                    <div>
-                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                        Pupuk Organik Cair (POC) 1L
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        Konsentrat mikroorganisme baik siap campur semprot
-                      </p>
-                    </div>
-                    <div className="py-2 sm:py-2.5 border-y border-slate-200/80 dark:border-zinc-800">
-                      <span className="text-xs text-slate-400 font-medium">Harga Resmi</span>
-                      <div className="flex items-baseline gap-1 mt-0.5">
-                        <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rp 35.000</span>
-                        <span className="text-xs text-slate-500">/ botol</span>
-                      </div>
-                    </div>
-                    <ul className="space-y-2 sm:space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 font-medium">
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>Kaya mikroba aktif pemacu pertumbuhan</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>Mudah diserap daun melalui stomata</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>Sangat hemat, 1 botol menghasilkan puluhan liter</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                        <span>Aman untuk tanaman sayur konsumsi & hias</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 sm:pt-4">
-                    <Link
-                      href="/marketplace/poc-nutrisi-tanaman-1l"
-                      className="w-full min-h-[44px] py-2.5 sm:py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>Buka Produk & Pesan</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              {/* Box 3: Tempat Sampah Pilah 2-in-1 */}
-              <div className="group bg-slate-50 dark:bg-zinc-950 border-2 border-slate-200 dark:border-zinc-800 hover:border-teal-500 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl transition-all duration-300">
-                <div className="bg-teal-700 text-white text-[11px] font-extrabold uppercase py-1.5 px-4 text-center tracking-wider flex items-center justify-center gap-1.5">
-                  <PackageCheck className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-                  <span>Solusi Pilah Praktis Keluarga</span>
-                </div>
-
-                <div className="relative aspect-[21/9] sm:aspect-[16/10] w-full bg-slate-900 overflow-hidden border-b border-slate-100 dark:border-zinc-800">
-                  <ProductImage
-                    src="https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80"
-                    alt="Tempat Sampah Pilah 2 in 1 UPS HERU"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent pointer-events-none" />
-                  <span className="absolute bottom-2 left-3 sm:bottom-2.5 sm:left-3.5 text-[11px] font-bold text-white drop-shadow flex items-center gap-1.5 z-10">
-                    <span className="w-2 h-2 rounded-full bg-teal-400" />
-                    Kapasitas 2×20 Liter Pedal
-                  </span>
-                </div>
-
-                <div className="p-4 sm:p-7 flex-1 flex flex-col justify-between space-y-3.5 sm:space-y-4">
-                  <div className="space-y-3 sm:space-y-4">
-                    <div>
-                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                        Tempat Sampah Pilah 2-in-1
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        Kompartemen terpisah pedal higienis untuk dapur & ruang kerja
-                      </p>
-                    </div>
-                    <div className="py-2.5 border-y border-slate-200/80 dark:border-zinc-800">
-                      <span className="text-xs text-slate-400 font-medium">Harga Resmi</span>
-                      <div className="flex items-baseline gap-1 mt-0.5">
-                        <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Rp 120.000</span>
-                        <span className="text-xs text-slate-500">/ set</span>
-                      </div>
-                    </div>
-                    <ul className="space-y-2 sm:space-y-2.5 text-xs text-slate-600 dark:text-zinc-300 font-medium">
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-                        <span>Dua ruang pisah: Organik & Anorganik</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-                        <span>Sistem pedal kaki higienis tanpa sentuh tangan</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-                        <span>Bahan kokoh berkualitas tahan lama</span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
-                        <span>Mempermudah pemilahan langsung dari rumah</span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 sm:pt-4">
-                    <Link
-                      href="/marketplace/tempat-sampah-pilah-2in1"
-                      className="w-full min-h-[44px] py-2.5 sm:py-3.5 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>Buka Produk & Pesan</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Link to Full Marketplace Catalog */}
-            <div className="text-center pt-2">
-              <Link
-                href="/marketplace"
-                className="inline-flex items-center justify-center w-full sm:w-auto gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-bold text-xs sm:text-sm transition-all shadow-sm active:scale-95 text-center"
-              >
-                <ShoppingBag className="w-4 h-4 text-[#ee4d2d] shrink-0" />
-                <span>Buka Katalog Lengkap Rekomendasi Alat Kebersihan & Pilah Sampah (Shopee Affiliate)</span>
-                <ChevronRight className="w-4 h-4 shrink-0" />
-              </Link>
             </div>
           </div>
         </section>

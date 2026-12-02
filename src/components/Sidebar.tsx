@@ -104,7 +104,7 @@ const menuConfig: Record<string, MenuItemDef> = {
   tenants: { label: "Mitra & Database", href: "/tenants", icon: Building2 },
   "data-kontrol": { label: "Kontrol Kontak WA", href: "/data-kontrol", icon: Smartphone },
   "pickup-insidental": { label: "Pickup Sekali Angkut", href: "/pickup-insidental", icon: PackageCheck },
-  "manajemen-marketplace": { label: "Toko Olahan & Pupuk", href: "/manajemen-marketplace", icon: ShoppingBag },
+  "manajemen-marketplace": { label: "Shopee Affiliate", href: "/manajemen-marketplace", icon: ShoppingBag },
   "ecosystem-map": { label: "Peta Ekosistem Mitra", href: "/ecosystem-map", icon: Globe },
   "notifikasi-saas": { label: "Alert & Insiden SaaS", href: "/notifikasi-saas", icon: AlertTriangle },
   subscriptions: { label: "Paket & Langganan", href: "/subscriptions", icon: Package },

@@ -59,6 +59,7 @@ export default function KomplainPage() {
   // State Resolve Modal
   const [showResolve, setShowResolve] = useState<Komplain | null>(null);
   const [formResolve, setFormResolve] = useState({ tanggapan: "", status: "selesai" });
+  const [resolving, setResolving] = useState(false);
 
   // State Forward to WhatsApp Modal
   const [showForward, setShowForward] = useState<Komplain | null>(null);
@@ -314,17 +315,26 @@ export default function KomplainPage() {
   // Eksekusi Resolve Status
   async function handleResolve(e: React.FormEvent) {
     e.preventDefault();
-    if (!showResolve) return;
-    const res = await fetch(`/api/komplain/${showResolve.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formResolve),
-    });
-    if (res.ok) {
-      setShowResolve(null);
-      setFormResolve({ tanggapan: "", status: "selesai" });
-      showToast("Status komplain berhasil diperbarui");
-      fetchData();
+    if (!showResolve || resolving) return;
+    setResolving(true);
+    try {
+      const res = await fetch(`/api/komplain/${showResolve.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formResolve),
+      });
+      if (res.ok) {
+        setShowResolve(null);
+        setFormResolve({ tanggapan: "", status: "selesai" });
+        showToast("Status komplain berhasil diperbarui");
+        fetchData();
+      } else {
+        showToast("Gagal memperbarui status komplain", "error");
+      }
+    } catch {
+      showToast("Gagal menghubungi server", "error");
+    } finally {
+      setResolving(false);
     }
   }
 
@@ -900,9 +910,10 @@ export default function KomplainPage() {
                 <button
                   type="submit"
                   form="resolve-form"
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg shadow-sm active:scale-95 transition-all"
+                  disabled={resolving}
+                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs rounded-lg shadow-sm active:scale-95 transition-all"
                 >
-                  Simpan Status
+                  {resolving ? "Menyimpan..." : "Simpan Status"}
                 </button>
               </div>
             </form>

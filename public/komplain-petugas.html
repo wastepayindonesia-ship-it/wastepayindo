@@ -1166,6 +1166,8 @@
   const VALID_PINS = ["2026", "7788", "1234"];
 
   let userState = {};
+  let isSyncing = false;
+  let syncQueued = false;
   let currentTab = "all";
   let currentSearch = "";
   let currentWilayah = "all";
@@ -1564,7 +1566,7 @@
     userState[id].updatedAt = new Date().toISOString();
     saveLocalState();
     render();
-    syncWithCloud();
+    showToast(isChecked ? "Ditandai selesai. Klik 'Simpan & Selesaikan' untuk kirim ke server." : "Status diubah ke proses.");
   }
 
   function handleCameraUpload(id, input) {
@@ -1634,6 +1636,7 @@
     userState[id].tanggapan = note;
     userState[id].isDone = isDone;
     userState[id].updatedAt = new Date().toISOString();
+    userState[id].pendingSync = true;
 
     saveLocalState();
     render();
@@ -1642,6 +1645,12 @@
   }
 
   async function syncWithCloud() {
+    if (isSyncing) {
+      syncQueued = true;
+      return;
+    }
+    isSyncing = true;
+
     const badgeText = document.getElementById("syncText");
     const badgeDot = document.getElementById("syncDot");
     badgeText.innerText = "Menghubungkan...";
@@ -1650,7 +1659,41 @@
     try {
       const pin = sessionStorage.getItem(PIN_KEY) || "2026";
 
-      // 1. Ambil update dari server jika online
+      // 1. Kirim hanya update lokal yang belum tersinkron (pendingSync === true)
+      const pendingUpdates = {};
+      Object.keys(userState).forEach((id) => {
+        const entry = userState[id];
+        if (entry && entry.pendingSync === true) {
+          const { pendingSync: _ignored, ...cleanPayload } = entry;
+          pendingUpdates[id] = cleanPayload;
+        }
+      });
+
+      const pendingIds = Object.keys(pendingUpdates);
+      if (pendingIds.length > 0) {
+        const postRes = await fetch("/api/publik/komplain-sync", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-komplain-pin": pin,
+          },
+          body: JSON.stringify({
+            pin: pin,
+            updates: pendingUpdates,
+          }),
+        });
+
+        if (!postRes.ok) throw new Error("Server menolak update.");
+
+        pendingIds.forEach((id) => {
+          if (userState[id] && userState[id].updatedAt === pendingUpdates[id].updatedAt) {
+            userState[id].pendingSync = false;
+          }
+        });
+        saveLocalState();
+      }
+
+      // 2. Ambil update terbaru dari server jika online
       try {
         const fetchRes = await fetch("/api/publik/komplain-sync?pin=" + encodeURIComponent(pin));
         if (fetchRes.ok) {
@@ -1665,30 +1708,18 @@
         console.warn("Offline fetch mode:", errGet);
       }
 
-      // 2. Kirim update lokal ke server
-      const hasLocalUpdates = Object.keys(userState).length > 0;
-      if (hasLocalUpdates) {
-        const postRes = await fetch("/api/publik/komplain-sync", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-komplain-pin": pin,
-          },
-          body: JSON.stringify({
-            pin: pin,
-            updates: userState,
-          }),
-        });
-
-        if (!postRes.ok) throw new Error("Server menolak update.");
-      }
-
       badgeText.innerText = "Tersinkron";
       badgeDot.innerText = "🟢";
       updateKPIs();
     } catch (e) {
       badgeText.innerText = "Mode Offline";
       badgeDot.innerText = "🟠";
+    } finally {
+      isSyncing = false;
+      if (syncQueued) {
+        syncQueued = false;
+        syncWithCloud();
+      }
     }
   }
 

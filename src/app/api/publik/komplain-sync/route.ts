@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { persistBase64Image } from "@/lib/server/media-storage";
-import { isWaEnabled, kirimWhatsApp, templateUpdateKomplainPelanggan } from "@/lib/wa";
+import { kirimNotifUpdateKomplainPelanggan } from "@/lib/server/komplain-notif";
 
 export const dynamic = "force-dynamic";
 
@@ -196,16 +196,17 @@ export async function GET(request: Request) {
       }
     }
 
-    // Gabungkan updates ke komplain
+    // Gabungkan updates ke komplain (DB "selesai" tidak boleh diregresi oleh cache JSON lama)
     complaints = complaints.map((k) => {
       const up = updates[String(k.id)];
       if (up) {
+        const effectiveStatus = k.status === "selesai" ? "selesai" : (up.status || k.status);
         return {
           ...k,
-          status: up.status || k.status,
+          status: effectiveStatus,
           tanggapan: up.tanggapan || up.note || k.tanggapan,
           fotoBuktiSelesai: up.fotoBukti || null,
-          isDone: up.isDone ?? (up.status === "selesai"),
+          isDone: effectiveStatus === "selesai" ? true : (up.isDone ?? false),
           updatedAt: up.updatedAt || k.updatedAt,
         };
       }
@@ -263,8 +264,6 @@ export async function POST(request: Request) {
     }
 
     const merged = { ...existingUpdates, ...updatesPayload };
-    fs.mkdirSync(path.dirname(UPDATE_FILE), { recursive: true });
-    fs.writeFileSync(UPDATE_FILE, JSON.stringify(merged, null, 2), "utf8");
 
     // 2. Sinkronkan ke database PostgreSQL (Idempoten)
     let dbUpdatedCount = 0;
@@ -299,36 +298,79 @@ export async function POST(request: Request) {
             newStatus = "selesai";
           }
           const newTanggapan = upd.tanggapan || upd.note || komplain.tanggapan;
+          const hasPhotoChange = savedFoto !== komplain.foto;
+          const hasFieldChange = newTanggapan !== komplain.tanggapan || hasPhotoChange;
 
-          await prisma.komplain.update({
-            where: { id },
-            data: {
-              status: newStatus,
-              tanggapan: newTanggapan,
-              ...(savedFoto !== komplain.foto ? { foto: savedFoto } : {}),
-            },
-          });
-          dbUpdatedCount++;
-
-          // Jika selesai, kirim notifikasi WA ke warga via server (privasi nomor warga terjaga)
-          if (newStatus === "selesai" && isWaEnabled() && komplain.pelanggan?.noTelepon) {
-            try {
-              const pesan = templateUpdateKomplainPelanggan({
-                tiketId: komplain.id,
-                namaPelanggan: komplain.pelanggan.nama,
+          // Jangan regresi status komplain yang sudah selesai dari cache offline lama
+          if (komplain.status === "selesai") {
+            if (newStatus !== "selesai") {
+              merged[idStr] = {
+                ...(merged[idStr] || {}),
                 status: "selesai",
-                tanggapan: newTanggapan || "Sampah selesai diangkut oleh armada lapangan.",
+                isDone: true,
+                tanggapan: komplain.tanggapan,
+              };
+            } else if (hasFieldChange) {
+              await prisma.komplain.update({
+                where: { id },
+                data: {
+                  tanggapan: newTanggapan,
+                  ...(hasPhotoChange ? { foto: savedFoto } : {}),
+                },
               });
-              await kirimWhatsApp(komplain.pelanggan.noTelepon, pesan).catch(() => {});
-            } catch (errWa) {
-              console.warn("[komplain-sync] Gagal kirim WA konfirmasi:", errWa);
+              dbUpdatedCount++;
             }
+            continue;
+          }
+
+          if (newStatus === "selesai") {
+            // Atomic claim: hanya transaksi pertama yang mengubah status ke "selesai" yang boleh kirim WA
+            const claimed = await prisma.komplain.updateMany({
+              where: { id, status: { not: "selesai" } },
+              data: {
+                status: "selesai",
+                tanggapan: newTanggapan,
+                ...(hasPhotoChange ? { foto: savedFoto } : {}),
+              },
+            });
+
+            if (claimed.count > 0) {
+              dbUpdatedCount++;
+              if (komplain.pelanggan?.noTelepon) {
+                try {
+                  await kirimNotifUpdateKomplainPelanggan({
+                    tiketId: komplain.id,
+                    pelangganId: komplain.pelanggan.id,
+                    namaPelanggan: komplain.pelanggan.nama,
+                    noTelepon: komplain.pelanggan.noTelepon,
+                    status: "selesai",
+                    tanggapan: newTanggapan || "Sampah selesai diangkut oleh armada lapangan.",
+                    tenantId: komplain.tenantId,
+                  });
+                } catch (errWa) {
+                  console.warn("[komplain-sync] Gagal kirim WA konfirmasi:", errWa);
+                }
+              }
+            }
+          } else if (newStatus !== komplain.status || hasFieldChange) {
+            await prisma.komplain.update({
+              where: { id },
+              data: {
+                status: newStatus,
+                tanggapan: newTanggapan,
+                ...(hasPhotoChange ? { foto: savedFoto } : {}),
+              },
+            });
+            dbUpdatedCount++;
           }
         }
       } catch (errDb) {
         console.warn(`[komplain-sync] Gagal update komplain #${id} di DB:`, errDb);
       }
     }
+
+    fs.mkdirSync(path.dirname(UPDATE_FILE), { recursive: true });
+    fs.writeFileSync(UPDATE_FILE, JSON.stringify(merged, null, 2), "utf8");
 
     return NextResponse.json(
       {

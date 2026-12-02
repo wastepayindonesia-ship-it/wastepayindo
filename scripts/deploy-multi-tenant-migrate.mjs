@@ -172,6 +172,7 @@ const TENANT_OPERATIONAL_TABLES = [
   "ChatPesan",
   "Artikel",
   "Produk",
+  "ShopeeAffiliateProduct",
   "MarketplaceOrder",
   "MarketplaceOrderItem",
   "KategoriPickup",
@@ -510,6 +511,20 @@ async function main() {
       const hardeningSql = fs.readFileSync(hardeningMigrationPath, "utf8");
       await client.query(hardeningSql);
       console.log("✓ PostgreSQL ENABLE & FORCE ROW LEVEL SECURITY, Tenant Isolation Policy, & Indeks Komposit berhasil diterapkan.");
+    }
+
+    // 6b. Jalankan skema & seed awal Shopee Affiliate murni (idempoten)
+    const affiliateMigrationPath = path.join(
+      process.cwd(),
+      "prisma",
+      "migrations",
+      "20261202210000_shopee_affiliate_clean",
+      "migration.sql"
+    );
+    if (fs.existsSync(affiliateMigrationPath)) {
+      const affiliateSql = fs.readFileSync(affiliateMigrationPath, "utf8");
+      await client.query(affiliateSql);
+      console.log("✓ Tabel ShopeeAffiliateProduct & seed awal terverifikasi.");
     }
 
     // 7. Relokasi anomali salah alokasi periode tagihan (mis. H. Suripto / November vs Desember)

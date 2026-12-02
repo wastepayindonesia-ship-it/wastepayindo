@@ -218,7 +218,7 @@ export default function PublicNavbar({
             )}
           </div>
 
-          {/* Item 2: Toko (Optional) */}
+          {/* Item 2: Katalog Shopee Affiliate */}
           {hasMarketplace && (
             <Link
               href="/marketplace"
@@ -229,7 +229,7 @@ export default function PublicNavbar({
                   : "hover:text-emerald-700 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-zinc-900 text-slate-700 dark:text-zinc-300"
               )}
             >
-              Toko
+              Katalog
             </Link>
           )}
 
@@ -352,8 +352,8 @@ export default function PublicNavbar({
                       <ShoppingBag className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="text-sm font-bold">Toko {brandName}</p>
-                      <p className="text-xs text-slate-500 dark:text-zinc-400">Pupuk kompos & olahan organik</p>
+                      <p className="text-sm font-bold">Katalog Kebersihan</p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400">Rekomendasi Shopee Affiliate</p>
                     </div>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400" />

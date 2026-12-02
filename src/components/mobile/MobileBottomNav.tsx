@@ -22,7 +22,7 @@ export default function MobileBottomNav() {
       isActive: pathname === "/bayar" || pathname.startsWith("/bayar-tagihan") || pathname.startsWith("/invoice-tagihan"),
     },
     {
-      label: "Toko",
+      label: "Katalog",
       href: "/marketplace",
       icon: ShoppingBag,
       isActive: pathname.startsWith("/marketplace"),

@@ -547,8 +547,8 @@ describe("seo module", () => {
     expect(rules?.disallow).toContain("/api/");
   });
 
-  it("sitemap: mengembalikan daftar rute publik dengan prioritas", () => {
-    const s = sitemap();
+  it("sitemap: mengembalikan daftar rute publik dengan prioritas", async () => {
+    const s = await sitemap();
     expect(Array.isArray(s)).toBe(true);
     const urls = s.map((entry) => entry.url);
     expect(urls.some((u) => u.endsWith("/lacak"))).toBe(true);

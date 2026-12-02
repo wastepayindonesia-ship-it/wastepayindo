@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export interface TakeoverEntry {
@@ -25,16 +26,23 @@ const menuSendMap = new Map<string, MenuSendEntry>();
 
 let isInitialized = false;
 
+function getLegacyPublicStoreFilePath(): string {
+  return join(process.cwd(), "public", "uploads", "wa_bot_state.json");
+}
+
 function getStoreFilePath(): string {
-  const dir = join(process.cwd(), "public", "uploads");
+  if (process.env.NODE_ENV === "test") {
+    return join(tmpdir(), "wastepay-wa-bot-state-test.json");
+  }
+  const dir = join(process.cwd(), "data");
   try {
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true });
     }
+    return join(dir, "wa_bot_state.json");
   } catch {
-    // Ignore folder creation error in read-only / test env
+    return join(tmpdir(), "wastepay-wa-bot-state.json");
   }
-  return join(dir, "wa_bot_state.json");
 }
 
 function normalizeKey(sender: string): string {
@@ -56,8 +64,31 @@ export function clearTakeoverStateForTest(): void {
   isInitialized = true;
 }
 
+function loadStateFile(filePath: string, now: number): boolean {
+  if (!existsSync(filePath)) return false;
+  const raw = readFileSync(filePath, "utf8");
+  const data = JSON.parse(raw) as BotStateStore;
+
+  if (data.takeovers) {
+    for (const [k, v] of Object.entries(data.takeovers)) {
+      if (v && v.pausedUntil > now) {
+        takeoverMap.set(k, v);
+      }
+    }
+  }
+
+  if (data.menuSends) {
+    for (const [k, v] of Object.entries(data.menuSends)) {
+      if (v) {
+        menuSendMap.set(k, v);
+      }
+    }
+  }
+  return true;
+}
+
 /**
- * Muat data persisten dari file jika tersedia (survive Docker restart).
+ * Muat data persisten dari file non-publik (serta bersihkan file legacy di public/uploads jika ada).
  */
 function initFromDisk(): void {
   if (isInitialized) return;
@@ -65,24 +96,23 @@ function initFromDisk(): void {
 
   try {
     const filePath = getStoreFilePath();
-    if (existsSync(filePath)) {
-      const raw = readFileSync(filePath, "utf8");
-      const data = JSON.parse(raw) as BotStateStore;
-      const now = Date.now();
+    const legacyPath = getLegacyPublicStoreFilePath();
+    const now = Date.now();
 
-      if (data.takeovers) {
-        for (const [k, v] of Object.entries(data.takeovers)) {
-          if (v && v.pausedUntil > now) {
-            takeoverMap.set(k, v);
-          }
+    const loadedCurrent = loadStateFile(filePath, now);
+    if (existsSync(legacyPath)) {
+      try {
+        if (!loadedCurrent && process.env.NODE_ENV !== "test") {
+          loadStateFile(legacyPath, now);
+          persistToDisk();
         }
-      }
-
-      if (data.menuSends) {
-        for (const [k, v] of Object.entries(data.menuSends)) {
-          if (v) {
-            menuSendMap.set(k, v);
-          }
+      } catch (legacyErr) {
+        console.error("Gagal memigrasi wa_bot_state legacy:", legacyErr);
+      } finally {
+        try {
+          unlinkSync(legacyPath);
+        } catch {
+          // Ignore cleanup failure on read-only filesystem
         }
       }
     }
@@ -248,6 +278,22 @@ export function recordFullMenuSent(sender: string): void {
     lastFullMenuSentAt: Date.now(),
   });
   persistToDisk();
+}
+
+/**
+ * Mengontrol apakah fitur auto-reply WhatsApp webhook aktif.
+ * Default di non-test (production/development) adalah NONAKTIF (false) agar auto-reply berhenti sementara.
+ * Set `WA_AUTO_REPLY_ENABLED=true` di environment untuk mengaktifkan kembali.
+ */
+export function isWaAutoReplyEnabled(): boolean {
+  const raw = process.env.WA_AUTO_REPLY_ENABLED?.trim().toLowerCase();
+  if (raw === "true" || raw === "1" || raw === "on" || raw === "yes") {
+    return true;
+  }
+  if (raw === "false" || raw === "0" || raw === "off" || raw === "no") {
+    return false;
+  }
+  return process.env.NODE_ENV === "test";
 }
 
 /**

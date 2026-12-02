@@ -10,7 +10,7 @@ import crypto from "crypto";
  */
 export async function persistBase64Image(
   dataStr: string | null | undefined,
-  subfolder: "pelanggan" | "pembayaran" | "komplain" = "pelanggan",
+  subfolder: "pelanggan" | "pembayaran" | "komplain" | "marketplace" = "pelanggan",
   tenantId?: string | null
 ): Promise<string | null | undefined> {
   if (!dataStr || typeof dataStr !== "string") return dataStr;

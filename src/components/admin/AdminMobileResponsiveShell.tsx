@@ -120,7 +120,7 @@ const SECONDARY_MENU_ITEMS = [
   {
     title: "Keuangan & Pelayanan Warga",
     items: [
-      { label: "Toko Olahan & Pupuk", href: "/manajemen-marketplace", icon: ShoppingBag, desc: "Katalog produk olahan pupuk & pesanan warga", badge: "Toko" },
+      { label: "Shopee Affiliate", href: "/manajemen-marketplace", icon: ShoppingBag, desc: "Kelola link produk Shopee Affiliate", badge: "Shopee" },
       { label: "Komplain & Masalah", href: "/komplain", icon: MessageSquare, desc: "Tiket keluhan & aduan warga", badge: null },
       { label: "Laporan & Rekapitulasi", href: "/laporan", icon: BarChart3, desc: "Analitik retribusi, tonase & performa", badge: "Laporan" },
       { label: "Pengeluaran Operasional", href: "/pengeluaran", icon: Wallet, desc: "Biaya solar, tol & pemeliharaan armada", badge: null },

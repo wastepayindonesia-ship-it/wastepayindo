@@ -38,7 +38,7 @@ const WA_API_URL = process.env.WA_API_URL?.trim() || "https://api.fonnte.com/sen
  * Memeriksa apakah nomor benar-benar aktif dan terdaftar di server WhatsApp.
  */
 export async function validateWaNumber(phone: string): Promise<{ checked: boolean; active: boolean; statusText: string }> {
-  const apiKey = getWaApiKey() || "yZeWGJymbrnTpub2x5rL";
+  const apiKey = getWaApiKey();
   if (!apiKey) return { checked: false, active: true, statusText: "API key tidak tersedia" };
 
   try {
