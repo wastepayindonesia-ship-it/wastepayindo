@@ -14,8 +14,8 @@ const isProd = process.env.NODE_ENV === "production";
 // idleTimeoutMillis: 1000 agar koneksi segera dibebaskan kembali ke pooler.
 const pool = new Pool({
   connectionString,
-  // max: dihapus agar request paralel dalam satu eksekusi lambda tidak saling menunggu. 
-  // (Supavisor di port 6543 yang akan menangani pembatasan koneksi server).
+  // Batasi pool per instance agar tidak melampaui batas session pooler (pool_size: 10).
+  max: 5,
   idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000,
   ssl: isProd || process.env.DATABASE_SSL === "true" || rawConnectionString?.includes("supabase.com") || rawConnectionString?.includes("sumobase.my.id")

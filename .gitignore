@@ -123,6 +123,7 @@ scratch/
 
 
 # Security & Credentials Hardening (Audit Forensik)
+/backups/
 .env
 .env.*
 !.env.example

@@ -23,7 +23,7 @@ jobs:
 
       - name: Run pg_dump Database Backup
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.SUPABASE_SESSION_POOLER_URL }}
+          DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL || secrets.DATABASE_URL || secrets.SUPABASE_SESSION_POOLER_URL }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::Secret DATABASE_URL belum diatur di GitHub Settings > Secrets!"
