@@ -187,6 +187,8 @@ describe("Pure Shopee Affiliate Marketplace", () => {
       expect(res.product?.imageUrl).toContain("susercontent.com");
       expect(res.product?.offerLink).toBe("https://s.shopee.co.id/907B0Fth3a");
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      const bodyStr = String(fetchMock.mock.calls[0]?.[1]?.body || "");
+      expect(bodyStr).toContain("page: 1");
     });
   });
 

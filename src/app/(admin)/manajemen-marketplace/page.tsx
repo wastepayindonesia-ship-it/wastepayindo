@@ -606,9 +606,18 @@ export default function ManajemenMarketplacePage() {
               Kredensial Shopee Affiliate Open API
             </h2>
             <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-              Ambil <strong>App ID</strong> dan <strong>App Secret</strong> dari portal resmi{" "}
-              <code className="text-emerald-700 dark:text-emerald-400">open-api.affiliate.shopee.co.id</code>{" "}
-              (atau menu API di Shopee Affiliate). Kredensial disimpan terenkripsi AES-256-GCM di server.
+              Ambil <strong>App ID</strong> dan <strong>App Secret</strong> dari menu <strong>Open API</strong> di dashboard{" "}
+              <code className="text-emerald-700 dark:text-emerald-400">affiliate.shopee.co.id</code>{" "}
+              (atau uji skema query di{" "}
+              <a
+                href="https://open-api.affiliate.shopee.co.id/explorer/v2"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-600"
+              >
+                Open API Explorer V2
+              </a>
+              ). Kredensial disimpan terenkripsi AES-256-GCM di server.
             </p>
           </div>
 

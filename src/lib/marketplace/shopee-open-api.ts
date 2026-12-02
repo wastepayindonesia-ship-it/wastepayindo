@@ -185,7 +185,7 @@ async function executeShopeeGraphql<T = any>(
 export async function testShopeeApiConnection(
   credentials: ShopeeApiCredentials
 ): Promise<{ ok: boolean; error?: string }> {
-  const query = `query { productOfferV2(listType: 0, sortType: 2, page: 0, limit: 1) { nodes { itemId productName } } }`;
+  const query = `query { productOfferV2(listType: 0, sortType: 2, page: 1, limit: 1) { nodes { itemId productName } } }`;
   const res = await executeShopeeGraphql<{ productOfferV2?: { nodes?: unknown[] } }>(credentials, query);
   if (!res.ok) {
     return { ok: false, error: res.error };
@@ -203,7 +203,7 @@ export async function fetchShopeeProductByItemId(
   }
 
   const query = `query {
-    productOfferV2(itemId: ${itemId}, page: 0, limit: 5) {
+    productOfferV2(itemId: ${itemId}, page: 1, limit: 5) {
       nodes {
         itemId
         shopId
