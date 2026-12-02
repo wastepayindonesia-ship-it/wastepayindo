@@ -16,11 +16,16 @@ const pool = new Pool({
   connectionString,
   // max: dihapus agar request paralel dalam satu eksekusi lambda tidak saling menunggu. 
   // (Supavisor di port 6543 yang akan menangani pembatasan koneksi server).
-  idleTimeoutMillis: 5000,
-  connectionTimeoutMillis: 8000,
+  idleTimeoutMillis: 10000,
+  connectionTimeoutMillis: 10000,
   ssl: isProd || process.env.DATABASE_SSL === "true" || rawConnectionString?.includes("supabase.com") || rawConnectionString?.includes("sumobase.my.id")
     ? { rejectUnauthorized: false }
     : undefined,
+});
+
+// Prevent unhandled idle client errors from crashing the Node.js process when a pooler drops a connection.
+pool.on("error", (err) => {
+  console.error("[pg.Pool] Idle client error:", err.message);
 });
 
 const adapter = new PrismaPg(pool);

@@ -14,10 +14,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Install PostgreSQL Client & zstd
+      - name: Install PostgreSQL 17 Client & zstd
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client zstd
+          sudo apt-get install -y postgresql-common zstd
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
 
       - name: Run pg_dump Database Backup
         env:

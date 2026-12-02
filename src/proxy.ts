@@ -454,7 +454,8 @@ export async function proxy(request: NextRequest) {
   // Di produksi, tolak akses langsung melalui raw IP VPS (wajib melalui domain resmi / reverse proxy)
   if (process.env.NODE_ENV === "production") {
     const cleanHost = normalizeHost(rawHost);
-    if (cleanHost === "43.173.40.166" || cleanHost.startsWith("43.173.40.166:")) {
+    const blockedRawIps = new Set(["43.173.40.166", "103.126.117.220"]);
+    if (blockedRawIps.has(cleanHost)) {
       return new NextResponse(
         JSON.stringify({
           error: "Misdirected Request",
@@ -607,6 +608,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   // /api/mobile/tracking memakai token header (x-tracking-token), bukan cookie sesi,
   // karena dipanggil dari service native Android yang tidak membawa cookie + Origin header.
   if (
+    pathname === "/api/health" ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/publik") ||
     pathname.startsWith("/api/public") ||

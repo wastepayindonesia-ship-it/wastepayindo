@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build & Deploy to SumoPod VPS
+    name: Build & Deploy to Biznet VPS
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -33,26 +33,46 @@ jobs:
           port: 22
           script_stop: true
           script: |
-            echo "🚀 [CI/CD] Memulai auto-deploy ke VPS SumoPod..."
-            cd /home/ubuntu/wastepay
-            
+            set -euo pipefail
+            echo "🚀 [CI/CD] Memulai auto-deploy ke VPS Biznet..."
+            APP_DIR="$HOME/wastepay"
+            if [ ! -d "$APP_DIR" ]; then
+              echo "❌ Direktori $APP_DIR tidak ditemukan!"
+              exit 1
+            fi
+            cd "$APP_DIR"
+
             echo "📥 Menarik perubahan kode terbaru dari Git..."
             GIT_TERMINAL_PROMPT=0 git fetch --quiet "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" master
             git reset --hard FETCH_HEAD
-            
+
             mkdir -p public/uploads
-            chmod 777 public/uploads
-            
+            chmod 755 public/uploads
+
             echo "🐳 Membangun image Docker baru (container lama tetap online)..."
             docker compose build
-            
+
             echo "🗄️ Menjalankan migrasi multi-tenant idempoten & backfill UPS HERU sebelum switchover..."
-            docker compose run --rm --no-deps wastepay node scripts/deploy-multi-tenant-migrate.mjs
-            
+            docker compose run -T --rm --no-deps wastepay node scripts/deploy-multi-tenant-migrate.mjs
+
             echo "🔄 Me-restart container aplikasi dengan image terbaru..."
             docker compose up -d --no-build
 
+            echo "🩺 Verifikasi healthcheck aplikasi..."
+            for i in $(seq 1 20); do
+              if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+                echo "✅ Aplikasi sehat dan merespons di 127.0.0.1:3000!"
+                break
+              fi
+              if [ "$i" -eq 20 ]; then
+                echo "❌ Healthcheck gagal setelah deploy!"
+                docker compose logs --tail=50 wastepay
+                exit 1
+              fi
+              sleep 2
+            done
+
             echo "🧹 Membersihkan image lama..."
             docker image prune -f
-            
+
             echo "✅ Auto-deploy selesai dengan sukses!"

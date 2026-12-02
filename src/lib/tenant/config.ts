@@ -206,7 +206,7 @@ export const KNOWN_TENANTS: TenantConfig[] = [
 export const ALLOWED_INTERNAL_HOSTS = new Set(
   process.env.NODE_ENV === "production"
     ? ["localhost", "127.0.0.1", "0.0.0.0", "capacitor://localhost"]
-    : ["localhost", "127.0.0.1", "0.0.0.0", "43.173.40.166", "capacitor://localhost"]
+    : ["localhost", "127.0.0.1", "0.0.0.0", "103.126.117.220", "capacitor://localhost"]
 );
 
 /**
