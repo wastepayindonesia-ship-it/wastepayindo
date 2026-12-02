@@ -10,7 +10,6 @@ const MIME_TYPES: Record<string, string> = {
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
   ".pdf": "application/pdf",
-  ".json": "application/json",
 };
 
 export async function GET(
@@ -29,8 +28,21 @@ export async function GET(
     const targetFilePath = path.resolve(baseUploadsDir, ...pathSegments);
 
     // Keamanan: Cegah directory traversal attack (path keluar dari public/uploads)
-    if (!targetFilePath.startsWith(baseUploadsDir)) {
+    if (
+      targetFilePath === baseUploadsDir ||
+      !targetFilePath.startsWith(baseUploadsDir + path.sep)
+    ) {
       return new NextResponse("Forbidden", { status: 403 });
+    }
+
+    const ext = path.extname(targetFilePath).toLowerCase();
+    const baseName = path.basename(targetFilePath).toLowerCase();
+    if (
+      baseName.startsWith(".") ||
+      baseName === "wa_bot_state.json" ||
+      !MIME_TYPES[ext]
+    ) {
+      return new NextResponse("Not Found", { status: 404 });
     }
 
     // Periksa apakah file ada dan dapat dibaca
@@ -43,8 +55,7 @@ export async function GET(
       return new NextResponse("Not Found", { status: 404 });
     }
 
-    const ext = path.extname(targetFilePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || "application/octet-stream";
+    const contentType = MIME_TYPES[ext];
     const fileBuffer = await readFile(targetFilePath);
 
     return new NextResponse(new Uint8Array(fileBuffer), {

@@ -48,6 +48,8 @@ jobs:
 
             mkdir -p public/uploads
             chmod 755 public/uploads
+            # Hapus file state bot WA legacy dari public/uploads agar tidak terekspos publik
+            rm -f public/uploads/wa_bot_state.json
 
             echo "🐳 Membangun image Docker baru (container lama tetap online)..."
             docker compose build
