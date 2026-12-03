@@ -460,6 +460,27 @@ export default async function LaporanPage({
                     <span className="font-mono">{data.sumberPemasukan.bayarDiMuka.persen.toFixed(1)}%</span>
                   </div>
                 </div>
+
+                {/* 4. Pickup Sekali Angkut (Insidental) */}
+                <div className="p-3 rounded-xl border border-teal-100 bg-teal-50/40">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <span className="font-extrabold text-teal-950 text-xs block">
+                        Pickup Sekali Angkut ({data.pickupSummary.jumlahOrder} Order)
+                      </span>
+                      <span className="text-[10px] text-teal-700 font-medium">
+                        Tunai Disetor: {formatRupiah(data.pickupSummary.totalTunaiDisetor)} · Driver: {formatRupiah(data.pickupSummary.totalTunaiDiDriver)}
+                      </span>
+                    </div>
+                    <span className="font-black text-teal-800 text-sm tabular-nums">
+                      {formatRupiah(data.sumberPemasukan.pickupInsidental.total)}
+                    </span>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-teal-200/60 flex items-center justify-between text-[10px] text-teal-900 font-bold">
+                    <span>Porsi Penerimaan:</span>
+                    <span className="font-mono">{data.sumberPemasukan.pickupInsidental.persen.toFixed(1)}%</span>
+                  </div>
+                </div>
               </div>
             </div>
 

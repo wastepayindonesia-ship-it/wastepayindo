@@ -68,7 +68,8 @@ const PAGE_ROLES: Record<string, number> = {
   "/manajemen-artikel": 50, // admin+: artikel & berita edukasi
   "/data-kontrol": 50, // admin+: kontrol data kontak hp admin & petugas
   "/manajemen-marketplace": 50, // admin+: kelola toko resmi & pesanan
-  "/pickup-insidental": 50, // admin+: kelola layanan pickup sampah
+  "/pickup-insidental": 20, // kasir+: kelola layanan & cash register pickup sampah
+  "/pickup-cetak": 20, // kasir+: cetak nota / kwitansi pickup insidental
   "/driver/peta": 10, // petugas+ / driver OSRM map
 };
 
@@ -328,13 +329,13 @@ const API_ROLE_MAP: Record<string, number> = {
   "PATCH:/api/admin/marketplace/": 50,
   "DELETE:/api/admin/marketplace/": 50,
 
-  // Admin Pickup Insidental
-  "GET:/api/admin/pickup": 50,
-  "GET:/api/admin/pickup/": 50,
-  "POST:/api/admin/pickup": 50,
-  "POST:/api/admin/pickup/": 50,
+  // Admin & Kasir Pickup Insidental
+  "GET:/api/admin/pickup": 20,
+  "GET:/api/admin/pickup/": 20,
+  "POST:/api/admin/pickup": 20,
+  "POST:/api/admin/pickup/": 20,
   "PUT:/api/admin/pickup/": 50,
-  "PATCH:/api/admin/pickup/": 50,
+  "PATCH:/api/admin/pickup/": 20,
   "DELETE:/api/admin/pickup/": 50,
 
   // Peta Pins Ringan (Petugas+)

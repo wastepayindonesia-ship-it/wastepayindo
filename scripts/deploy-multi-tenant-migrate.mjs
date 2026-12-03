@@ -527,6 +527,20 @@ async function main() {
       console.log("✓ Tabel ShopeeAffiliateProduct & seed awal terverifikasi.");
     }
 
+    // 6c. Jalankan migrasi idempoten Cash Register & Forward Audit untuk PesananPickup
+    const pickupMigrationPath = path.join(
+      process.cwd(),
+      "prisma",
+      "migrations",
+      "20261203120000_pickup_cash_register_forward",
+      "migration.sql"
+    );
+    if (fs.existsSync(pickupMigrationPath)) {
+      const pickupSql = fs.readFileSync(pickupMigrationPath, "utf8");
+      await client.query(pickupSql);
+      console.log("✓ Kolom & indeks Cash Register / Forward Audit pada PesananPickup terverifikasi.");
+    }
+
     // 7. Relokasi anomali salah alokasi periode tagihan (mis. H. Suripto / November vs Desember)
     try {
       await relokasiPembayaranSalahAlokasi(client);

@@ -1,9 +1,16 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { getSession } from '@/lib/auth';
-import { handleCorsPreflight, buildCorsHeaders } from '@/lib/server/wastepay-backend-core-services';
+import { NextResponse } from "next/server";
+import {
+  buildTenantFilter,
+  handleTenantError,
+  requireTenantContext,
+  TenantIsolationError,
+} from "@/lib/tenant";
+import {
+  buildCorsHeaders,
+  handleCorsPreflight,
+} from "@/lib/server/wastepay-backend-core-services";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function OPTIONS(request: Request) {
   return handleCorsPreflight(request);
@@ -11,37 +18,48 @@ export async function OPTIONS(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession(request);
-    if (!session) {
-      return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) {
+      return ctxResult.response;
     }
+    const { context, db } = ctxResult;
+    const session = context.user;
 
-    // Cari profil Petugas dari session.id (User.id)
-    const petugas = await prisma.petugas.findFirst({
-      where: { userId: session.id, aktif: true, deletedAt: null },
+    const petugas = await db.petugas.findFirst({
+      where: {
+        userId: session.id,
+        aktif: true,
+        deletedAt: null,
+        ...buildTenantFilter(context.tenantId, context.isPilot),
+      },
     });
 
-    if (!petugas && session.role !== 'admin' && session.role !== 'superadmin') {
-      return NextResponse.json({ ok: false, error: 'Profil petugas tidak ditemukan' }, { status: 403 });
+    if (!petugas && session.role !== "admin" && session.role !== "superadmin") {
+      return NextResponse.json(
+        { ok: false, error: "Profil petugas tidak ditemukan" },
+        { status: 403, headers: buildCorsHeaders(request) }
+      );
     }
 
     const { searchParams } = new URL(request.url);
-    const filter = searchParams.get('filter') || 'aktif'; // aktif | riwayat | semua
+    const filter = searchParams.get("filter") || "aktif";
 
-    const where: any = {};
+    const where: Record<string, any> = {
+      ...buildTenantFilter(context.tenantId, context.isPilot),
+    };
     if (petugas) {
       where.petugasId = petugas.id;
     }
 
-    if (filter === 'aktif') {
-      where.status = { in: ['ditugaskan', 'otw'] };
-    } else if (filter === 'riwayat') {
-      where.status = { in: ['selesai', 'dibatalkan'] };
+    if (filter === "aktif") {
+      where.status = { in: ["ditugaskan", "otw", "dijemput"] };
+    } else if (filter === "riwayat") {
+      where.status = { in: ["selesai", "dibatalkan"] };
     }
 
-    const tugasList = await prisma.pesananPickup.findMany({
+    const tugasList = await db.pesananPickup.findMany({
       where,
-      orderBy: { tanggalJemput: 'asc' },
+      orderBy: { tanggalJemput: "asc" },
       include: {
         kategoriPickup: true,
         kendaraan: {
@@ -59,9 +77,12 @@ export async function GET(request: Request) {
       { headers: buildCorsHeaders(request) }
     );
   } catch (error) {
-    console.error('Error fetching driver pickup tasks:', error);
+    if (error instanceof TenantIsolationError) {
+      return handleTenantError(error);
+    }
+    console.error("Error fetching driver pickup tasks:", error);
     return NextResponse.json(
-      { ok: false, error: 'Gagal memuat tugas penjemputan' },
+      { ok: false, error: "Gagal memuat tugas penjemputan" },
       { status: 500, headers: buildCorsHeaders(request) }
     );
   }

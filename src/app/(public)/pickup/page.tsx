@@ -132,7 +132,7 @@ export default function PickupSekaliAngkutPage() {
     );
   };
 
-  // Upload Foto Sampah
+  // Upload Foto Sampah (baca ke Data URI base64 agar aman bagi pemesan publik tanpa login)
   const handleUploadFoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -144,21 +144,20 @@ export default function PickupSekaliAngkutPage() {
 
     setUploadingFoto(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Gagal membaca file"));
+        reader.readAsDataURL(file);
       });
-      const data = await res.json();
-      if (data.ok && data.url) {
-        setFotoSampah(data.url);
+      if (dataUrl) {
+        setFotoSampah(dataUrl);
       } else {
-        toast(data.error || "Gagal mengunggah foto", "error");
+        toast("Gagal memproses file foto", "error");
       }
     } catch (err) {
       console.error("Upload error:", err);
-      toast("Terjadi kesalahan saat mengunggah foto.", "error");
+      toast("Terjadi kesalahan saat memproses foto.", "error");
     } finally {
       setUploadingFoto(false);
     }

@@ -853,14 +853,27 @@ model PesananPickup {
   
   estimasiBiaya    Float
   biayaFinal       Float?
+  biayaTambahan    Float          @default(0)
+  diskon           Float          @default(0)
+  alasanPenyesuaianHarga String?
   
   metodeBayar      String         @default("cod") // cod | qris | transfer | duitku
+  metodeBayarAktual String?       // cod | tunai | qris | transfer | duitku
   statusBayar      String         @default("belum_bayar") // belum_bayar | lunas
+  setoranStatus    String         @default("belum_disetor") // belum_disetor | sudah_disetor | non_tunai
+  jumlahDibayar    Float?
+  kembalian        Float?
   buktiBayar       String?
+  verifiedPaymentAt DateTime?
+  verifiedPaymentById Int?
+  cashSettledAt    DateTime?
+  cashSettledById  Int?
   
   status           String         @default("menunggu_konfirmasi") // menunggu_konfirmasi | dikonfirmasi | ditugaskan | otw | dijemput | selesai | dibatalkan
   catatanPetugas   String?
   fotoSelesai      String?
+  lastForwardedAt  DateTime?
+  lastForwardedTo  String?
   
   petugasId        Int?
   petugas          Petugas?       @relation(fields: [petugasId], references: [id])
@@ -880,6 +893,8 @@ model PesananPickup {
   tenantId     String?
   tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   @@index([tenantId])
+  @@index([tenantId, status, tanggalJemput])
+  @@index([tenantId, statusBayar, setoranStatus])
 }
 
 // ==========================================

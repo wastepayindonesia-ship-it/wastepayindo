@@ -17,6 +17,8 @@ import {
   User,
   ShieldCheck,
   PackageCheck,
+  QrCode,
+  Upload,
 } from "lucide-react";
 
 const STATUS_STEPS = [
@@ -36,9 +38,17 @@ export default function PickupOrderDetailPage({
   const noOrder = decodeURIComponent(resolvedParams.noOrder);
 
   const [order, setOrder] = useState<any>(null);
+  const [paymentInfo, setPaymentInfo] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  // Payment upload states
+  const [payMethod, setPayMethod] = useState<"qris" | "transfer">("qris");
+  const [proofPreview, setProofPreview] = useState<string>("");
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [proofMsg, setProofMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [qrisImgBroken, setQrisImgBroken] = useState(false);
 
   useEffect(() => {
     async function fetchOrder() {
@@ -47,6 +57,8 @@ export default function PickupOrderDetailPage({
         const json = await res.json();
         if (json.ok && json.data) {
           setOrder(json.data);
+          if (json.paymentInfo) setPaymentInfo(json.paymentInfo);
+          if (json.data.metodeBayar === "transfer") setPayMethod("transfer");
         } else {
           setError(json.error || "Pesanan tidak ditemukan");
         }
@@ -59,6 +71,51 @@ export default function PickupOrderDetailPage({
     }
     fetchOrder();
   }, [noOrder]);
+
+  const handleSelectProofFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setProofMsg({ type: "err", text: "Ukuran file bukti bayar maksimal 5MB." });
+      return;
+    }
+    setProofMsg(null);
+    const reader = new FileReader();
+    reader.onload = () => setProofPreview(String(reader.result || ""));
+    reader.onerror = () => setProofMsg({ type: "err", text: "Gagal membaca file gambar." });
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitProof = async () => {
+    if (!order || !proofPreview) return;
+    setUploadingProof(true);
+    setProofMsg(null);
+    try {
+      const res = await fetch(`/api/pickup/order/${encodeURIComponent(order.noOrder)}/bayar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          metodeBayar: payMethod,
+          buktiBayar: proofPreview,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.data) {
+        setOrder(json.data);
+        setProofPreview("");
+        setProofMsg({
+          type: "ok",
+          text: json.message || "Bukti pembayaran berhasil dikirim.",
+        });
+      } else {
+        setProofMsg({ type: "err", text: json.error || "Gagal mengirim bukti pembayaran." });
+      }
+    } catch {
+      setProofMsg({ type: "err", text: "Gagal terhubung ke server." });
+    } finally {
+      setUploadingProof(false);
+    }
+  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -278,10 +335,28 @@ export default function PickupOrderDetailPage({
                   {order.metodeBayar === "cod" ? "Bayar di Tempat (COD)" : "Transfer / Online"}
                 </span>
               </div>
-              <div className="flex justify-between py-1">
+              <div className="flex justify-between py-1 border-b border-slate-100 dark:border-zinc-800">
                 <span className="text-slate-500 dark:text-zinc-400">Total Biaya:</span>
                 <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm">
-                  Rp {(order.biayaFinal || order.estimasiBiaya).toLocaleString("id-ID")}
+                  Rp {(order.biayaFinal ?? order.estimasiBiaya).toLocaleString("id-ID")}
+                </span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-slate-500 dark:text-zinc-400">Status Pembayaran:</span>
+                <span
+                  className={`px-2 py-0.5 rounded font-bold text-[11px] ${
+                    order.statusBayar === "lunas"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      : order.buktiBayar
+                      ? "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300"
+                      : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                  }`}
+                >
+                  {order.statusBayar === "lunas"
+                    ? "LUNAS"
+                    : order.buktiBayar
+                    ? "Menunggu Verifikasi Kasir"
+                    : "Belum Bayar"}
                 </span>
               </div>
             </div>
@@ -369,17 +444,166 @@ export default function PickupOrderDetailPage({
                 Tim operasional kami siap membantu koordinasi armada Anda melalui WhatsApp resmi.
               </p>
               <a
-                href={`https://wa.me/6285353286062?text=Halo%20Admin%20UPS%20HERU,%20saya%20ingin%20menanyakan%20status%20order%20pickup%20nomor%20${encodeURIComponent(order.noOrder)}`}
+                href={`https://wa.me/${(paymentInfo?.whatsappKontak || "6285353286062").replace(/[^\d]/g, "").replace(/^0/, "62")}?text=Halo%20Admin,%20saya%20ingin%20menanyakan%20status%20order%20pickup%20nomor%20${encodeURIComponent(order.noOrder)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-700"
+                className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800"
               >
                 <Phone className="w-3.5 h-3.5" />
-                Hubungi Admin UPS HERU
+                Hubungi Admin {paymentInfo?.namaMitra || "UPS HERU"}
               </a>
             </div>
           </div>
         </div>
+
+        {/* Pembayaran Online (QRIS / Transfer Bank & Upload Bukti Bayar) */}
+        {!isCanceled && order.statusBayar !== "lunas" && (
+          <div className="bg-white dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-900/60 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-zinc-100">
+                    Pembayaran QRIS / Transfer Bank
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Bayar di awal atau konfirmasi bukti transfer untuk mempercepat verifikasi kasir.
+                  </p>
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="text-[10px] text-slate-400 block">Tagihan</span>
+                <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm">
+                  Rp {(order.biayaFinal ?? order.estimasiBiaya).toLocaleString("id-ID")}
+                </span>
+              </div>
+            </div>
+
+            {order.buktiBayar && (
+              <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2">
+                <p className="text-xs font-bold text-sky-900 dark:text-sky-200">
+                  Bukti Pembayaran Telah Diterima Sistem — Menunggu Verifikasi Kasir
+                </p>
+                <img
+                  src={order.buktiBayar}
+                  alt="Bukti Pembayaran"
+                  className="max-h-44 rounded-lg border border-sky-200 dark:border-sky-800 object-contain bg-white"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {/* Info QRIS / Rekening */}
+              <div className="bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-800 rounded-xl p-4 space-y-3 text-xs">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod("qris")}
+                    className={`flex-1 py-2 rounded-lg font-bold border transition-all ${
+                      payMethod === "qris"
+                        ? "bg-emerald-700 text-white border-emerald-700"
+                        : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                    }`}
+                  >
+                    QRIS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayMethod("transfer")}
+                    className={`flex-1 py-2 rounded-lg font-bold border transition-all ${
+                      payMethod === "transfer"
+                        ? "bg-emerald-700 text-white border-emerald-700"
+                        : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                    }`}
+                  >
+                    Transfer Bank
+                  </button>
+                </div>
+
+                {payMethod === "qris" && !qrisImgBroken ? (
+                  <div className="text-center space-y-2">
+                    <img
+                      src={paymentInfo?.qrisImageUrl || "/qris.png"}
+                      alt="QRIS Pembayaran"
+                      onError={() => setQrisImgBroken(true)}
+                      className="w-44 h-44 mx-auto object-contain rounded-xl border border-slate-200 bg-white p-2"
+                    />
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      Scan QRIS menggunakan m-Banking atau e-Wallet (BCA, Mandiri, BRI, DANA, GoPay, OVO), lalu unggah bukti bayar di samping.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 text-slate-700 dark:text-zinc-300">
+                    <p className="font-bold">Informasi Rekening Resmi {paymentInfo?.namaMitra || "UPS HERU"}:</p>
+                    {paymentInfo?.bankAccount ? (
+                      <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 font-mono text-xs">
+                        <div>{paymentInfo.bankName || "Bank"}</div>
+                        <div className="font-black text-sm">{paymentInfo.bankAccount}</div>
+                        {paymentInfo.bankHolder && <div>a.n. {paymentInfo.bankHolder}</div>}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        Silakan hubungi admin melalui tombol WhatsApp di atas untuk nomor rekening tujuan, atau bayar COD langsung ke driver saat penjemputan.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Upload Bukti Bayar */}
+              <div className="space-y-3 text-xs">
+                <label className="block font-bold text-slate-700 dark:text-zinc-300">
+                  Unggah Foto / Screenshot Bukti Pembayaran
+                </label>
+
+                <label className="flex flex-col items-center justify-center border-2 border-dashed border-emerald-300 dark:border-emerald-800 rounded-xl p-4 cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 transition-colors bg-slate-50/50 dark:bg-zinc-800/30 text-center">
+                  {proofPreview ? (
+                    <img
+                      src={proofPreview}
+                      alt="Preview Bukti Bayar"
+                      className="max-h-36 rounded-lg object-contain mb-2"
+                    />
+                  ) : (
+                    <Upload className="w-7 h-7 text-emerald-700 dark:text-emerald-400 mb-1.5" />
+                  )}
+                  <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                    {proofPreview ? "Ganti Gambar Bukti" : "Pilih Foto / Screenshot Struk"}
+                  </span>
+                  <span className="text-[10px] text-slate-400 mt-0.5">JPG / PNG / WebP, maks 5MB</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSelectProofFile}
+                    className="hidden"
+                  />
+                </label>
+
+                {proofMsg && (
+                  <div
+                    className={`p-2.5 rounded-lg text-[11px] font-semibold ${
+                      proofMsg.type === "ok"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        : "bg-rose-50 text-rose-700 border border-rose-200"
+                    }`}
+                  >
+                    {proofMsg.text}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={!proofPreview || uploadingProof}
+                  onClick={handleSubmitProof}
+                  className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs disabled:opacity-50 active:scale-95 transition-all"
+                >
+                  {uploadingProof ? "Mengirim Bukti..." : "Kirim Bukti Pembayaran"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

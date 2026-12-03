@@ -1,9 +1,18 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { getSession } from '@/lib/auth';
-import { assertAuthorizedRole, handleCorsPreflight, buildCorsHeaders } from '@/lib/server/wastepay-backend-core-services';
+import { NextResponse } from "next/server";
+import { logAudit } from "@/lib/audit";
+import {
+  assertTenantOwnership,
+  buildTenantFilter,
+  handleTenantError,
+  requireTenantContext,
+  TenantIsolationError,
+} from "@/lib/tenant";
+import {
+  buildCorsHeaders,
+  handleCorsPreflight,
+} from "@/lib/server/wastepay-backend-core-services";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function OPTIONS(request: Request) {
   return handleCorsPreflight(request);
@@ -11,14 +20,19 @@ export async function OPTIONS(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession(request);
-    const rbac = assertAuthorizedRole(session, ['superadmin', 'admin', 'kasir']);
-    if (!rbac.authorized) {
-      return NextResponse.json({ ok: false, error: rbac.error }, { status: rbac.status, headers: buildCorsHeaders(request) });
+    const ctxResult = await requireTenantContext(request, "kasir");
+    if (!ctxResult.success) {
+      return ctxResult.response;
     }
+    const { context, db } = ctxResult;
 
-    const categories = await prisma.kategoriPickup.findMany({
-      orderBy: { id: 'asc' },
+    const where = context.isCore
+      ? {}
+      : buildTenantFilter(context.tenantId, context.isPilot);
+
+    const categories = await db.kategoriPickup.findMany({
+      where,
+      orderBy: { id: "asc" },
       include: {
         _count: {
           select: { pesananPickup: true },
@@ -28,9 +42,12 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ ok: true, data: categories }, { headers: buildCorsHeaders(request) });
   } catch (error) {
-    console.error('Error fetching admin kategori pickup:', error);
+    if (error instanceof TenantIsolationError) {
+      return handleTenantError(error);
+    }
+    console.error("Error fetching admin kategori pickup:", error);
     return NextResponse.json(
-      { ok: false, error: 'Gagal memuat kategori pickup' },
+      { ok: false, error: "Gagal memuat kategori pickup" },
       { status: 500, headers: buildCorsHeaders(request) }
     );
   }
@@ -38,63 +55,93 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession(request);
-    const rbac = assertAuthorizedRole(session, ['superadmin', 'admin']);
-    if (!rbac.authorized) {
-      return NextResponse.json({ ok: false, error: rbac.error }, { status: rbac.status, headers: buildCorsHeaders(request) });
+    const ctxResult = await requireTenantContext(request, "admin");
+    if (!ctxResult.success) {
+      return ctxResult.response;
     }
+    const { context, db } = ctxResult;
 
     const body = await request.json();
     const { kode, nama, deskripsi, satuanMuatan, tarifDasar, tarifPerUnit, armadaStandar, icon, aktif } = body;
 
     if (!kode || !nama || !satuanMuatan || tarifDasar === undefined) {
       return NextResponse.json(
-        { ok: false, error: 'Kode, nama, satuan muatan, dan tarif dasar wajib diisi.' },
+        { ok: false, error: "Kode, nama, satuan muatan, dan tarif dasar wajib diisi." },
         { status: 400, headers: buildCorsHeaders(request) }
       );
     }
 
-    const cleanKode = kode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const cleanKode = kode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
     if (!cleanKode) {
       return NextResponse.json(
-        { ok: false, error: 'Format kode tidak valid. Gunakan huruf kecil, angka, atau tanda minus/garis bawah.' },
+        { ok: false, error: "Format kode tidak valid. Gunakan huruf kecil, angka, atau tanda minus/garis bawah." },
         { status: 400, headers: buildCorsHeaders(request) }
       );
     }
 
-    const existing = await prisma.kategoriPickup.findUnique({
+    const existing = await db.kategoriPickup.findUnique({
       where: { kode: cleanKode },
     });
-
     if (existing) {
+      assertTenantOwnership(existing, context.tenantId, "Kategori Pickup");
       return NextResponse.json(
         { ok: false, error: `Kode '${cleanKode}' sudah digunakan oleh kategori lain.` },
         { status: 400, headers: buildCorsHeaders(request) }
       );
     }
 
-    const created = await prisma.kategoriPickup.create({
+    const parsedTarifDasar = Number(tarifDasar);
+    if (!Number.isFinite(parsedTarifDasar) || parsedTarifDasar < 0) {
+      return NextResponse.json(
+        { ok: false, error: "Tarif dasar harus berupa angka valid >= 0." },
+        { status: 400, headers: buildCorsHeaders(request) }
+      );
+    }
+
+    let parsedTarifPerUnit: number | null = null;
+    if (tarifPerUnit !== undefined && tarifPerUnit !== null && tarifPerUnit !== "") {
+      const num = Number(tarifPerUnit);
+      if (!Number.isFinite(num) || num < 0) {
+        return NextResponse.json(
+          { ok: false, error: "Tarif per unit harus berupa angka valid >= 0." },
+          { status: 400, headers: buildCorsHeaders(request) }
+        );
+      }
+      parsedTarifPerUnit = num;
+    }
+
+    const created = await db.kategoriPickup.create({
       data: {
         kode: cleanKode,
         nama: nama.trim(),
         deskripsi: deskripsi?.trim() || null,
         satuanMuatan: satuanMuatan.trim(),
-        tarifDasar: Math.max(0, parseFloat(tarifDasar)),
-        tarifPerUnit: tarifPerUnit !== undefined && tarifPerUnit !== null && tarifPerUnit !== '' ? Math.max(0, parseFloat(tarifPerUnit)) : null,
-        armadaStandar: armadaStandar || 'pickup',
-        icon: icon || 'Hammer',
+        tarifDasar: parsedTarifDasar,
+        tarifPerUnit: parsedTarifPerUnit,
+        armadaStandar: armadaStandar || "pickup",
+        icon: icon || "Hammer",
         aktif: aktif !== undefined ? Boolean(aktif) : true,
+        tenantId: context.tenantId,
       },
     });
 
+    await logAudit("create", "KategoriPickup", created.id, undefined, {
+      kode: created.kode,
+      nama: created.nama,
+      tarifDasar: created.tarifDasar,
+    });
+
     return NextResponse.json(
-      { ok: true, message: 'Kategori pickup baru berhasil ditambahkan', data: created },
+      { ok: true, message: "Kategori pickup baru berhasil ditambahkan", data: created },
       { status: 201, headers: buildCorsHeaders(request) }
     );
   } catch (error) {
-    console.error('Error creating admin kategori pickup:', error);
+    if (error instanceof TenantIsolationError) {
+      return handleTenantError(error);
+    }
+    console.error("Error creating admin kategori pickup:", error);
     return NextResponse.json(
-      { ok: false, error: 'Terjadi kesalahan server saat menambah kategori pickup.' },
+      { ok: false, error: "Terjadi kesalahan server saat menambah kategori pickup." },
       { status: 500, headers: buildCorsHeaders(request) }
     );
   }

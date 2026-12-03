@@ -47,6 +47,7 @@ interface TugasPickup {
   estimasiBiaya: number;
   biayaFinal: number | null;
   metodeBayar: string;
+  metodeBayarAktual?: string | null;
   statusBayar: string;
   status: string;
   catatanPetugas: string | null;
@@ -70,6 +71,8 @@ export default function MobilePickupPage() {
   const [selectedTask, setSelectedTask] = useState<TugasPickup | null>(null);
   const [fotoSelesai, setFotoSelesai] = useState<string>("");
   const [catatanPetugas, setCatatanPetugas] = useState<string>("");
+  const [editBiayaFinal, setEditBiayaFinal] = useState<string>("");
+  const [editMetodeAktual, setEditMetodeAktual] = useState<string>("cod");
   const [bayarLunas, setBayarLunas] = useState<boolean>(true);
   const [uploadingFoto, setUploadingFoto] = useState(false);
   const [submittingSelesai, setSubmittingSelesai] = useState(false);
@@ -131,6 +134,8 @@ export default function MobilePickupPage() {
     setSelectedTask(task);
     setFotoSelesai("");
     setCatatanPetugas("");
+    setEditBiayaFinal(String(task.biayaFinal ?? task.estimasiBiaya));
+    setEditMetodeAktual(task.metodeBayarAktual || task.metodeBayar || "cod");
     setBayarLunas(task.statusBayar === "lunas" || task.metodeBayar === "cod");
   };
 
@@ -170,6 +175,12 @@ export default function MobilePickupPage() {
   // Submit Penjemputan Selesai
   const handleSimpanSelesai = async () => {
     if (!selectedTask) return;
+    const parsedBiaya = editBiayaFinal.trim() !== "" ? Number(editBiayaFinal) : null;
+    if (parsedBiaya !== null && (!Number.isFinite(parsedBiaya) || parsedBiaya < 0)) {
+      showToast("Nominal biaya final tidak valid", "error");
+      return;
+    }
+
     setSubmittingSelesai(true);
     try {
       const res = await fetch("/api/m/pickup/selesai", {
@@ -180,6 +191,8 @@ export default function MobilePickupPage() {
           status: "selesai",
           fotoSelesai: fotoSelesai || null,
           catatanPetugas: catatanPetugas.trim() || null,
+          biayaFinal: parsedBiaya,
+          metodeBayarAktual: editMetodeAktual,
           statusBayar: bayarLunas ? "lunas" : selectedTask.statusBayar,
         }),
       });
@@ -517,16 +530,46 @@ export default function MobilePickupPage() {
                 />
               </div>
 
-              {/* Konfirmasi Pembayaran jika COD */}
-              <div className="bg-slate-50 dark:bg-zinc-800/60 p-3 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Biaya yang Diterima:</span>
-                  <span className="font-black text-slate-900 dark:text-white">
-                    Rp {(selectedTask.biayaFinal ?? selectedTask.estimasiBiaya).toLocaleString("id-ID")}
+              {/* Konfirmasi Biaya Final & Pembayaran Lapangan */}
+              <div className="bg-slate-50 dark:bg-zinc-800/60 p-3 rounded-2xl space-y-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500">Estimasi Awal:</span>
+                  <span className="font-bold text-slate-700 dark:text-zinc-300">
+                    Rp {selectedTask.estimasiBiaya.toLocaleString("id-ID")}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Biaya Final Aktual (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={editBiayaFinal}
+                      onChange={(e) => setEditBiayaFinal(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-black text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      Metode Bayar Aktual
+                    </label>
+                    <select
+                      value={editMetodeAktual}
+                      onChange={(e) => setEditMetodeAktual(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-bold text-slate-900 dark:text-white"
+                    >
+                      <option value="cod">COD Tunai</option>
+                      <option value="tunai">Tunai</option>
+                      <option value="qris">QRIS</option>
+                      <option value="transfer">Transfer</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-700/60">
                   <input
                     type="checkbox"
                     id="bayarLunas"
@@ -535,7 +578,7 @@ export default function MobilePickupPage() {
                     className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
                   />
                   <label htmlFor="bayarLunas" className="font-bold text-slate-800 dark:text-zinc-200">
-                    Uang tunai / pembayaran telah diterima (LUNAS)
+                    Pembayaran telah diterima (LUNAS)
                   </label>
                 </div>
               </div>

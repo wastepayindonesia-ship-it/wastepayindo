@@ -1,4 +1,9 @@
 import { prisma } from "./prisma";
+import {
+  isCashPickupMethod,
+  resolveEffectiveAmount,
+  resolveEffectivePaymentMethod,
+} from "./pickup-helpers";
 
 export interface AgingBucket {
   kategori: "lancar" | "perhatian" | "kurang_lancar" | "diragukan" | "macet";
@@ -68,6 +73,7 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     liburSementaraBulanIniCount,
     semuaTagihanMenunggakRaw,
     referalAgg,
+    pickupBulanIniRaw,
   ] = await Promise.all([
     // 1. Semua pembayaran terverifikasi kas riil bulan ini
     prisma.pembayaran.findMany({
@@ -208,6 +214,36 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
       where: { referal: { not: null }, deletedAt: null },
       _count: true,
     }),
+
+    // 10b. Pendapatan Pickup Insidental Lunas Bulan Ini
+    prisma.pesananPickup?.findMany
+      ? prisma.pesananPickup.findMany({
+          where: {
+            status: { not: "dibatalkan" },
+            statusBayar: "lunas",
+            OR: [
+              { verifiedPaymentAt: { gte: awalBulan, lt: akhirBulan } },
+              {
+                verifiedPaymentAt: null,
+                selesaiAt: { gte: awalBulan, lt: akhirBulan },
+              },
+              {
+                verifiedPaymentAt: null,
+                selesaiAt: null,
+                updatedAt: { gte: awalBulan, lt: akhirBulan },
+              },
+            ],
+          },
+          select: {
+            id: true,
+            estimasiBiaya: true,
+            biayaFinal: true,
+            metodeBayar: true,
+            metodeBayarAktual: true,
+            setoranStatus: true,
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   // Lookup nama TPA
@@ -254,6 +290,11 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
   // Analisa Pemasukan per Kelurahan & Metode
   const kelurahanPemasukanMap: Record<string, { nama: string; total: number; count: number }> = {};
   const metodeCountMap: Record<string, number> = {};
+  const metodeSumMap: Record<string, number> = {};
+
+  for (const m of pemasukanByMetodeRaw) {
+    metodeSumMap[m.metode] = (metodeSumMap[m.metode] || 0) + (m._sum.jumlah || 0);
+  }
 
   for (const bayar of semuaPembayaranBulanIni) {
     totalPemasukan += bayar.jumlah;
@@ -280,19 +321,52 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     metodeCountMap[bayar.metode] = (metodeCountMap[bayar.metode] || 0) + 1;
   }
 
+  // Agregasi Pemasukan Pickup Insidental Bulan Ini
+  let pickupTotalNominal = 0;
+  let pickupTunaiDisetor = 0;
+  let pickupTunaiDiDriver = 0;
+  let pickupNonTunai = 0;
+
+  for (const po of pickupBulanIniRaw as Array<{
+    id: number;
+    estimasiBiaya: number;
+    biayaFinal: number | null;
+    metodeBayar: string;
+    metodeBayarAktual?: string | null;
+    setoranStatus?: string | null;
+  }>) {
+    const amount = resolveEffectiveAmount(po);
+    if (amount <= 0) continue;
+    const metodeEfektif = resolveEffectivePaymentMethod(po);
+    const kanalKey = isCashPickupMethod(metodeEfektif) ? "tunai" : metodeEfektif;
+
+    pickupTotalNominal += amount;
+    totalPemasukan += amount;
+    metodeSumMap[kanalKey] = (metodeSumMap[kanalKey] || 0) + amount;
+    metodeCountMap[kanalKey] = (metodeCountMap[kanalKey] || 0) + 1;
+
+    if (isCashPickupMethod(metodeEfektif)) {
+      if (po.setoranStatus === "sudah_disetor") pickupTunaiDisetor += amount;
+      else pickupTunaiDiDriver += amount;
+    } else {
+      pickupNonTunai += amount;
+    }
+  }
+
   const pemasukanByKelurahan = Object.values(kelurahanPemasukanMap).sort((a, b) => b.total - a.total);
 
-  const detailPemasukanByMetode = pemasukanByMetodeRaw.map((m) => {
-    const jumlah = m._sum.jumlah || 0;
-    const count = metodeCountMap[m.metode] || 0;
-    const persen = totalPemasukan > 0 ? (jumlah / totalPemasukan) * 100 : 0;
-    return {
-      metode: m.metode,
-      jumlah,
-      count,
-      persen,
-    };
-  }).sort((a, b) => b.jumlah - a.jumlah);
+  const detailPemasukanByMetode = Object.entries(metodeSumMap)
+    .map(([metode, jumlah]) => {
+      const count = metodeCountMap[metode] || 0;
+      const persen = totalPemasukan > 0 ? (jumlah / totalPemasukan) * 100 : 0;
+      return {
+        metode,
+        jumlah,
+        count,
+        persen,
+      };
+    })
+    .sort((a, b) => b.jumlah - a.jumlah);
 
   const sumberPemasukan = {
     tepatWaktu: {
@@ -309,6 +383,11 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
       label: "Iuran Bayar di Muka (Prepaid)",
       total: prepaidFutureCollected,
       persen: totalPemasukan > 0 ? (prepaidFutureCollected / totalPemasukan) * 100 : 0,
+    },
+    pickupInsidental: {
+      label: "Layanan Pickup Sekali Angkut",
+      total: pickupTotalNominal,
+      persen: totalPemasukan > 0 ? (pickupTotalNominal / totalPemasukan) * 100 : 0,
     },
   };
 
@@ -461,10 +540,17 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     totalPemasukan,
     totalPengeluaran,
     saldo: netCashFlow,
-    pemasukanByMetode: pemasukanByMetodeRaw.map((m) => ({
-      metode: m.metode,
-      jumlah: m._sum.jumlah || 0,
+    pemasukanByMetode: Object.entries(metodeSumMap).map(([metode, jumlah]) => ({
+      metode,
+      jumlah,
     })),
+    pickupSummary: {
+      jumlahOrder: pickupBulanIniRaw.length,
+      totalNominal: pickupTotalNominal,
+      totalTunaiDisetor: pickupTunaiDisetor,
+      totalTunaiDiDriver: pickupTunaiDiDriver,
+      totalNonTunai: pickupNonTunai,
+    },
     detailPemasukanByMetode,
     pemasukanByKelurahan,
     sumberPemasukan,

@@ -86,7 +86,7 @@ export function getAllowedMenus(role: string): string[] {
       "platform-settings",
     ];
   if (role === "admin") return allMenus;
-  if (role === "kasir") return ["dashboard", "peta", "tagihan", "laporan", "notifikasi"];
+  if (role === "kasir") return ["dashboard", "peta", "tagihan", "pickup-insidental", "laporan", "notifikasi"];
   if (role === "petugas")
     return ["peta", "survei", "pengangkutan", "tagihan", "jadwal", "komplain", "absensi", "klaim"];
 

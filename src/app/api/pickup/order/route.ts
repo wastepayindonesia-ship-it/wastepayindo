@@ -1,8 +1,19 @@
-import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { handleCorsPreflight, buildCorsHeaders } from '@/lib/server/wastepay-backend-core-services';
+import { NextResponse } from "next/server";
+import { persistBase64Image } from "@/lib/server/media-storage";
+import {
+  assertTenantOwnership,
+  getTenantDb,
+  getTenantFromRequest,
+  handleTenantError,
+  TenantIsolationError,
+} from "@/lib/tenant";
+import {
+  buildCorsHeaders,
+  handleCorsPreflight,
+} from "@/lib/server/wastepay-backend-core-services";
+import { PICKUP_PAYMENT_METHODS } from "@/lib/pickup-helpers";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function OPTIONS(request: Request) {
   return handleCorsPreflight(request);
@@ -11,14 +22,23 @@ export async function OPTIONS(request: Request) {
 function generateNoOrder(): string {
   const now = new Date();
   const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
   const random = Math.floor(1000 + Math.random() * 9000);
   return `PKP/${year}${month}${day}/${random}`;
 }
 
 export async function POST(request: Request) {
   try {
+    const tenantCtx = await getTenantFromRequest(request);
+    if (!tenantCtx.isValid || tenantCtx.isCore) {
+      return NextResponse.json(
+        { ok: false, error: "Layanan pemesanan pickup hanya tersedia melalui portal mitra operasional." },
+        { status: 403, headers: buildCorsHeaders(request) }
+      );
+    }
+
+    const db = getTenantDb(tenantCtx.tenant);
     const body = await request.json();
     const {
       namaPemesan,
@@ -41,59 +61,96 @@ export async function POST(request: Request) {
 
     if (!namaPemesan || !noTelepon || !alamat || !kategoriPickupId || !tanggalJemput) {
       return NextResponse.json(
-        { ok: false, error: 'Nama, No WhatsApp, Alamat, Kategori Sampah, dan Tanggal Penjemputan wajib diisi.' },
+        { ok: false, error: "Nama, No WhatsApp, Alamat, Kategori Sampah, dan Tanggal Penjemputan wajib diisi." },
         { status: 400, headers: buildCorsHeaders(request) }
       );
     }
 
-    const kategori = await prisma.kategoriPickup.findUnique({
+    const kategori = await db.kategoriPickup.findUnique({
       where: { id: Number(kategoriPickupId) },
     });
 
-    if (!kategori) {
+    assertTenantOwnership(kategori, tenantCtx.tenant.id, "Kategori Pickup");
+    if (!tenantCtx.isPilot && !kategori.tenantId) {
+      throw new TenantIsolationError(403, "Kategori pickup bukan milik mitra operasional ini.");
+    }
+    if (!kategori.aktif) {
       return NextResponse.json(
-        { ok: false, error: 'Kategori pickup tidak ditemukan.' },
-        { status: 404, headers: buildCorsHeaders(request) }
+        { ok: false, error: "Kategori pickup sedang tidak aktif." },
+        { status: 400, headers: buildCorsHeaders(request) }
       );
     }
 
-    // Kalkulasi estimasi biaya
+    const parsedTanggal = new Date(tanggalJemput);
+    if (Number.isNaN(parsedTanggal.getTime())) {
+      return NextResponse.json(
+        { ok: false, error: "Tanggal penjemputan tidak valid." },
+        { status: 400, headers: buildCorsHeaders(request) }
+      );
+    }
+
+    // Kalkulasi estimasi biaya awal (biayaFinal dibiarkan null hingga dikonfirmasi/diselesaikan)
     let estimasiBiaya = kategori.tarifDasar;
-    const units = Number(jumlahUnit) || 1;
+    const units = Math.max(1, Number(jumlahUnit) || 1);
     if (kategori.tarifPerUnit && units > 1) {
       estimasiBiaya += (units - 1) * kategori.tarifPerUnit;
     }
 
     let noOrder = generateNoOrder();
-    // Safety check duplicate noOrder
-    let existing = await prisma.pesananPickup.findUnique({ where: { noOrder } });
+    let existing = await db.pesananPickup.findUnique({ where: { noOrder } });
     while (existing) {
       noOrder = generateNoOrder();
-      existing = await prisma.pesananPickup.findUnique({ where: { noOrder } });
+      existing = await db.pesananPickup.findUnique({ where: { noOrder } });
     }
 
-    const order = await prisma.pesananPickup.create({
+    const safeMetode = (PICKUP_PAYMENT_METHODS as readonly string[]).includes(metodeBayar)
+      ? metodeBayar
+      : "cod";
+
+    let validPelangganId: number | null = null;
+    if (pelangganId) {
+      const pid = Number(pelangganId);
+      if (Number.isInteger(pid) && pid > 0) {
+        const p = await db.pelanggan.findUnique({
+          where: { id: pid },
+          select: { id: true, tenantId: true },
+        });
+        if (p && (!p.tenantId || p.tenantId === tenantCtx.tenant.id)) {
+          validPelangganId = p.id;
+        }
+      }
+    }
+
+    const persistedFotoSampah = fotoSampah
+      ? await persistBase64Image(fotoSampah, "komplain", tenantCtx.tenant.id)
+      : null;
+
+    const order = await db.pesananPickup.create({
       data: {
         noOrder,
-        namaPemesan: namaPemesan.trim(),
-        noTelepon: noTelepon.trim(),
-        alamat: alamat.trim(),
-        patokan: patokan ? patokan.trim() : null,
-        kelurahan: kelurahan ? kelurahan.trim() : null,
-        kecamatan: kecamatan ? kecamatan.trim() : null,
+        namaPemesan: String(namaPemesan).trim(),
+        noTelepon: String(noTelepon).trim(),
+        alamat: String(alamat).trim(),
+        patokan: patokan ? String(patokan).trim() : null,
+        kelurahan: kelurahan ? String(kelurahan).trim() : null,
+        kecamatan: kecamatan ? String(kecamatan).trim() : null,
         latitude: latitude ? parseFloat(latitude) : null,
         longitude: longitude ? parseFloat(longitude) : null,
         kategoriPickupId: kategori.id,
-        estimasiMuatan: estimasiMuatan ? estimasiMuatan.trim() : `${units} ${kategori.satuanMuatan}`,
-        fotoSampah: fotoSampah || null,
-        tanggalJemput: new Date(tanggalJemput),
-        waktuJemput: waktuJemput || 'fleksibel',
+        estimasiMuatan: estimasiMuatan
+          ? String(estimasiMuatan).trim()
+          : `${units} ${kategori.satuanMuatan}`,
+        fotoSampah: persistedFotoSampah || null,
+        tanggalJemput: parsedTanggal,
+        waktuJemput: waktuJemput || "fleksibel",
         estimasiBiaya,
-        biayaFinal: estimasiBiaya,
-        metodeBayar: metodeBayar || 'cod',
-        statusBayar: 'belum_bayar',
-        status: 'menunggu_konfirmasi',
-        pelangganId: pelangganId ? Number(pelangganId) : null,
+        biayaFinal: null,
+        metodeBayar: safeMetode,
+        statusBayar: "belum_bayar",
+        setoranStatus: "belum_disetor",
+        status: "menunggu_konfirmasi",
+        pelangganId: validPelangganId,
+        tenantId: tenantCtx.tenant.id,
       },
       include: {
         kategoriPickup: true,
@@ -103,15 +160,18 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: true,
-        message: 'Pesanan penjemputan berhasil dibuat!',
+        message: "Pesanan penjemputan berhasil dibuat!",
         order,
       },
       { status: 201, headers: buildCorsHeaders(request) }
     );
   } catch (error) {
-    console.error('Error creating pickup order:', error);
+    if (error instanceof TenantIsolationError) {
+      return handleTenantError(error);
+    }
+    console.error("Error creating pickup order:", error);
     return NextResponse.json(
-      { ok: false, error: 'Terjadi kesalahan saat memproses pesanan pickup.' },
+      { ok: false, error: "Terjadi kesalahan saat memproses pesanan pickup." },
       { status: 500, headers: buildCorsHeaders(request) }
     );
   }
