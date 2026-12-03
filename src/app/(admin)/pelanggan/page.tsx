@@ -293,7 +293,7 @@ function PelangganContent() {
   const [filterStatus, setFilterStatus] = useState(initialMainTab === "approval" ? "calon" : "");
   const [filterHealth, setFilterHealth] = useState<"" | "valid" | "bermasalah">("");
   const [subFilterMasalah, setSubFilterMasalah] = useState<
-    "all" | "no_hp" | "tunggakan" | "gps_foto" | "survei" | "siap_kunjungi" | "siap_blast" | "minta_foto"
+    "all" | "no_hp" | "koordinat" | "foto_rumah" | "tunggakan" | "gps_foto" | "survei" | "siap_kunjungi" | "siap_blast" | "minta_foto"
   >("all");
   const [filterKategori, setFilterKategori] = useState("");
   const [loading, setLoading] = useState(true);
@@ -348,11 +348,17 @@ function PelangganContent() {
   // Live WA checking & Route verification states
   const [cekWaLoadingId, setCekWaLoadingId] = useState<number | null>(null);
   const [batchWaLoading, setBatchWaLoading] = useState(false);
+  const [batchWaStopping, setBatchWaStopping] = useState(false);
+  const batchWaCancelRef = useRef(false);
   const [batchWaProgress, setBatchWaProgress] = useState<{
     total: number;
+    processed: number;
     aktif: number;
     mati: number;
+    unchecked?: number;
     selesai: boolean;
+    cancelled?: boolean;
+    label?: string;
   } | null>(null);
   const [showBatchWaModal, setShowBatchWaModal] = useState(false);
   const [verifikasiLoadingId, setVerifikasiLoadingId] = useState<number | null>(null);
@@ -598,6 +604,11 @@ function PelangganContent() {
         throw new Error(data.error || "Gagal memverifikasi WhatsApp");
       }
 
+      if (data.result?.checked === false) {
+        showToast(`⚠️ Pengecekan gagal/dilewati: ${data.result?.statusText || "Gateway WA tidak merespons"}`, "warning");
+        return;
+      }
+
       const tgl = new Date().toLocaleDateString("id-ID", {
         day: "2-digit",
         month: "short",
@@ -615,7 +626,10 @@ function PelangganContent() {
             ? {
                 ...item,
                 kondisiAkun: data.result?.kondisiAkun ?? item.kondisiAkun,
-                alasanKendala: data.result?.alasanKendala ?? item.alasanKendala,
+                alasanKendala:
+                  data.result && "alasanKendala" in data.result
+                    ? data.result.alasanKendala
+                    : item.alasanKendala,
                 catatan: updatedCatatan,
                 terakhirFollowUp: new Date().toISOString(),
               }
@@ -635,44 +649,7 @@ function PelangganContent() {
     }
   }
 
-  async function handleCekWaBatch(mode: "bermasalah" | "all" = "bermasalah") {
-    setBatchWaLoading(true);
-    setShowBatchWaModal(true);
-    setBatchWaProgress({ total: 0, aktif: 0, mati: 0, selesai: false });
-
-    try {
-      const res = await fetch("/api/pelanggan/cek-wa", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Gagal memproses validasi WhatsApp massal");
-      }
-
-      setBatchWaProgress({
-        total: data.count || 0,
-        aktif: data.aktifCount || 0,
-        mati: data.matiCount || 0,
-        selesai: true,
-      });
-
-      if (data.count === 0) {
-        showToast(data.message || "Tidak ada pelanggan bermasalah yang perlu dicek", "info");
-      } else {
-        showToast(
-          `⚡ Selesai cek ${data.count} nomor: ${data.aktifCount} Aktif, ${data.matiCount} Tidak Terdaftar`,
-          "success"
-        );
-        fetchData(true);
-      }
-    } catch (err: any) {
-      showToast(err.message || "Gagal menjalankan cek WA massal", "error");
-    } finally {
-      setBatchWaLoading(false);
-    }
-  }
+  // (runBatchCekWaIds & handleCekWaBatch didefinisikan setelah useMemo daftar pelanggan)
 
   async function handleVerifikasiRute(p: Pelanggan) {
     setVerifikasiLoadingId(p.id);
@@ -903,9 +880,10 @@ function PelangganContent() {
     }
   };
 
-  const { calonList, aktifList, nonaktifList, liburList, validList, bermasalahList } = useMemo(() => {
+  const { calonList, aktifList, aktifBelumDicekList, nonaktifList, liburList, validList, bermasalahList } = useMemo(() => {
     const calon: Pelanggan[] = [];
     const aktif: Pelanggan[] = [];
+    const aktifBelumDicek: Pelanggan[] = [];
     const nonaktif: Pelanggan[] = [];
     const libur: Pelanggan[] = [];
     const valid: Pelanggan[] = [];
@@ -918,6 +896,9 @@ function PelangganContent() {
       else if (p.status === "libur") libur.push(p);
       else {
         aktif.push(p);
+        if (p.noTelepon && p.noTelepon.trim().length >= 9 && getWaStatusInfo(p).status === "belum_dicek") {
+          aktifBelumDicek.push(p);
+        }
         const h = getPelangganHealth(p);
         if (h.isBermasalah) bermasalah.push(p);
         else valid.push(p);
@@ -927,6 +908,7 @@ function PelangganContent() {
     return {
       calonList: calon,
       aktifList: aktif,
+      aktifBelumDicekList: aktifBelumDicek,
       nonaktifList: nonaktif,
       liburList: libur,
       validList: valid,
@@ -938,6 +920,8 @@ function PelangganContent() {
     const counts = {
       all: bermasalahList.length,
       no_hp: 0,
+      koordinat: 0,
+      foto_rumah: 0,
       tunggakan: 0,
       gps_foto: 0,
       survei: 0,
@@ -954,6 +938,8 @@ function PelangganContent() {
       });
       const m = h.matrix;
       if (m) {
+        if (m.gps.status !== "presisi") counts.koordinat++;
+        if (m.foto.status === "belum") counts.foto_rumah++;
         if (m.arketipe === "A_GHOST") counts.siap_kunjungi++;
         if (m.arketipe === "B_TUNGGAKAN_AKTIF") counts.siap_blast++;
         if (m.arketipe === "C_KELENGKAPAN_RUTE") counts.minta_foto++;
@@ -989,6 +975,10 @@ function PelangganContent() {
             if (h.matrix?.arketipe !== "B_TUNGGAKAN_AKTIF") return false;
           } else if (subFilterMasalah === "minta_foto") {
             if (h.matrix?.arketipe !== "C_KELENGKAPAN_RUTE") return false;
+          } else if (subFilterMasalah === "koordinat") {
+            if (h.matrix?.gps.status === "presisi") return false;
+          } else if (subFilterMasalah === "foto_rumah") {
+            if (h.matrix?.foto.status !== "belum") return false;
           } else {
             if (!h.alasan.some((a) => a.tipe === subFilterMasalah)) return false;
           }
@@ -1010,11 +1000,162 @@ function PelangganContent() {
     });
   }, [pelanggan, filterHealth, subFilterMasalah, filterGps, filterSkemaBayar, filterSumber, filterWaStatus]);
 
+  const filteredAktifBelumDicekCount = useMemo(() => {
+    const base = filterStatus === "aktif" ? filteredPelanggan : aktifList;
+    return base.filter(
+      (p) =>
+        p.status === "aktif" &&
+        p.noTelepon &&
+        p.noTelepon.trim().length >= 9 &&
+        getWaStatusInfo(p).status === "belum_dicek"
+    ).length;
+  }, [filterStatus, filteredPelanggan, aktifList]);
+
   const paginatedPelanggan = useMemo(() => {
     return filteredPelanggan.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
   }, [filteredPelanggan, page]);
 
   const totalPages = Math.ceil(filteredPelanggan.length / ITEMS_PER_PAGE);
+
+  async function runBatchCekWaIds(targetIds: number[], label: string) {
+    if (targetIds.length === 0) {
+      showToast("Tidak ada pelanggan dengan nomor valid yang perlu dicek.", "info");
+      return;
+    }
+
+    batchWaCancelRef.current = false;
+    setBatchWaStopping(false);
+    setBatchWaLoading(true);
+    setShowBatchWaModal(true);
+    setBatchWaProgress({
+      total: targetIds.length,
+      processed: 0,
+      aktif: 0,
+      mati: 0,
+      unchecked: 0,
+      selesai: false,
+      cancelled: false,
+      label,
+    });
+
+    const CHUNK_SIZE = 20;
+    let totalProcessed = 0;
+    let totalAktif = 0;
+    let totalMati = 0;
+    let totalUnchecked = 0;
+    let wasCancelled = false;
+
+    try {
+      for (let i = 0; i < targetIds.length; i += CHUNK_SIZE) {
+        if (batchWaCancelRef.current) {
+          wasCancelled = true;
+          break;
+        }
+        const chunk = targetIds.slice(i, i + CHUNK_SIZE);
+        const res = await fetch("/api/pelanggan/cek-wa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: chunk }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Gagal memproses validasi WhatsApp massal");
+        }
+
+        totalProcessed += data.count ?? chunk.length;
+        totalAktif += data.aktifCount || 0;
+        totalMati += data.matiCount || 0;
+        totalUnchecked += data.uncheckedCount || 0;
+
+        setBatchWaProgress({
+          total: targetIds.length,
+          processed: totalProcessed,
+          aktif: totalAktif,
+          mati: totalMati,
+          unchecked: totalUnchecked,
+          selesai: false,
+          cancelled: false,
+          label,
+        });
+      }
+
+      setBatchWaProgress({
+        total: targetIds.length,
+        processed: totalProcessed,
+        aktif: totalAktif,
+        mati: totalMati,
+        unchecked: totalUnchecked,
+        selesai: true,
+        cancelled: wasCancelled,
+        label,
+      });
+
+      if (totalProcessed > 0) {
+        showToast(
+          wasCancelled
+            ? `⏹️ Pengecekan dihentikan (${totalProcessed}/${targetIds.length}): ${totalAktif} Aktif, ${totalMati} Tidak Terdaftar`
+            : totalUnchecked > 0
+            ? `⚠️ Selesai ${totalProcessed} nomor: ${totalAktif} Aktif, ${totalMati} Mati, ${totalUnchecked} gagal/dilewati gateway`
+            : `⚡ Selesai cek ${totalProcessed} nomor: ${totalAktif} Aktif, ${totalMati} Tidak Terdaftar`,
+          totalUnchecked > 0 && totalAktif + totalMati === 0 ? "warning" : "success"
+        );
+        fetchData(true);
+      }
+    } catch (err: any) {
+      showToast(err.message || "Gagal menjalankan cek WA massal", "error");
+      setBatchWaProgress((prev) =>
+        prev ? { ...prev, selesai: true, cancelled: true } : null
+      );
+    } finally {
+      setBatchWaLoading(false);
+      setBatchWaStopping(false);
+    }
+  }
+
+  async function handleCekWaBatch(
+    mode: "bermasalah" | "aktif_belum_dicek" | "aktif" | "selected" | "all" = "bermasalah"
+  ) {
+    if (mode === "selected") {
+      const targetIds = pelanggan
+        .filter((p) => selectedIds.has(p.id) && p.noTelepon && p.noTelepon.trim().length >= 9)
+        .map((p) => p.id);
+      await runBatchCekWaIds(targetIds, `Pelanggan Terpilih (${targetIds.length})`);
+      return;
+    }
+
+    if (mode === "aktif_belum_dicek") {
+      const baseList = filterStatus === "aktif" ? filteredPelanggan : aktifList;
+      const targetIds = baseList
+        .filter(
+          (p) =>
+            p.status === "aktif" &&
+            p.noTelepon &&
+            p.noTelepon.trim().length >= 9 &&
+            getWaStatusInfo(p).status === "belum_dicek"
+        )
+        .map((p) => p.id);
+      await runBatchCekWaIds(targetIds, `Pelanggan Aktif Belum Dicek (${targetIds.length})`);
+      return;
+    }
+
+    if (mode === "aktif" || mode === "all") {
+      const baseList = filterStatus === "aktif" ? filteredPelanggan : aktifList;
+      const targetIds = baseList
+        .filter((p) => p.status === "aktif" && p.noTelepon && p.noTelepon.trim().length >= 9)
+        .map((p) => p.id);
+      await runBatchCekWaIds(targetIds, `Semua Pelanggan Aktif (${targetIds.length})`);
+      return;
+    }
+
+    const targetIds = (filterHealth === "bermasalah" ? filteredPelanggan : bermasalahList)
+      .filter((p) => p.noTelepon && p.noTelepon.trim().length >= 9)
+      .map((p) => p.id);
+    if (targetIds.length > 0) {
+      await runBatchCekWaIds(targetIds, `Pelanggan Bermasalah (${targetIds.length})`);
+    } else {
+      showToast("Tidak ada pelanggan bermasalah dengan nomor valid yang perlu dicek.", "info");
+    }
+  }
 
   if (loading) {
     return (
@@ -1103,6 +1244,20 @@ function PelangganContent() {
             <FileText size={14} className="text-slate-500 dark:text-zinc-400" />
             <span>Formulir</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => handleCekWaBatch(aktifBelumDicekList.length > 0 ? "aktif_belum_dicek" : "aktif")}
+            disabled={batchWaLoading || aktifList.length === 0}
+            className="h-9 px-3 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98] disabled:opacity-50"
+            title="Cek keaktifan nomor WhatsApp pelanggan aktif via API"
+          >
+            <MessageCircle size={14} className={batchWaLoading ? "animate-spin" : ""} />
+            <span>
+              {aktifBelumDicekList.length > 0
+                ? `Cek WA Aktif (${aktifBelumDicekList.length})`
+                : `Cek WA Aktif (${aktifList.length})`}
+            </span>
+          </button>
           <button
             type="button"
             onClick={handleExportExcel}
@@ -1423,6 +1578,53 @@ function PelangganContent() {
         )}
       </div>
 
+      {/* Quick Action Bar Pengecekan Nomor WA di Data Pelanggan Aktif */}
+      {filterStatus === "aktif" && filterHealth !== "bermasalah" && (
+        <div className="mb-4 p-3 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 dark:from-emerald-950/30 dark:via-teal-950/20 dark:to-sky-950/30 border border-emerald-200/80 dark:border-emerald-900/50 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xl">📱</span>
+            <div>
+              <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-2 flex-wrap">
+                <span>Pengecekan Nomor WhatsApp Pelanggan Aktif</span>
+                <span className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 text-[10px] px-2 py-0.2 rounded-full font-bold">
+                  {filteredPelanggan.length} Aktif Tampil
+                </span>
+                {filteredAktifBelumDicekCount > 0 && (
+                  <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 text-[10px] px-2 py-0.2 rounded-full font-bold">
+                    {filteredAktifBelumDicekCount} Belum Dicek
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-slate-600 dark:text-zinc-400">
+                Validasi nomor aktif pelanggan secara bertahap agar status WhatsApp di Data Pelanggan selalu akurat.
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleCekWaBatch("aktif_belum_dicek")}
+              disabled={batchWaLoading || filteredAktifBelumDicekCount === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm active:scale-95 disabled:opacity-50"
+              title="Cek nomor WhatsApp pelanggan aktif yang belum pernah dicek"
+            >
+              {batchWaLoading ? <RefreshCw size={12} className="animate-spin" /> : <MessageCircle size={12} />}
+              <span>Cek Belum Dicek ({filteredAktifBelumDicekCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCekWaBatch("aktif")}
+              disabled={batchWaLoading || filteredPelanggan.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-700 hover:bg-sky-800 text-white rounded-xl text-xs font-bold transition shadow-sm active:scale-95 disabled:opacity-50"
+              title="Cek ulang seluruh nomor WhatsApp pelanggan aktif yang sedang tampil"
+            >
+              {batchWaLoading ? <RefreshCw size={12} className="animate-spin" /> : <span>⚡</span>}
+              <span>Cek Semua Nomor Aktif ({filteredPelanggan.length})</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Quick Sub-Filter Chips & CTA saat Tab Bermasalah Aktif */}
       {filterHealth === "bermasalah" && (
         <div className="mb-4 space-y-2.5">
@@ -1504,7 +1706,29 @@ function PelangganContent() {
                   : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
               }`}
             >
-              🔴 No. HP Mati / Ganti ({subFilterCounts.no_hp})
+              🔴 1. WA Mati ({subFilterCounts.no_hp})
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSubFilterMasalah("koordinat"); setPage(1); }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 ${
+                subFilterMasalah === "koordinat"
+                  ? "bg-rose-700 text-white shadow-sm"
+                  : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
+              }`}
+            >
+              📍 2. Koordinat ({subFilterCounts.koordinat})
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSubFilterMasalah("foto_rumah"); setPage(1); }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 ${
+                subFilterMasalah === "foto_rumah"
+                  ? "bg-rose-700 text-white shadow-sm"
+                  : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
+              }`}
+            >
+              📷 3. Foto Rumah ({subFilterCounts.foto_rumah})
             </button>
             <button
               type="button"
@@ -1515,18 +1739,7 @@ function PelangganContent() {
                   : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
               }`}
             >
-              ⚠️ Tunggakan ({subFilterCounts.tunggakan})
-            </button>
-            <button
-              type="button"
-              onClick={() => { setSubFilterMasalah("gps_foto"); setPage(1); }}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 ${
-                subFilterMasalah === "gps_foto"
-                  ? "bg-rose-700 text-white shadow-sm"
-                  : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
-              }`}
-            >
-              📍 Belum GPS / Foto ({subFilterCounts.gps_foto})
+              💰 4. Tunggakan ({subFilterCounts.tunggakan})
             </button>
             <button
               type="button"
@@ -1537,7 +1750,7 @@ function PelangganContent() {
                   : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800"
               }`}
             >
-              🚨 Butuh Survei Ulang ({subFilterCounts.survei})
+              🚨 Survei Ulang ({subFilterCounts.survei})
             </button>
           </div>
 
@@ -1552,7 +1765,7 @@ function PelangganContent() {
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Pelanggan memerlukan verifikasi kontak, pelunasan tunggakan, atau survei ulang ke rumah warga.
+                  Pelanggan memerlukan verifikasi 4 pilar: Nomor WA Mati, Koordinat GPS, Foto Rumah, atau Tunggakan.
                 </div>
               </div>
             </div>
@@ -1572,12 +1785,22 @@ function PelangganContent() {
                 <span>Cek Status WA Satu-Persatu (Otomatis)</span>
               </button>
               <a
-                href="/followup.html"
+                href={`/followup.html${
+                  subFilterMasalah === "no_hp" || subFilterMasalah === "siap_kunjungi"
+                    ? "?tab=wa_mati"
+                    : subFilterMasalah === "koordinat"
+                    ? "?tab=koordinat"
+                    : subFilterMasalah === "foto_rumah" || subFilterMasalah === "minta_foto"
+                    ? "?tab=foto_rumah"
+                    : subFilterMasalah === "tunggakan" || subFilterMasalah === "siap_blast"
+                    ? "?tab=tunggakan"
+                    : ""
+                }`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-sm"
               >
-                <span>📱 Buka Alat Follow-Up Lapangan (PIN: 2026)</span>
+                <span>📱 Buka Alat Follow-Up Lapangan</span>
                 <ExternalLink size={12} strokeWidth={2.5} />
               </a>
             </div>
@@ -1891,7 +2114,7 @@ function PelangganContent() {
                           <span className="text-slate-400">—</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 mt-0.5">
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
                           {waInfo.dateText ? `Cek: ${waInfo.dateText}` : waInfo.label}
                         </span>
@@ -1900,10 +2123,11 @@ function PelangganContent() {
                             type="button"
                             onClick={() => handleCekWaSingle(p)}
                             disabled={cekWaLoadingId === p.id}
-                            className="text-[9px] font-bold text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-400 underline transition disabled:opacity-50 ml-1"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-100 dark:bg-zinc-800 dark:hover:bg-emerald-950/60 text-[10px] font-semibold text-slate-700 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300 border border-slate-200/80 dark:border-zinc-700 transition disabled:opacity-50"
                             title="Cek keaktifan nomor WhatsApp via API"
                           >
-                            {cekWaLoadingId === p.id ? "Cek..." : "Cek Ulang"}
+                            <RefreshCw size={9} className={cekWaLoadingId === p.id ? "animate-spin text-emerald-700" : ""} />
+                            <span>{cekWaLoadingId === p.id ? "Mengecek..." : waInfo.status === "belum_dicek" ? "Cek WA" : "Cek Ulang"}</span>
                           </button>
                         )}
                       </div>
@@ -1987,6 +2211,16 @@ function PelangganContent() {
                             }`} />
                             {p.status === "aktif" ? "Aktif" : p.status === "nonaktif" ? "Nonaktif" : p.status === "libur" ? "Libur" : p.status}
                           </span>
+                          {p.alasanKendala && (
+                            <span className="text-[10px] text-rose-700 dark:text-rose-300 max-w-[150px] truncate" title={p.alasanKendala}>
+                              {p.alasanKendala}
+                            </span>
+                          )}
+                          {p.terakhirFollowUp && (
+                            <span className="text-[9px] text-slate-400 dark:text-zinc-500 font-mono" title={`Follow-up terakhir: ${formatDate(p.terakhirFollowUp)}`}>
+                              FU: {formatDate(p.terakhirFollowUp)}
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>
@@ -2204,7 +2438,7 @@ function PelangganContent() {
                       rel="noopener noreferrer"
                       className="w-full py-1.5 px-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-98 transition"
                     >
-                      <span>🚨 Buka Lembar Kunjungan Lapangan (PIN: 2026)</span>
+                      <span>🚨 Buka Lembar Kunjungan Lapangan</span>
                       <ExternalLink size={12} />
                     </a>
                   )}
@@ -2818,6 +3052,16 @@ function PelangganContent() {
 
             <button
               type="button"
+              onClick={() => handleCekWaBatch("selected")}
+              disabled={batchWaLoading}
+              className="px-3 py-1.5 bg-sky-700 hover:bg-sky-600 text-white text-xs font-medium rounded-xl transition flex items-center gap-1.5 whitespace-nowrap shadow-sm disabled:opacity-50"
+            >
+              <MessageCircle size={13} />
+              <span>Cek WA ({selectedIds.size})</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setSelectedStickers(new Set(selectedIds));
                 setMainTab("sticker");
@@ -3110,13 +3354,27 @@ function PelangganContent() {
             </div>
 
             {batchWaLoading ? (
-              <div className="py-6 flex flex-col items-center justify-center space-y-3 text-center">
-                <RefreshCw size={28} className="animate-spin text-rose-600" />
+              <div className="py-4 flex flex-col items-center justify-center space-y-3 text-center">
+                <RefreshCw size={28} className="animate-spin text-emerald-700" />
                 <p className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                  Sedang memvalidasi nomor satu-persatu...
+                  {batchWaProgress?.label || "Sedang memvalidasi nomor satu-persatu..."}
                 </p>
+                {batchWaProgress && batchWaProgress.total > 0 && (
+                  <div className="w-full space-y-2">
+                    <div className="w-full h-2 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-600 transition-all duration-300"
+                        style={{ width: `${Math.min(100, Math.round((batchWaProgress.processed / batchWaProgress.total) * 100))}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[11px] font-mono text-slate-600 dark:text-zinc-400">
+                      <span>{batchWaProgress.processed} / {batchWaProgress.total}</span>
+                      <span>🟢 {batchWaProgress.aktif} · 🔴 {batchWaProgress.mati}</span>
+                    </div>
+                  </div>
+                )}
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400 max-w-xs">
-                  Proses berjalan dengan jeda aman 400ms antar nomor agar tidak terkena limitasi gateway. Mohon tunggu sejenak.
+                  Berjalan bertahap per 20 nomor dengan jeda aman 400ms agar tidak terkena limitasi gateway.
                 </p>
               </div>
             ) : batchWaProgress?.selesai ? (
@@ -3125,7 +3383,7 @@ function PelangganContent() {
                   <div className="p-3 bg-slate-50 dark:bg-zinc-800/60 rounded-xl border border-slate-200/80 dark:border-zinc-700">
                     <div className="text-xs text-slate-500 dark:text-zinc-400 font-medium">Diproses</div>
                     <div className="text-xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1">
-                      {batchWaProgress.total}
+                      {batchWaProgress.processed}
                     </div>
                   </div>
                   <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800">
@@ -3142,20 +3400,35 @@ function PelangganContent() {
                   </div>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-zinc-300 bg-slate-50 dark:bg-zinc-800/40 p-3 rounded-xl border border-slate-200/60 dark:border-zinc-700">
-                  Status pelanggan telah otomatis diperbarui di database. Nomor yang tidak terdaftar ditandai sebagai kendala agar dapat disurvei langsung oleh petugas lapangan.
+                  {batchWaProgress.cancelled
+                    ? "Pengecekan dihentikan oleh admin. Hasil yang sudah dicek tetap tersimpan permanen di database."
+                    : "Status pelanggan telah otomatis diperbarui di database. Nomor yang tidak terdaftar ditandai sebagai kendala agar dapat disurvei langsung oleh petugas lapangan."}
                 </p>
               </div>
             ) : null}
 
-            <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={() => setShowBatchWaModal(false)}
-                disabled={batchWaLoading}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 font-bold text-xs rounded-xl transition disabled:opacity-50"
-              >
-                {batchWaLoading ? "Memproses..." : "Tutup"}
-              </button>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              {batchWaLoading ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    batchWaCancelRef.current = true;
+                    setBatchWaStopping(true);
+                  }}
+                  disabled={batchWaStopping}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl transition"
+                >
+                  {batchWaStopping ? "⏳ Menghentikan..." : "⏹️ Hentikan"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowBatchWaModal(false)}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 font-bold text-xs rounded-xl transition"
+                >
+                  Tutup
+                </button>
+              )}
             </div>
           </div>
         </div>

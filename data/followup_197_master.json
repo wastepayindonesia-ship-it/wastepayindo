@@ -9,7 +9,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "40.000 tagihan",
     "patokan": "-",
@@ -39,7 +39,15 @@
         "alamat": "Jl raya cilodong",
         "waUrl": "https://wa.me/6282312379770?text=Halo%20Toko%20Dani%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Sahrudin%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 189,
@@ -51,7 +59,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jl raya abdul rahman tarif 40.000",
     "patokan": "-",
@@ -81,7 +89,15 @@
         "alamat": "Jl raya abdul gani",
         "waUrl": "https://wa.me/6285178274312?text=Halo%20Nasi%20Padang%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bayu%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 190,
@@ -93,7 +109,7 @@
     "nominal": 100000,
     "tunggakanBulan": 1,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jl raya abdul gani",
     "patokan": "-",
@@ -123,7 +139,15 @@
         "alamat": "Jalan raya cilodong",
         "waUrl": "https://wa.me/6282114291542?text=Halo%20Sayur%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20GYM%20BAHTERA%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 195,
@@ -135,7 +159,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jl raya abdul gani",
     "patokan": "-",
@@ -165,7 +189,15 @@
         "alamat": "Jalan raya cilodong",
         "waUrl": "https://wa.me/628979220940?text=Halo%20Toko%20lala%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Rifki%20cat%20delux%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 210,
@@ -177,7 +209,7 @@
     "nominal": 140000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jalan raya cilodong abdul gani 1",
     "patokan": "-",
@@ -207,7 +239,15 @@
         "alamat": "Blok Jalan raya cilodong",
         "waUrl": "https://wa.me/6288224973371?text=Halo%20Burger%20Bangor%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Laundry%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 231,
@@ -219,7 +259,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jl raya cilodong",
     "patokan": "-",
@@ -249,7 +289,15 @@
         "alamat": "Puri Cilodong Residence 1 No.9",
         "waUrl": "https://wa.me/6281328257090?text=Halo%20Iwan%20PCR%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Berkah%20cell%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 233,
@@ -261,7 +309,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Blok setu cilodong",
     "patokan": "-",
@@ -291,7 +339,15 @@
         "alamat": "Hj sugeng rafael",
         "waUrl": "https://wa.me/62895402913900?text=Halo%20WAHONO%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Mama%20wulan%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 238,
@@ -303,7 +359,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jalan raya kampung sawah",
     "patokan": "-",
@@ -333,7 +389,15 @@
         "alamat": "Jalan raya kampung Sawah",
         "waUrl": "https://wa.me/6282260411188?text=Halo%20Kumis%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Konter%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 264,
@@ -345,7 +409,7 @@
     "nominal": 140000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Kampung bulak",
     "patokan": "-",
@@ -375,7 +439,15 @@
         "alamat": "Kampung bulak blok thr",
         "waUrl": "https://wa.me/6281219719633?text=Halo%20YUYUN%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Tukang%20pisang%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 307,
@@ -387,7 +459,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Hj puah pecel",
     "patokan": "-",
@@ -417,7 +489,15 @@
         "alamat": "Blok hj puah",
         "waUrl": "https://wa.me/62895321067963?text=Halo%20Ibu%20YANA%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20No%2028%20heri%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 390,
@@ -429,7 +509,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jalan raya cilodong",
     "patokan": "-",
@@ -459,7 +539,15 @@
         "alamat": "Jalan raya cilodong",
         "waUrl": "https://wa.me/6287722400654?text=Halo%20Ahligigiii%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bebekgoreng%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 434,
@@ -471,7 +559,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -501,7 +589,15 @@
         "alamat": "Bawah rt lukman",
         "waUrl": "https://wa.me/6287820925780?text=Halo%20Iwan%20yusrinal%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20Nur%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 503,
@@ -513,7 +609,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jln raya sd",
     "patokan": "-",
@@ -543,7 +639,15 @@
         "alamat": "Hj sugeng+rafael",
         "waUrl": "https://wa.me/6285143548374?text=Halo%20Pak%20Adi%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20AJENG%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 534,
@@ -555,7 +659,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Blok setu po elly",
     "patokan": "-",
@@ -585,7 +689,15 @@
         "alamat": "Hj sugeng Rafael",
         "waUrl": "https://wa.me/6289519701516?text=Halo%20Risma%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Waris%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 703,
@@ -597,7 +709,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Blok bakung",
     "patokan": "-",
@@ -627,7 +739,15 @@
         "alamat": "Blok bakung",
         "waUrl": "https://wa.me/628111188488?text=Halo%20Sarmilih%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20YANTI%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 734,
@@ -639,7 +759,7 @@
     "nominal": 120000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Bawah saphire",
     "patokan": "-",
@@ -669,7 +789,15 @@
         "alamat": "Jalan h.atim emat no 29",
         "waUrl": "https://wa.me/62881024083068?text=Halo%20Mpo%20Papat%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20mika%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 804,
@@ -681,7 +809,7 @@
     "nominal": 150000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Jln raya kebonduren",
     "patokan": "-",
@@ -711,7 +839,15 @@
         "alamat": "Jln raya kebonduren",
         "waUrl": "https://wa.me/6282299085548?text=Halo%20Vespa%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Madura%20Refan%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 839,
@@ -723,7 +859,7 @@
     "nominal": 120000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -753,7 +889,15 @@
         "alamat": "Bawah smp6",
         "waUrl": "https://wa.me/6285781219832?text=Halo%20Juni%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ainah%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 872,
@@ -765,7 +909,7 @@
     "nominal": 150000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Mts kampung sawah",
     "patokan": "-",
@@ -795,7 +939,15 @@
         "alamat": "Mini Cluster Hm Pondok Rajeg, Jalan Kh M Ali, Kampung Sawah (Cluster Barokah) Blok A2/03",
         "waUrl": "https://wa.me/6285810323990?text=Halo%20Rezita%20Avianda%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Indi%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 896,
@@ -807,7 +959,7 @@
     "nominal": 240000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Blok tabroni",
     "patokan": "-",
@@ -837,7 +989,15 @@
         "alamat": "Jl H tabronih no. 151 (gg mushala al araf)",
         "waUrl": "https://wa.me/6282171170908?text=Halo%20Rizki%20Alfajri%20151%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20SULIS%20%26%20TIA%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 898,
@@ -849,7 +1009,7 @@
     "nominal": 120000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Pedati tabroni",
     "patokan": "-",
@@ -879,7 +1039,15 @@
         "alamat": "Bakung gang jawa",
         "waUrl": "https://wa.me/621219005867?text=Halo%20Bokul%20ziah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20sofi%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 902,
@@ -891,7 +1059,7 @@
     "nominal": 120000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Blok tabroni",
     "patokan": "-",
@@ -921,7 +1089,15 @@
         "alamat": "Blok tabroni",
         "waUrl": "https://wa.me/6282258010601?text=Halo%20Yuyun%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Wulan%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 930,
@@ -933,7 +1109,7 @@
     "nominal": 150000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -963,7 +1139,15 @@
         "alamat": "Bakung gang jawa",
         "waUrl": "https://wa.me/621219005867?text=Halo%20Bokul%20ziah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20een%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 953,
@@ -975,7 +1159,7 @@
     "nominal": 120000,
     "tunggakanBulan": 3,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Gang niman",
     "patokan": "-",
@@ -1005,7 +1189,15 @@
         "alamat": "Ykp kelapa",
         "waUrl": "https://wa.me/62895346288468?text=Halo%20NYAI%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Pak%20heri%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1138,
@@ -1017,7 +1209,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -1047,7 +1239,15 @@
         "alamat": "Bawah smp 6",
         "waUrl": "https://wa.me/6285777420029?text=Halo%20Ainah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20DONA%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1197,
@@ -1059,7 +1259,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Gang meran",
     "patokan": "-",
@@ -1089,7 +1289,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6282283795930?text=Halo%20Teh%20rara%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20fera%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1202,
@@ -1101,7 +1309,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Gang meran",
     "patokan": "-",
@@ -1131,7 +1339,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6289505882036?text=Halo%20Mamah%20ata%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20ezar%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1206,
@@ -1143,7 +1359,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Gang jawa bakung",
     "patokan": "-",
@@ -1173,7 +1389,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6287855506928?text=Halo%20Bapak%20bili%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20yuli%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1218,
@@ -1185,7 +1409,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Kampung bulak",
     "patokan": "-",
@@ -1215,7 +1439,15 @@
         "alamat": "Jl masjid Al azkar GG JAWA NO 98",
         "waUrl": "https://wa.me/62895335893008?text=Halo%20Ibu%20RITA%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Rumbel%20azzahra%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1251,
@@ -1227,7 +1459,7 @@
     "nominal": 100000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Tabroni pedati",
     "patokan": "-",
@@ -1257,7 +1489,15 @@
         "alamat": "Thabroni living\nJl. H Thabroni \nBelakang mushalla al araf kontrakan bertingkat pagar coklat rumah bawah tangga no 105",
         "waUrl": "https://wa.me/6282386013343?text=Halo%20Winda%20nazmi%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Kontrakan%20102%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1257,
@@ -1269,7 +1509,7 @@
     "nominal": 400000,
     "tunggakanBulan": 2,
     "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catLabel": "Nomor WA Mati / Tidak Terdaftar",
     "isWaAktif": false,
     "alamat": "Sasak kebon duren",
     "patokan": "-",
@@ -1299,7 +1539,15 @@
         "alamat": "Blok sasak",
         "waUrl": "https://wa.me/6285770151000?text=Halo%20Pa%20sodiq%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Nurkolis%20kontrakan%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "tidak_terdaftar",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": true,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 182,
@@ -1310,8 +1558,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jl raya cilodong",
     "patokan": "-",
@@ -1341,7 +1589,15 @@
         "alamat": "Jl raya cilodong",
         "waUrl": "https://wa.me/6282312379770?text=Halo%20Toko%20Dani%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Rohim%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 208,
@@ -1352,8 +1608,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 160000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya cilodong abdul gani 1",
     "patokan": "-",
@@ -1383,7 +1639,15 @@
         "alamat": "Blok hj puah",
         "waUrl": "https://wa.me/6282112641395?text=Halo%20Sholeh%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Warteg%20pakdeh%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 276,
@@ -1394,8 +1658,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 50000,
     "tunggakanBulan": 1,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Kampung bulak",
     "patokan": "-",
@@ -1425,7 +1689,15 @@
         "alamat": "Kampung bulak",
         "waUrl": "https://wa.me/6281323550769?text=Halo%20Lasboy%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bapak%20ali%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 345,
@@ -1436,8 +1708,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Ykp cilodong",
     "patokan": "-",
@@ -1467,7 +1739,15 @@
         "alamat": "Gang damai",
         "waUrl": "https://wa.me/628987169733?text=Halo%20NGATIMAH%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Watiykppp%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 358,
@@ -1478,8 +1758,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Pelautaan niman",
     "patokan": "-",
@@ -1509,7 +1789,15 @@
         "alamat": "Jl. Palautan Cluster Santry 2 Blok F101",
         "waUrl": "https://wa.me/6281380863916?text=Halo%20Rizki%20Akbar%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Russdiii%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 362,
@@ -1520,8 +1808,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Bakung meran",
     "patokan": "-",
@@ -1551,7 +1839,15 @@
         "alamat": "Blok bakung",
         "waUrl": "https://wa.me/6282122696902?text=Halo%20SUNARDI%20(2%20rumah)%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Tio%20pertamina%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 366,
@@ -1562,8 +1858,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -1593,7 +1889,15 @@
         "alamat": "Bawah dmiles",
         "waUrl": "https://wa.me/6285256797701?text=Halo%20CITA%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Desari%20B1%20bawah%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 367,
@@ -1604,8 +1908,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -1635,7 +1939,15 @@
         "alamat": "Bawah smp6",
         "waUrl": "https://wa.me/6287895958451?text=Halo%20Desarii%20B13bawah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Desarii%20B6%20bawah%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 395,
@@ -1646,8 +1958,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Ykp cilodong",
     "patokan": "-",
@@ -1677,7 +1989,15 @@
         "alamat": "Blok ykp kelapa",
         "waUrl": "https://wa.me/6281220013056?text=Halo%20Warung%20laura%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Mamah%20rico%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 408,
@@ -1688,8 +2008,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 400000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya bakung",
     "patokan": "-",
@@ -1719,7 +2039,15 @@
         "alamat": "Jl Abdul Gani Gang Nean No 8",
         "waUrl": "https://wa.me/6285313348359?text=Halo%20Mustofa%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Sayurmadura%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 421,
@@ -1730,8 +2058,8 @@
     "kelurahan": "Cilodong",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Gang meran",
     "patokan": "-",
@@ -1761,7 +2089,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6281289933060?text=Halo%20Bpk%20rizki%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Kontrakan%20Vivi%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 442,
@@ -1772,8 +2108,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 40000,
     "tunggakanBulan": 1,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -1803,7 +2139,15 @@
         "alamat": "Bawah SMP 6",
         "waUrl": "https://wa.me/6285888322712?text=Halo%20Doni%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20agus%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 477,
@@ -1814,8 +2158,8 @@
     "kelurahan": "Kalimulya",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Griya amanah 16 Sasak kalimulya",
     "patokan": "-",
@@ -1845,7 +2189,15 @@
         "alamat": "Griya Amanah Residence, Rumah No. 6, Jalan Sasak, Kalimulya, Cilodong",
         "waUrl": "https://wa.me/6281288796213?text=Halo%20Bpk.%20Futuhal%20Arifin%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Evi%20Nurvianti%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 512,
@@ -1856,8 +2208,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Kampung bulak",
     "patokan": "-",
@@ -1887,7 +2239,15 @@
         "alamat": "Blok kampung bulak",
         "waUrl": "https://wa.me/6281398029827?text=Halo%20Fotocopy%20adawiya%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Faren%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 526,
@@ -1898,8 +2258,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 40000,
     "tunggakanBulan": 1,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -1929,7 +2289,15 @@
         "alamat": "Bawah smp6",
         "waUrl": "https://wa.me/628987768263?text=Halo%20RALIN%20(3ORANG)%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20ILHAM%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 557,
@@ -1940,8 +2308,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 40000,
     "tunggakanBulan": 1,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Gang sarin",
     "patokan": "-",
@@ -1971,7 +2339,15 @@
         "alamat": "Gang sarin",
         "waUrl": "https://wa.me/6281295509739?text=Halo%20Mariono%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20IWAN%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 599,
@@ -1982,8 +2358,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 40000,
     "tunggakanBulan": 1,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Gang damai ykp",
     "patokan": "-",
@@ -2013,7 +2389,15 @@
         "alamat": "Gang damai ykp",
         "waUrl": "https://wa.me/6283328882649?text=Halo%20YUSAK%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20YUSAK%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 680,
@@ -2024,8 +2408,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya budeh",
     "patokan": "-",
@@ -2055,7 +2439,15 @@
         "alamat": "Cluster Agisna 3 No 12",
         "waUrl": "https://wa.me/626285814488968?text=Halo%20Nikmawati%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20RINGO%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 697,
@@ -2066,8 +2458,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Ykp kelapa",
     "patokan": "-",
@@ -2097,7 +2489,15 @@
         "alamat": "Bakung gang jawa",
         "waUrl": "https://wa.me/621219005867?text=Halo%20Bokul%20ziah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Mamah%20yefi%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 707,
@@ -2108,8 +2508,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya bakung",
     "patokan": "-",
@@ -2139,7 +2539,15 @@
         "alamat": "Jalan raya bakung",
         "waUrl": "https://wa.me/6287815712852?text=Halo%20Gyusum%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Entin%20kartini%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 732,
@@ -2150,8 +2558,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 150000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah dmiles",
     "patokan": "-",
@@ -2181,7 +2589,15 @@
         "alamat": "Bawah dmiles",
         "waUrl": "https://wa.me/6287734815571?text=Halo%20Toko%20sayur%20barkah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Suyamti%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 774,
@@ -2192,8 +2608,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 150000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya basar",
     "patokan": "-",
@@ -2223,7 +2639,15 @@
         "alamat": "Jalan raya cilodong",
         "waUrl": "https://wa.me/6281329058451?text=Halo%20Iwan%20pcr%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20BUBUR%20AYAM%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 838,
@@ -2234,8 +2658,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 150000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2265,7 +2689,15 @@
         "alamat": "Bawah smp 6",
         "waUrl": "https://wa.me/6289636402601?text=Halo%20Nurhayati%203rumah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20JAMIL%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 848,
@@ -2276,8 +2708,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2307,7 +2739,15 @@
         "alamat": "Bawah smp6",
         "waUrl": "https://wa.me/6285894380397?text=Halo%20Adit%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Cipto%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 864,
@@ -2318,8 +2758,8 @@
     "kelurahan": "Jatimulya",
     "nominal": 150000,
     "tunggakanBulan": 3,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Kampung sawah",
     "patokan": "-",
@@ -2349,7 +2789,15 @@
         "alamat": "Jln raya kampung sawah",
         "waUrl": "https://wa.me/6287846133553?text=Halo%20Dzakira%20Cell%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Rafael%20tanjung%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 888,
@@ -2360,8 +2808,8 @@
     "kelurahan": "Kalimulya",
     "nominal": 80000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Blok sasak",
     "patokan": "-",
@@ -2391,7 +2839,15 @@
         "alamat": "Jl perintis. Depan veronika residence 5 masuk ke gang kecil rumah tingkat no 08",
         "waUrl": "https://wa.me/6281219759301?text=Halo%20Ibu%20mawar%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20RINA%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 932,
@@ -2402,8 +2858,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp6",
     "patokan": "-",
@@ -2433,7 +2889,15 @@
         "alamat": "Hj sugeng+rafael",
         "waUrl": "https://wa.me/6285714825544?text=Halo%20ALIKA%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20tini%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 936,
@@ -2444,8 +2908,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Blok hj puah",
     "patokan": "-",
@@ -2475,7 +2939,15 @@
         "alamat": "Jalan raya cilodong",
         "waUrl": "https://wa.me/62881011222572?text=Halo%20Sayur%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Nur%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 959,
@@ -2486,8 +2958,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2517,7 +2989,15 @@
         "alamat": "Bawah smp 6",
         "waUrl": "https://wa.me/6281290079103?text=Halo%20MAMA%20KARDO%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Dahlan%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1004,
@@ -2528,8 +3008,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya budeh",
     "patokan": "-",
@@ -2559,7 +3039,15 @@
         "alamat": "Gang menteng",
         "waUrl": "https://wa.me/6285719010640?text=Halo%20Lilis%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20M.riziq%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1023,
@@ -2570,8 +3058,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2601,7 +3089,15 @@
         "alamat": "Bawah smp 6",
         "waUrl": "https://wa.me/6282133360248?text=Halo%20Mama%20zaki%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Sutarman%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1024,
@@ -2612,8 +3108,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 120000,
     "tunggakanBulan": 3,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (3 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2643,7 +3139,15 @@
         "alamat": "Bawah smp 6",
         "waUrl": "https://wa.me/6282133360248?text=Halo%20Mama%20zaki%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Sutarman%2Fkaryati%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1162,
@@ -2654,8 +3158,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "RT GANG NIMAN",
     "patokan": "-",
@@ -2685,7 +3189,15 @@
         "alamat": "RT GANG NIMAN",
         "waUrl": "https://wa.me/6282112388626?text=Halo%20Ibu%20aan%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ibu%20sutiah%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1196,
@@ -2696,8 +3208,8 @@
     "kelurahan": "Cilodong",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Gang meran",
     "patokan": "-",
@@ -2727,7 +3239,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6282283795930?text=Halo%20Teh%20rara%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bpk%20danil%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1201,
@@ -2738,8 +3258,8 @@
     "kelurahan": "Cilodong",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Gang meran",
     "patokan": "-",
@@ -2769,7 +3289,15 @@
         "alamat": "Gang meran",
         "waUrl": "https://wa.me/6289505882036?text=Halo%20Mamah%20ata%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Kontrakan%20warna%20ijo%20no%202%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1225,
@@ -2780,8 +3308,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Bawah smp 6",
     "patokan": "-",
@@ -2811,7 +3339,15 @@
         "alamat": "Bawah SMP 6",
         "waUrl": "https://wa.me/6282386003960?text=Halo%20Uni%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Po%20nyai%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1239,
@@ -2822,8 +3358,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Blok hj puah",
     "patokan": "-",
@@ -2853,7 +3389,15 @@
         "alamat": "Jalan raya cilodong abdul gani 1",
         "waUrl": "https://wa.me/6283133882467?text=Halo%20Warteg%20pakdeh%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Hanafi%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1245,
@@ -2864,8 +3408,8 @@
     "kelurahan": "Kalimulya",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Pedati kebon duren",
     "patokan": "-",
@@ -2895,7 +3439,15 @@
         "alamat": "Jl. H. Thabroni Cluster Pesona Ammara 1 Residence No. 15 Kel. Kalimulya, Kec. Cilodong",
         "waUrl": "https://wa.me/6287777723601?text=Halo%20Bpk.%20Ari%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bpk%20akbar%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1249,
@@ -2906,8 +3458,8 @@
     "kelurahan": "Kalimulya",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Pedati tabtoni",
     "patokan": "-",
@@ -2937,7 +3489,15 @@
         "alamat": "Jl tabroni",
         "waUrl": "https://wa.me/6281386320678?text=Halo%20Ambri%20Siregar%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Bpk%20jul%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1253,
@@ -2948,8 +3508,8 @@
     "kelurahan": "Kalimulya",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jalan raya kebon duren",
     "patokan": "-",
@@ -2979,7 +3539,15 @@
         "alamat": "Blok sasak",
         "waUrl": "https://wa.me/6282260834160?text=Halo%20Novi%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Agen%201%20jalan%20raya%20kebon%20duren%20di%20Kalimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1378,
@@ -2990,8 +3558,8 @@
     "kelurahan": "Jatimulya",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jln raya kampung sawah",
     "patokan": "-",
@@ -3021,7 +3589,15 @@
         "alamat": "Kampung sawah",
         "waUrl": "https://wa.me/6285282930430?text=Halo%20Rafael%20tanjung%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Dzakira%20Cell%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1384,
@@ -3032,8 +3608,8 @@
     "kelurahan": "Jatimulya",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Jln raya kampung sawah",
     "patokan": "-",
@@ -3063,7 +3639,15 @@
         "alamat": "Jalan raya kampung sawah",
         "waUrl": "https://wa.me/6283189891448?text=Halo%20Martabak%20Misbah%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Ahli%20Gigi%20Mulya%20Dental%20di%20Jatimulya.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1422,
@@ -3074,8 +3658,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 50000,
     "tunggakanBulan": 1,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Kampung bulak",
     "patokan": "-",
@@ -3105,7 +3689,15 @@
         "alamat": "Jln raya kampung bulak",
         "waUrl": "https://wa.me/6287725691144?text=Halo%20TOKO%20BA'KEN%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20Umi%20Ika%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1515,
@@ -3116,8 +3708,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 100000,
     "tunggakanBulan": 2,
-    "catCode": "butuh_survei",
-    "catLabel": "Butuh Survei Lapangan",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "jl smp 6 kalibaru no 147",
     "patokan": "pagar hitam",
@@ -3125,7 +3717,15 @@
     "lng": 106.8356,
     "gmapsUrl": "https://www.google.com/maps/search/?api=1&query=Niky%20Purnama%20jl%20smp%206%20kalibaru%20no%20147%20Depok",
     "waUrl": "https://wa.me/6285716450191?text=%F0%9F%8C%BF%20*Konfirmasi%20Titik%20Layanan%20%E2%80%94%20UPS%20HERU*%0A%0AYth.%20Bapak%2FIbu%20Warga%20*Niky%20Purnama*%2C%0A%0ASemoga%20Bapak%2FIbu%20dan%20keluarga%20senantiasa%20sehat.%20Tim%20armada%20kebersihan%20kami%20sedang%20memvalidasi%20titik%20rute%20pengangkutan%20sampah%20di%20wilayah%20*Kalibaru*.%0A%0AMohon%20konfirmasi%20patokan%20rumah%20atau%20titik%20penjemputan%20sampah%20Bapak%2FIbu%20agar%20penjemputan%20berjalan%20lancar.%20Tagihan%20periode%20ini%3A%20Rp%20100.000.%0A%F0%9F%91%89%20https%3A%2F%2Fupsheru.com%2Fbayar-tagihan%3Finvoice%3DINV%252F085716450191%252F202611%0A%0ATerima%20kasih%20banyak%20atas%20kerja%20sama%20Bapak%2FIbu.%20%F0%9F%99%8F%E2%9C%A8%0A%E2%80%94%20UPS%20HERU",
-    "tetangga": []
+    "tetangga": [],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 638,
@@ -3137,7 +3737,7 @@
     "nominal": 80000,
     "tunggakanBulan": 2,
     "catCode": "janji_bayar",
-    "catLabel": "Janji Bayar",
+    "catLabel": "Tunggakan (2 bln)",
     "isWaAktif": true,
     "alamat": "Blok bakung",
     "patokan": "-",
@@ -3167,7 +3767,15 @@
         "alamat": "Blok bakung",
         "waUrl": "https://wa.me/6289518287943?text=Halo%20Reva%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20GALANG%20di%20Cilodong.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_kronis",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   },
   {
     "id": 1531,
@@ -3178,8 +3786,8 @@
     "kelurahan": "Kalibaru",
     "nominal": 40000,
     "tunggakanBulan": 1,
-    "catCode": "wa_mati",
-    "catLabel": "WA Tidak Terdaftar",
+    "catCode": "janji_bayar",
+    "catLabel": "Tunggakan (1 bln)",
     "isWaAktif": true,
     "alamat": "Jln hj nirun",
     "patokan": "Kontrakan bude maryati",
@@ -3209,6 +3817,14 @@
         "alamat": "Bmk ykp cilodong",
         "waUrl": "https://wa.me/6285854804458?text=Halo%20Bmkk%20b3%2C%20maaf%20mengganggu%20waktunya%20sebentar.%20Kami%20dari%20pengelola%20UPS%20HERU%20ingin%20konfirmasi%20nomor%20kontak%20tetangga%20Anda%2C%20Bapak%2FIbu%20ASMANAH%20di%20Kalibaru.%20Apakah%20ada%20nomor%20kontak%20terbaru%20beliau%20yang%20aktif%3F%20Terima%20kasih%20banyak%20sebelumnya.%20%F0%9F%99%8F"
       }
-    ]
+    ],
+    "waStatus": "aktif",
+    "gpsStatus": "presisi",
+    "fotoStatus": "belum",
+    "tagihanStatus": "nunggak_1",
+    "hasWaMati": false,
+    "needsGps": false,
+    "needsFoto": true,
+    "hasTunggakan": true
   }
 ]

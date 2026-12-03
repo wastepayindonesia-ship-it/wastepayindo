@@ -72,16 +72,32 @@ export async function POST(request: Request) {
 
       const val = await validateWaNumber(pelanggan.noTelepon);
 
+      if (!val.checked) {
+        return NextResponse.json({
+          ok: true,
+          result: {
+            id: pelanggan.id,
+            nama: pelanggan.nama,
+            noTelepon: pelanggan.noTelepon,
+            kondisiAkun: pelanggan.kondisiAkun,
+            alasanKendala: pelanggan.alasanKendala,
+            waAktif: false,
+            checked: false,
+            statusText: val.statusText,
+          },
+        });
+      }
+
       let newKondisi = pelanggan.kondisiAkun;
       let newAlasan = pelanggan.alasanKendala;
 
-      if (val.checked && val.active) {
+      if (val.active) {
         // Jika sebelumnya alasan kendalanya hanya nomor mati, kembalikan ke sehat
         if (newAlasan === "wa_tidak_aktif" || newAlasan === "no_hp_mati") {
           newAlasan = null;
           newKondisi = "sehat";
         }
-      } else if (val.checked && !val.active) {
+      } else {
         newKondisi = "bermasalah";
         newAlasan = "wa_tidak_aktif";
       }
@@ -139,6 +155,46 @@ export async function POST(request: Request) {
         },
         take: 50,
       });
+    } else if (mode === "aktif_belum_dicek") {
+      targetList = await prisma.pelanggan.findMany({
+        where: {
+          status: "aktif",
+          deletedAt: null,
+          ...tenantScope,
+          OR: [
+            { catatan: null },
+            { NOT: { catatan: { contains: "[WA:" } } },
+          ],
+        },
+        select: {
+          id: true,
+          nama: true,
+          noTelepon: true,
+          kondisiAkun: true,
+          alasanKendala: true,
+          catatan: true,
+        },
+        orderBy: { id: "asc" },
+        take: 30,
+      });
+    } else if (mode === "aktif" || mode === "all") {
+      targetList = await prisma.pelanggan.findMany({
+        where: {
+          status: "aktif",
+          deletedAt: null,
+          ...tenantScope,
+        },
+        select: {
+          id: true,
+          nama: true,
+          noTelepon: true,
+          kondisiAkun: true,
+          alasanKendala: true,
+          catatan: true,
+        },
+        orderBy: { id: "asc" },
+        take: 30,
+      });
     } else {
       // Default mode="bermasalah": ambil pelanggan bermasalah atau belum dicek
       targetList = await prisma.pelanggan.findMany({
@@ -181,6 +237,7 @@ export async function POST(request: Request) {
       nama: string;
       noTelepon: string;
       waAktif: boolean;
+      checked: boolean;
       kondisiAkun: string | null;
       alasanKendala: string | null;
       statusText: string;
@@ -195,6 +252,7 @@ export async function POST(request: Request) {
           nama: p.nama,
           noTelepon: p.noTelepon || "",
           waAktif: false,
+          checked: true,
           kondisiAkun: "bermasalah",
           alasanKendala: "no_hp_kosong",
           statusText: "Nomor kosong / tidak lengkap",
@@ -207,16 +265,29 @@ export async function POST(request: Request) {
       }
 
       const val = await validateWaNumber(p.noTelepon);
+      if (!val.checked) {
+        results.push({
+          id: p.id,
+          nama: p.nama,
+          noTelepon: p.noTelepon,
+          waAktif: false,
+          checked: false,
+          kondisiAkun: p.kondisiAkun,
+          alasanKendala: p.alasanKendala,
+          statusText: val.statusText,
+        });
+        continue;
+      }
 
       let newKondisi = p.kondisiAkun;
       let newAlasan = p.alasanKendala;
 
-      if (val.checked && val.active) {
+      if (val.active) {
         if (newAlasan === "wa_tidak_aktif" || newAlasan === "no_hp_mati") {
           newAlasan = null;
           newKondisi = "sehat";
         }
-      } else if (val.checked && !val.active) {
+      } else {
         newKondisi = "bermasalah";
         newAlasan = "wa_tidak_aktif";
       }
@@ -236,6 +307,7 @@ export async function POST(request: Request) {
         nama: p.nama,
         noTelepon: p.noTelepon,
         waAktif: val.active,
+        checked: true,
         kondisiAkun: newKondisi,
         alasanKendala: newAlasan,
         statusText: val.statusText,
@@ -245,16 +317,18 @@ export async function POST(request: Request) {
     logAudit("update", "Pelanggan", "batch_wa", null, {
       aksi: "cek_wa_massal",
       totalDiproses: results.length,
-      waAktifCount: results.filter((r) => r.waAktif).length,
-      waMatiCount: results.filter((r) => !r.waAktif).length,
+      waAktifCount: results.filter((r) => r.checked && r.waAktif).length,
+      waMatiCount: results.filter((r) => r.checked && !r.waAktif).length,
+      uncheckedCount: results.filter((r) => !r.checked).length,
       admin: session.nama || session.email,
     }).catch(() => {});
 
     return NextResponse.json({
       ok: true,
       count: results.length,
-      aktifCount: results.filter((r) => r.waAktif).length,
-      matiCount: results.filter((r) => !r.waAktif).length,
+      aktifCount: results.filter((r) => r.checked && r.waAktif).length,
+      matiCount: results.filter((r) => r.checked && !r.waAktif).length,
+      uncheckedCount: results.filter((r) => !r.checked).length,
       results,
     });
   } catch (err: any) {

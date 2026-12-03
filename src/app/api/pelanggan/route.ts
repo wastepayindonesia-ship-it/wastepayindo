@@ -247,11 +247,12 @@ export async function GET(request: Request) {
   // agar response JSON tidak membengkak ratusan megabyte dan tidak membuat browser tab crash/timeout.
   const mappedPelanggan = pelanggan.map((p) => ({
     ...p,
-    fotoRumah: p.fotoRumah
-      ? p.fotoRumah.startsWith("http")
-        ? p.fotoRumah
-        : `/api/pelanggan/${p.id}/foto`
-      : null,
+    fotoRumah:
+      p.fotoRumah && p.fotoRumah.trim() !== ""
+        ? p.fotoRumah.startsWith("http")
+          ? p.fotoRumah
+          : `/api/pelanggan/${p.id}/foto`
+        : null,
   }));
 
   const responseHeaders = {
