@@ -71,12 +71,12 @@ export default async function PengaduanPage() {
 
       <div className="grid lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         {/* Form (7 cols - muncul duluan di mobile agar langsung siap isi) */}
-        <div className="order-1 lg:order-2 lg:col-span-7">
+        <div className="order-1 lg:order-2 lg:col-span-7 min-w-0">
           <PengaduanForm brandName={brandName} />
         </div>
 
         {/* Panduan (5 cols) */}
-        <div className="order-2 lg:order-1 lg:col-span-5 space-y-4">
+        <div className="order-2 lg:order-1 lg:col-span-5 space-y-4 min-w-0">
           <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-zinc-800 p-6 shadow-sm">
             <h2 className="font-extrabold text-base text-slate-900 dark:text-zinc-100 mb-5">
               Alur Penanganan Pengaduan

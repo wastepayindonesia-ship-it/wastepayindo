@@ -241,25 +241,25 @@ export default function PengaduanForm({
   const descValid = descTrimLength >= MIN_DESC_LENGTH;
 
   return (
-    <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-zinc-800 p-5 sm:p-8 shadow-sm space-y-6">
+    <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-zinc-800 p-4 sm:p-8 shadow-sm space-y-5 sm:space-y-6 min-w-0 overflow-hidden">
       {/* Tab Switcher */}
       <div
         role="tablist"
         aria-label="Mode pengaduan warga"
-        className="flex items-center gap-2 p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-2xl border border-slate-200/80 dark:border-zinc-700/70"
+        className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 bg-slate-100 dark:bg-zinc-800/80 rounded-2xl border border-slate-200/80 dark:border-zinc-700/70"
       >
         <button
           type="button"
           role="tab"
           aria-selected={tab === "lapor"}
           onClick={() => setTab("lapor")}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`min-w-0 py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${
             tab === "lapor"
               ? "bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 shadow-sm border border-slate-200/60 dark:border-zinc-700"
               : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100"
           }`}
         >
-          <Send size={15} aria-hidden="true" />
+          <Send size={14} className="shrink-0" aria-hidden="true" />
           <span>Buat Laporan Baru</span>
         </button>
         <button
@@ -270,13 +270,13 @@ export default function PengaduanForm({
             setTab("status");
             if (kodePelanggan && !searchQuery) setSearchQuery(kodePelanggan);
           }}
-          className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`min-w-0 py-2.5 px-2 sm:px-3 rounded-xl text-[11px] sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-tight ${
             tab === "status"
               ? "bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 shadow-sm border border-slate-200/60 dark:border-zinc-700"
               : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100"
           }`}
         >
-          <Clock size={15} aria-hidden="true" />
+          <Clock size={14} className="shrink-0" aria-hidden="true" />
           <span>Cek Status Laporan</span>
         </button>
       </div>
@@ -627,21 +627,21 @@ export default function PengaduanForm({
             </p>
           </div>
 
-          <form onSubmit={handleCekStatus} className="flex gap-2">
+          <form onSubmit={handleCekStatus} className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
             <input
               type="text"
               aria-label="Nomor WhatsApp, ID Pelanggan, atau Nomor Tiket Pengaduan"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="No. WA, ID Pelanggan, atau #KMP-12..."
-              className="flex-1 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+              className="w-full min-w-0 sm:flex-1 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 py-3 text-slate-900 dark:text-zinc-100 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all placeholder:text-slate-400 dark:placeholder:text-zinc-500"
               required
               autoComplete="tel"
             />
             <button
               type="submit"
               disabled={searchingStatus}
-              className="px-4 sm:px-5 py-3 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white font-bold rounded-xl text-xs sm:text-sm transition-all flex items-center gap-2 disabled:opacity-50 shrink-0"
+              className="w-full sm:w-auto px-4 sm:px-5 py-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-bold rounded-xl text-xs sm:text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 shrink-0"
             >
               {searchingStatus ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -653,8 +653,8 @@ export default function PengaduanForm({
           </form>
 
           {pelangganInfo && (
-            <div className="p-3 bg-slate-50 dark:bg-zinc-800/70 rounded-xl border border-slate-200/80 dark:border-zinc-700 text-xs text-slate-700 dark:text-zinc-300 flex items-center justify-between gap-2">
-              <span>
+            <div className="p-3 bg-slate-50 dark:bg-zinc-800/70 rounded-xl border border-slate-200/80 dark:border-zinc-700 text-xs text-slate-700 dark:text-zinc-300 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+              <span className="min-w-0 break-words">
                 Warga: <strong className="text-slate-900 dark:text-zinc-100">{pelangganInfo.nama}</strong> ({pelangganInfo.kode})
               </span>
               <span className="text-[11px] text-slate-500 dark:text-zinc-400 shrink-0">
@@ -683,14 +683,14 @@ export default function PengaduanForm({
                   return (
                     <div
                       key={t.id}
-                      className="p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 hover:border-slate-300 dark:hover:border-zinc-700 transition-all space-y-2 shadow-sm"
+                      className="min-w-0 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 hover:border-slate-300 dark:hover:border-zinc-700 transition-all space-y-2 shadow-sm"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono text-xs font-bold text-slate-900 dark:text-zinc-100">
                           #KMP-{t.id}
                         </span>
                         <span
-                          className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
+                          className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full inline-flex items-center gap-1 shrink-0 whitespace-nowrap ${
                             isDone
                               ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900"
                               : isProcess
@@ -719,11 +719,11 @@ export default function PengaduanForm({
                           )}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-700 dark:text-zinc-300 font-medium">
+                      <p className="text-xs text-slate-700 dark:text-zinc-300 font-medium break-words">
                         &ldquo;{t.deskripsi}&rdquo;
                       </p>
                       {t.tanggapan && (
-                        <div className="p-2.5 bg-slate-50 dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 text-[11px] text-slate-600 dark:text-zinc-400">
+                        <div className="p-2.5 bg-slate-50 dark:bg-zinc-900 rounded-xl border border-slate-100 dark:border-zinc-800 text-[11px] text-slate-600 dark:text-zinc-400 break-words">
                           <strong className="text-slate-700 dark:text-zinc-300">Catatan Petugas:</strong> {t.tanggapan}
                         </div>
                       )}
