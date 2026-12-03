@@ -4,16 +4,64 @@ import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import {
   isWaEnabled,
   kirimWhatsApp,
+  resolveTenantWaDispatch,
   templateDisposisiKomplainPetugas,
   templateKonfirmasiPengaduanPelanggan,
 } from "@/lib/wa";
 import { formatRupiahSkylite, BULAN_INDO } from "@/lib/invoice-format";
 import { persistBase64Image } from "@/lib/server/media-storage";
-import { getTenantFromRequest, buildTenantFilter } from "@/lib/tenant";
+import { getTenantFromRequest, buildTenantFilter, getTenantAppUrl } from "@/lib/tenant";
 import { getDefaultMapToken } from "@/lib/tv-token";
 import { generateKomplainToken } from "@/lib/komplain-token";
 
 const JENIS_VALID = ["tidak_diangkut", "sampah_menumpuk", "lainnya"];
+
+function maskNamaPublik(nama: string | null | undefined): string {
+  const clean = String(nama || "").trim();
+  if (!clean) return "Pelanggan";
+  return clean
+    .split(/\s+/)
+    .map((part) => {
+      if (part.length <= 2) return part[0] + "*";
+      if (part.length <= 4) return part.slice(0, 2) + "*".repeat(part.length - 2);
+      return part.slice(0, 2) + "*".repeat(Math.min(4, part.length - 3)) + part.slice(-1);
+    })
+    .join(" ");
+}
+
+function maskTextPhone(text: string | null | undefined): string | null {
+  if (!text) return text ?? null;
+  return text.replace(/(08\d{2}|\+?628\d{2})([\d\s-]{5,12})\b/g, (full, prefix: string, rest: string) => {
+    const digits = rest.replace(/\D/g, "");
+    if (digits.length < 5) return full;
+    const tail = digits.length >= 7 ? digits.slice(-4) : digits.slice(-3);
+    return `${prefix}-xxxx-${tail}`;
+  });
+}
+
+function normalizeAltPhone(rawAltPhone: string): string | null {
+  const trimmed = rawAltPhone.trim();
+  if (!trimmed || trimmed.includes("@")) return null;
+  if (!/^[\d+\-\s()]+$/.test(trimmed)) return null;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length < 7 || digits.length > 15) return null;
+  return digits;
+}
+
+const MAX_PENGADUAN_FOTO_LENGTH = 2_800_000;
+
+function isValidPengaduanFotoInput(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith("/uploads/")) return !trimmed.includes("..");
+  return (
+    /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed) ||
+    trimmed.startsWith("/9j/") ||
+    trimmed.startsWith("/9j+") ||
+    trimmed.startsWith("iVBORw0KGgo") ||
+    trimmed.startsWith("UklGR")
+  );
+}
 
 function buildPhoneCandidates(rawInput: string): string[] {
   const digits = rawInput.replace(/\D/g, "");
@@ -65,11 +113,12 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const rawLookup = String(body.kodePelanggan ?? body.noWa ?? "").trim();
+    const rawAltPhone = body.kodePelanggan && body.noWa ? String(body.noWa).trim() : "";
     const kodePelanggan = rawLookup.toUpperCase();
     const phoneCandidates = buildPhoneCandidates(rawLookup);
     const jenis = JENIS_VALID.includes(body.jenis) ? body.jenis : "lainnya";
     const deskripsi = String(body.deskripsi ?? "").trim();
-    const foto = body.foto && typeof body.foto === "string" ? body.foto : null;
+    const foto = body.foto && typeof body.foto === "string" && body.foto.trim() ? body.foto.trim() : null;
 
     if (!rawLookup) {
       return NextResponse.json({ error: "Nomor WhatsApp atau kode pelanggan wajib diisi." }, { status: 400 });
@@ -82,6 +131,20 @@ export async function POST(request: Request) {
     }
     if (deskripsi.length > 1000) {
       return NextResponse.json({ error: "Deskripsi maksimal 1000 karakter." }, { status: 400 });
+    }
+    if (foto) {
+      if (foto.length > MAX_PENGADUAN_FOTO_LENGTH) {
+        return NextResponse.json(
+          { error: "Ukuran foto bukti melebihi batas maksimal (~2MB)." },
+          { status: 400 }
+        );
+      }
+      if (!isValidPengaduanFotoInput(foto)) {
+        return NextResponse.json(
+          { error: "Format foto bukti tidak valid. Gunakan JPG, PNG, atau WebP." },
+          { status: 400 }
+        );
+      }
     }
 
     const matchOr = [
@@ -221,17 +284,36 @@ export async function POST(request: Request) {
       }
     }
 
-    // Prioritas 3: Fallback ke koordinator pengaduan jika ada di env
-    if (!assignedPetugas && process.env.PETUGAS_PENGADUAN_PHONE) {
+    // Prioritas 3: Fallback ke koordinator pengaduan tenant (hanya fallback ke env global untuk tenant pilot)
+    const fallbackCoordinatorPhone =
+      tenantCtx.tenant.branding.nomorPengaduan?.trim() ||
+      (tenantCtx.isPilot ? process.env.PETUGAS_PENGADUAN_PHONE?.trim() : undefined);
+    if (!assignedPetugas && fallbackCoordinatorPhone) {
       assignedPetugas = {
         id: 0,
         nama: "Koordinator Operasional",
-        noTelepon: process.env.PETUGAS_PENGADUAN_PHONE,
+        noTelepon: fallbackCoordinatorPhone,
       };
     }
 
-    const savedFoto = await persistBase64Image(foto, "komplain");
+    const resolvedTenantId =
+      pelanggan.tenantId ?? (tenantCtx.isPilot ? tenantCtx.tenant.id : null);
+
+    const savedFoto = await persistBase64Image(foto, "komplain", resolvedTenantId);
     const awalStatus = assignedPetugas ? "proses" : "baru";
+
+    // Validasi & sanitasi nomor kontak alternatif (digits-only, tolak JID grup @g.us)
+    const registeredPhones = new Set(
+      buildPhoneCandidates(pelanggan.noTelepon || "")
+    );
+    const normalizedAlt = normalizeAltPhone(rawAltPhone);
+    const altPhone =
+      normalizedAlt &&
+      rawAltPhone.trim().toUpperCase() !== pelanggan.kodePelanggan &&
+      !registeredPhones.has(normalizedAlt)
+        ? normalizedAlt
+        : null;
+
     const initialTanggapan = assignedPetugas
       ? `Otomatis didisposisikan ke driver/petugas: ${assignedPetugas.nama}`
       : null;
@@ -244,7 +326,7 @@ export async function POST(request: Request) {
         status: awalStatus,
         tanggapan: initialTanggapan,
         pelangganId: pelanggan.id,
-        tenantId: pelanggan.tenantId ?? (tenantCtx.isPilot ? tenantCtx.tenant.id : null),
+        tenantId: resolvedTenantId,
       },
       select: { id: true, jenis: true, deskripsi: true, status: true, createdAt: true },
     });
@@ -269,7 +351,7 @@ export async function POST(request: Request) {
     // Lembar Peta PDF & Foto Rumah per Pelanggan (dengan Token Map Resmi)
     const mapToken = getDefaultMapToken();
     const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const baseUrl = rawHost ? `https://${rawHost}` : (process.env.NEXT_PUBLIC_APP_URL || "https://upsheru.com");
+    const baseUrl = tenantCtx.baseUrl || getTenantAppUrl(rawHost);
     const petaPdfUrl = `${baseUrl}/api/pelanggan/${pelanggan.id}/peta-pdf?t=${encodeURIComponent(mapToken)}`;
     const fotoKeluhanUrl = savedFoto ? `${baseUrl}${savedFoto}` : null;
     const komplainToken = generateKomplainToken(komplain.id, pelanggan.id);
@@ -283,11 +365,23 @@ export async function POST(request: Request) {
         : "Lainnya";
 
     // 3. Pengiriman WhatsApp Cerdas & Hemat Kuota (Group Blast Dihilangkan)
-    // Hanya mengirim 2 pesan tertarget: (1) Ke Petugas Lapangan, (2) Ke Warga Pelapor
+    // Hanya mengirim pesan tertarget via Device 2 ("cs") bila tersedia: (1) Petugas Lapangan, (2) Warga Pelapor (+ alternatif jika ada)
     let notifPetugasTerkirim = false;
     let notifWargaTerkirim = false;
 
-    if (isWaEnabled()) {
+    const tenantDispatch = isWaEnabled()
+      ? await resolveTenantWaDispatch(resolvedTenantId, "cs")
+      : { autoSend: false, apiKey: undefined };
+
+    if (isWaEnabled() && tenantDispatch.autoSend) {
+      const waOptions = tenantDispatch.apiKey ? { apiKey: tenantDispatch.apiKey } : undefined;
+      const driverNotes = [
+        namaArmada ? `Armada Penjemput: ${namaArmada}` : "",
+        altPhone ? `Kontak Alternatif Warga: ${altPhone}` : "",
+      ]
+        .filter(Boolean)
+        .join(" | ");
+
       // A. Disposisi Otomatis ke Driver / Petugas Lapangan
       if (assignedPetugas && assignedPetugas.noTelepon) {
         try {
@@ -296,7 +390,9 @@ export async function POST(request: Request) {
             namaPetugas: assignedPetugas.nama,
             namaPelanggan: pelanggan.nama,
             kodePelanggan: pelanggan.kodePelanggan,
-            noTeleponPelanggan: pelanggan.noTelepon,
+            noTeleponPelanggan: altPhone
+              ? `${pelanggan.noTelepon || "-"} / Alt: ${altPhone}`
+              : pelanggan.noTelepon,
             alamatPelanggan: pelanggan.alamat,
             patokanLokasi: pelanggan.patokanLokasi,
             zonaWilayah: zonaAngkut,
@@ -305,12 +401,16 @@ export async function POST(request: Request) {
             fotoKeluhanUrl,
             jenisKomplain: labelJenis,
             deskripsi,
-            catatanAdmin: namaArmada ? `Armada Penjemput: ${namaArmada}` : undefined,
+            catatanAdmin: driverNotes || undefined,
             waktuKomplain: komplain.createdAt || new Date(),
             selesaiUrl,
           });
 
-          const hasilPetugas = await kirimWhatsApp(assignedPetugas.noTelepon, tDisposisi.pesan);
+          const hasilPetugas = await kirimWhatsApp(
+            assignedPetugas.noTelepon,
+            tDisposisi.pesan,
+            waOptions
+          );
           if (hasilPetugas.ok) {
             notifPetugasTerkirim = true;
           }
@@ -326,6 +426,7 @@ export async function POST(request: Request) {
               error: hasilPetugas.error,
               dikirimPada: hasilPetugas.ok ? new Date() : null,
               pelangganId: pelanggan.id,
+              tenantId: resolvedTenantId,
             },
           });
         } catch (errPetugas) {
@@ -333,8 +434,11 @@ export async function POST(request: Request) {
         }
       }
 
-      // B. Konfirmasi Nomor Tiket ke Warga Pelapor
-      if (pelanggan.noTelepon) {
+      // B. Konfirmasi Nomor Tiket ke Warga Pelapor (dan nomor alternatif bila berbeda)
+      const citizenRecipients = [pelanggan.noTelepon, altPhone].filter(
+        (num, idx, arr): num is string => Boolean(num) && arr.indexOf(num) === idx
+      );
+      for (const recipientPhone of citizenRecipients) {
         try {
           const tKonfirmasi = templateKonfirmasiPengaduanPelanggan({
             tiketId: komplain.id,
@@ -343,9 +447,14 @@ export async function POST(request: Request) {
             deskripsi,
             namaPetugas: assignedPetugas ? assignedPetugas.nama : null,
             namaMitra: tenantCtx.tenant.branding.namaMitra,
+            baseUrl,
           });
 
-          const hasilWarga = await kirimWhatsApp(pelanggan.noTelepon, tKonfirmasi.pesan);
+          const hasilWarga = await kirimWhatsApp(
+            recipientPhone,
+            tKonfirmasi.pesan,
+            waOptions
+          );
           if (hasilWarga.ok) {
             notifWargaTerkirim = true;
           }
@@ -355,11 +464,12 @@ export async function POST(request: Request) {
               tipe: "komplain_konfirmasi_warga",
               judul: tKonfirmasi.judul,
               pesan: tKonfirmasi.pesan,
-              penerima: pelanggan.noTelepon,
+              penerima: recipientPhone,
               status: hasilWarga.ok ? "terkirim" : "gagal",
               error: hasilWarga.error,
               dikirimPada: hasilWarga.ok ? new Date() : null,
               pelangganId: pelanggan.id,
+              tenantId: resolvedTenantId,
             },
           });
         } catch (errWarga) {
@@ -401,6 +511,19 @@ export async function GET(request: Request) {
     );
   }
 
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+  const rateKey = `pengaduan-cek:${ip}`;
+  if (!(await allowAttempt(rateKey, { max: 40, windowMs: 15 * 60 * 1000 }))) {
+    const retry = retryAfterSeconds(rateKey);
+    return NextResponse.json(
+      { error: `Terlalu banyak permintaan pengecekan. Coba lagi dalam ${Math.ceil(retry / 60)} menit.` },
+      { status: 429, headers: { "Retry-After": String(retry) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const q = String(
     searchParams.get("telp") ||
@@ -420,8 +543,8 @@ export async function GET(request: Request) {
     );
   }
 
-  // 1. Cek apakah query adalah nomor tiket komplain langsung (misal: "12" atau "#12" atau "KMP-12")
-  const numericCandidate = q.replace(/^#|^kmp-?/i, "").trim();
+  // 1. Cek apakah query adalah nomor tiket komplain langsung (misal: "12", "#12", "KMP-12", atau "#KMP-12")
+  const numericCandidate = q.replace(/^#*(?:kmp-?)?/i, "").trim();
   const ticketId = Number(numericCandidate);
   if (!isNaN(ticketId) && ticketId > 0 && String(ticketId) === numericCandidate) {
     const directTicket = await prisma.komplain.findFirst({
@@ -438,7 +561,7 @@ export async function GET(request: Request) {
 
     if (directTicket) {
       return NextResponse.json({
-        nama: directTicket.pelanggan?.nama || "Pelanggan",
+        nama: maskNamaPublik(directTicket.pelanggan?.nama),
         kodePelanggan: directTicket.pelanggan?.kodePelanggan || "-",
         komplain: [
           {
@@ -446,7 +569,7 @@ export async function GET(request: Request) {
             jenis: directTicket.jenis,
             deskripsi: directTicket.deskripsi,
             status: directTicket.status,
-            tanggapan: directTicket.tanggapan,
+            tanggapan: maskTextPhone(directTicket.tanggapan),
             createdAt: directTicket.createdAt,
           },
         ],
@@ -496,8 +619,11 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({
-    nama: pelanggan.nama,
+    nama: maskNamaPublik(pelanggan.nama),
     kodePelanggan: pelanggan.kodePelanggan,
-    komplain: pelanggan.komplain,
+    komplain: pelanggan.komplain.map((k) => ({
+      ...k,
+      tanggapan: maskTextPhone(k.tanggapan),
+    })),
   });
 }

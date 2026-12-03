@@ -1,25 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import {
   isWaEnabled,
   kirimWhatsApp,
+  resolveTenantWaDispatch,
   templateDisposisiKomplainPetugas,
 } from "@/lib/wa";
 import { formatTanggalWaktuIndo } from "@/lib/invoice-format";
 import { generateKomplainToken } from "@/lib/komplain-token";
 import { getDefaultMapToken } from "@/lib/tv-token";
+import {
+  assertTenantOwnership,
+  buildTenantFilter,
+  getTenantFromRequest,
+  handleTenantError,
+  requireTenantContext,
+  TenantIsolationError,
+} from "@/lib/tenant";
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session || !hasRole(session, "kasir")) {
-    return NextResponse.json(
-      { error: "Forbidden — Hanya petugas/kasir/admin yang dapat meneruskan komplain" },
-      { status: 403 }
-    );
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) {
+    return ctxResult.response;
   }
+  const { context } = ctxResult;
+  const session = context.user;
 
   try {
     const body = await request.json();
@@ -39,9 +45,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const id = parseInt(komplainId);
-    const komplain = await prisma.komplain.findUnique({
-      where: { id },
+    const id = Number(komplainId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json(
+        { error: "komplainId harus berupa bilangan bulat positif" },
+        { status: 400 }
+      );
+    }
+
+    const komplain = await prisma.komplain.findFirst({
+      where: {
+        id,
+        ...buildTenantFilter(context.tenantId, context.isPilot),
+      },
       include: {
         pelanggan: {
           select: {
@@ -61,8 +77,12 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!komplain) {
-      return NextResponse.json({ error: "Data komplain tidak ditemukan" }, { status: 404 });
+    assertTenantOwnership(komplain, context.tenantId, "Komplain");
+    if (!context.isPilot && !komplain.tenantId) {
+      throw new TenantIsolationError(
+        403,
+        "Akses ditolak: Komplain bukan milik organisasi tenant Anda."
+      );
     }
 
     const p = komplain.pelanggan;
@@ -87,8 +107,14 @@ export async function POST(request: Request) {
 
     // Lembar Peta PDF & Foto Rumah per Pelanggan (dengan Token Map Resmi)
     const mapToken = getDefaultMapToken();
-    const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const baseUrl = rawHost ? `https://${rawHost}` : (process.env.NEXT_PUBLIC_APP_URL || "https://upsheru.com");
+    const tenantReqCtx = await getTenantFromRequest(request);
+    const tenantDomainHost = context.tenant.primaryDomain || context.tenant.domains?.[0];
+    const baseUrl =
+      tenantReqCtx.isValid && !tenantReqCtx.isCore
+        ? tenantReqCtx.baseUrl
+        : tenantDomainHost
+        ? `https://${tenantDomainHost}`
+        : "https://upsheru.com";
     const petaPdfUrl = `${baseUrl}/api/pelanggan/${p.id}/peta-pdf?t=${encodeURIComponent(mapToken)}`;
     const fotoKeluhanUrl = komplain.foto ? `${baseUrl}${komplain.foto}` : null;
     const komplainToken = generateKomplainToken(komplain.id, p.id);
@@ -118,9 +144,18 @@ export async function POST(request: Request) {
     let gatewayError: string | undefined;
 
     // Kirim langsung via Fonnte Gateway jika diminta dan gateway aktif
-    if (sendViaGateway && isWaEnabled()) {
+    const targetTenantId = komplain.tenantId || context.tenantId;
+    const tenantDispatch = sendViaGateway
+      ? await resolveTenantWaDispatch(targetTenantId, "cs")
+      : { autoSend: false, apiKey: undefined };
+
+    if (sendViaGateway && isWaEnabled() && tenantDispatch.autoSend) {
       try {
-        const hasil = await kirimWhatsApp(targetPhone, pesan);
+        const hasil = await kirimWhatsApp(
+          targetPhone,
+          pesan,
+          tenantDispatch.apiKey ? { apiKey: tenantDispatch.apiKey } : undefined
+        );
         if (hasil.ok) {
           statusGateway = "terkirim";
         } else {
@@ -139,6 +174,7 @@ export async function POST(request: Request) {
             error: gatewayError,
             dikirimPada: statusGateway === "terkirim" ? new Date() : null,
             pelangganId: p.id,
+            tenantId: targetTenantId,
             createdById: session.id,
           },
         });
@@ -201,6 +237,9 @@ export async function POST(request: Request) {
       tanggapan: newTanggapan,
     });
   } catch (err) {
+    if (err instanceof TenantIsolationError) {
+      return handleTenantError(err);
+    }
     console.error("[Teruskan Komplain] Error:", err);
     return NextResponse.json(
       { error: "Terjadi kesalahan saat memproses disposisi komplain" },

@@ -1,5 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import { isWaEnabled, kirimWhatsApp, templateUpdateKomplainPelanggan } from "@/lib/wa";
+import {
+  isWaEnabled,
+  kirimWhatsApp,
+  resolveTenantWaDispatch,
+  templateUpdateKomplainPelanggan,
+} from "@/lib/wa";
+import { KNOWN_TENANTS, getAllCachedTenants } from "@/lib/tenant";
 
 const KOMPLAIN_SELESAI_DEDUP_MS = 24 * 60 * 60 * 1000;
 
@@ -21,8 +27,15 @@ export async function kirimNotifUpdateKomplainPelanggan(params: {
   tanggapan?: string | null;
   tenantId?: string | null;
   dedupSelesai?: boolean;
+  namaMitra?: string;
+  baseUrl?: string;
 }): Promise<{ sent: boolean; skipped?: boolean; error?: string }> {
   if (!isWaEnabled() || !params.noTelepon) {
+    return { sent: false, skipped: true };
+  }
+
+  const tenantDispatch = await resolveTenantWaDispatch(params.tenantId, "cs");
+  if (!tenantDispatch.autoSend) {
     return { sent: false, skipped: true };
   }
 
@@ -61,14 +74,47 @@ export async function kirimNotifUpdateKomplainPelanggan(params: {
     }
   }
 
+  let resolvedNamaMitra = params.namaMitra;
+  let resolvedBaseUrl = params.baseUrl;
+  if (params.tenantId && (!resolvedNamaMitra || !resolvedBaseUrl)) {
+    const cached = [...KNOWN_TENANTS, ...getAllCachedTenants()].find(
+      (t) => t.id === params.tenantId
+    );
+    if (cached) {
+      resolvedNamaMitra = resolvedNamaMitra || cached.branding?.namaMitra || cached.namaMitra;
+      const host = cached.primaryDomain || cached.domains?.[0];
+      if (host && !resolvedBaseUrl) resolvedBaseUrl = `https://${host}`;
+    } else {
+      try {
+        const row = await (prisma as any).tenant?.findUnique?.({
+          where: { id: params.tenantId },
+          select: { namaMitra: true, customDomain: true, subdomain: true },
+        });
+        if (row) {
+          resolvedNamaMitra = resolvedNamaMitra || row.namaMitra;
+          const host = row.customDomain || row.subdomain;
+          if (host && !resolvedBaseUrl) resolvedBaseUrl = `https://${host}`;
+        }
+      } catch {
+        // fallback ke default bila tabel tenant tidak dimock
+      }
+    }
+  }
+
   const pesan = templateUpdateKomplainPelanggan({
     tiketId: params.tiketId,
     namaPelanggan: params.namaPelanggan,
     status: normalizedStatus,
     tanggapan: params.tanggapan,
+    namaMitra: resolvedNamaMitra,
+    baseUrl: resolvedBaseUrl,
   });
 
-  const hasil = await kirimWhatsApp(params.noTelepon, pesan);
+  const hasil = await kirimWhatsApp(
+    params.noTelepon,
+    pesan,
+    tenantDispatch.apiKey ? { apiKey: tenantDispatch.apiKey } : undefined
+  );
 
   try {
     await prisma.notifikasi.create({

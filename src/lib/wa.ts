@@ -825,9 +825,10 @@ export function templateKonfirmasiPengaduanPelanggan(params: {
   deskripsi: string;
   namaPetugas?: string | null;
   namaMitra?: string;
+  baseUrl?: string;
 }): { judul: string; pesan: string } {
   const brand = params.namaMitra || NAMA();
-  const baseUrl = appBaseUrl();
+  const baseUrl = params.baseUrl || appBaseUrl();
   const baris = [
     `✅ *LAPORAN PENGADUAN DITERIMA — ${brand.toUpperCase()}*`,
     `Nomor Tiket: *#KMP-${params.tiketId}*`,
@@ -879,6 +880,81 @@ export type KirimNotifResult = {
   link?: string;
 };
 
+export type TenantWaDispatchContext = {
+  autoSend: boolean;
+  apiKey?: string;
+};
+
+/**
+ * Resolusi konteks pengiriman WA per-tenant untuk perangkat "primary" (Bot/Tagihan)
+ * atau "cs" (Layanan Warga & Pengaduan):
+ * - Gagal dekripsi "enc:..." TIDAK pernah mengembalikan ciphertext sebagai token.
+ * - Menghormati `cfg.autoSendEnabled === false`.
+ * - Tenant non-pilot dalam mode `dedicated_mitra` tanpa token tidak meminjam token default pilot.
+ */
+export async function resolveTenantWaDispatch(
+  tenantId?: string | null,
+  deviceType: "primary" | "cs" = "primary"
+): Promise<TenantWaDispatchContext> {
+  if (!tenantId) {
+    return { autoSend: true, apiKey: undefined };
+  }
+  const isPilot = tenantId === "tenant-pilot-upsheru";
+  try {
+    const cfg = await prisma.tenantWhatsAppConfig?.findUnique?.({
+      where: { tenantId },
+    });
+    if (!cfg) {
+      return { autoSend: true, apiKey: undefined };
+    }
+    if (cfg.autoSendEnabled === false) {
+      return { autoSend: false, apiKey: undefined };
+    }
+
+    const { decryptCredential } = await import("./credential-vault");
+    const decryptStrict = (raw?: string | null): string | undefined => {
+      const trimmed = raw?.trim();
+      if (!trimmed) return undefined;
+      if (trimmed.startsWith("enc:")) {
+        const dec = decryptCredential(trimmed)?.trim();
+        return dec && !dec.startsWith("enc:") ? dec : undefined;
+      }
+      return trimmed;
+    };
+
+    const preferred =
+      deviceType === "cs"
+        ? decryptStrict(cfg.waApiKey2) || decryptStrict(cfg.waApiKey1)
+        : decryptStrict(cfg.waApiKey1);
+
+    if (preferred) {
+      return { autoSend: true, apiKey: preferred };
+    }
+
+    // Jika mode dedicated_mitra untuk tenant non-pilot belum memiliki token valid, hentikan auto-send agar tidak meminjam device pilot
+    if (!isPilot && cfg.gatewayMode === "dedicated_mitra") {
+      return { autoSend: false, apiKey: undefined };
+    }
+  } catch {
+    // Fail-closed untuk non-pilot saat query DB gagal agar tidak memakai device pilot
+    if (!isPilot) {
+      return { autoSend: false, apiKey: undefined };
+    }
+  }
+  return { autoSend: true, apiKey: undefined };
+}
+
+/**
+ * Resolusi API key WA Fonnte per-tenant secara aman (mengembalikan undefined jika gagal dekripsi).
+ */
+export async function resolveTenantWaApiKey(
+  tenantId?: string | null,
+  deviceType: "primary" | "cs" = "primary"
+): Promise<string | undefined> {
+  const ctx = await resolveTenantWaDispatch(tenantId, deviceType);
+  return ctx.autoSend ? ctx.apiKey : undefined;
+}
+
 /**
  * Kirim satu notifikasi WA + simpan record.
  * - autoSend on  → kirim via provider, status terkirim/gagal.
@@ -887,31 +963,17 @@ export type KirimNotifResult = {
 export async function kirimNotifikasi(
   params: KirimNotifParams
 ): Promise<KirimNotifResult> {
-  const autoSend = params.autoSend ?? isWaEnabled();
+  const tenantWa = await resolveTenantWaDispatch(
+    params.tenantId,
+    params.deviceType === "cs" ? "cs" : "primary"
+  );
+  const autoSend = (params.autoSend ?? isWaEnabled()) && tenantWa.autoSend;
   let status: KirimNotifResult["status"] = "pending";
   let error: string | undefined;
   let dikirimPada: Date | null = null;
   let link: string | undefined;
 
-  // Resolusi Kredensial WhatsApp Khusus Tenant (Dua Nomor: Device 1 & Device 2)
-  let customApiKey: string | undefined;
-  if (params.tenantId) {
-    try {
-      const cfg = await prisma.tenantWhatsAppConfig.findUnique({
-        where: { tenantId: params.tenantId },
-      });
-      if (cfg) {
-        const { decryptCredential } = await import("./credential-vault");
-        if (params.deviceType === "cs" && cfg.waApiKey2) {
-          customApiKey = decryptCredential(cfg.waApiKey2) || cfg.waApiKey2;
-        } else if (cfg.waApiKey1) {
-          customApiKey = decryptCredential(cfg.waApiKey1) || cfg.waApiKey1;
-        }
-      }
-    } catch {
-      // Fallback ke token Fonnte default
-    }
-  }
+  const customApiKey = tenantWa.apiKey;
 
   if (params.noTelepon) {
     if (autoSend) {
@@ -1275,6 +1337,8 @@ export function templateUpdateKomplainPelanggan(params: {
   namaPelanggan: string;
   status: string; // "baru" | "proses" | "selesai" | "ditolak"
   tanggapan?: string | null;
+  namaMitra?: string;
+  baseUrl?: string;
 }): string {
   const labelStatus: Record<string, string> = {
     baru: "Laporan Diterima 📋",
@@ -1283,7 +1347,8 @@ export function templateUpdateKomplainPelanggan(params: {
     ditolak: "Laporan Tidak Dapat Diproses ℹ️",
   };
   const statusStr = labelStatus[params.status] || params.status;
-  const baseUrl = appBaseUrl();
+  const baseUrl = params.baseUrl || appBaseUrl();
+  const brand = params.namaMitra || NAMA();
 
   const lines = [
     `📢 *PEMBARUAN STATUS PENGADUAN (#KMP-${params.tiketId})*`,
@@ -1304,7 +1369,7 @@ export function templateUpdateKomplainPelanggan(params: {
     ``,
     `Terima kasih telah membantu kami meningkatkan kualitas kebersihan lingkungan.`,
     `Salam,`,
-    `*Customer Service ${NAMA()}*`
+    `*Customer Service ${brand}*`
   );
 
   return lines.join("\n");
