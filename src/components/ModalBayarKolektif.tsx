@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { formatRupiah, formatDate } from "@/lib/utils";
+import { getBrandConfig } from "@/lib/brand";
 import { X, Check, Search, Printer, ShieldCheck, Users, AlertCircle, RefreshCw } from "lucide-react";
 import { useToast } from "@/components/Toast";
 
@@ -294,7 +295,7 @@ export default function ModalBayarKolektif({
                       Tanda Terima Resmi Kolektif
                     </span>
                     <h2 className="text-xl font-black text-slate-900 dark:text-zinc-100 mt-1">
-                      UPS HERU • WASTEPAY
+                      {getBrandConfig().name.toUpperCase()}
                     </h2>
                     <p className="text-xs text-slate-500">
                       Sistem Pembayaran Retribusi Sampah Terpadu

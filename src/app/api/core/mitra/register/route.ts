@@ -4,6 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { buildCorsHeaders } from "@/lib/server/wastepay-backend-core-services";
+import {
+  allocateMitraSlotInTx,
+  getDepokKecamatanSlotSummaries,
+  normalizeDepokKecamatan,
+} from "@/lib/depok-kecamatan";
+import {
+  DEFAULT_COMMISSION_MITRA,
+  DEFAULT_COMMISSION_WASTEPAY,
+} from "@/lib/commission";
 
 const MitraRegisterSchema = z.object({
   namaLengkap: z.string().trim().min(3, "Nama penanggung jawab minimal 3 karakter."),
@@ -15,8 +24,13 @@ const MitraRegisterSchema = z.object({
   }, "Nomor WhatsApp tidak valid (minimal 10 digit, format 08xx atau 628xx)."),
   email: z.string().trim().email("Format email resmi tidak valid.").toLowerCase(),
   kota: z.string().trim().min(2, "Kota/kabupaten wilayah kerja minimal 2 karakter.").default("Kota Depok"),
+  kecamatan: z.string().trim().optional().nullable(),
   estimasiWarga: z.coerce.number().min(0).default(100),
-  kebutuhanDb: z.enum(["shared", "dedicated"]).default("shared"),
+  kebutuhanDb: z
+    .enum(["shared", "shared_rls", "dedicated"])
+    .default("shared")
+    .transform((v) => (v === "shared_rls" ? "shared" : v)),
+  paketPilihan: z.string().trim().optional().nullable(),
   catatanAdmin: z.string().trim().optional().nullable(),
   website_hp: z.string().optional().nullable(), // Honeypot anti-bot
 });
@@ -64,8 +78,10 @@ export async function POST(request: Request) {
       noWhatsapp,
       email,
       kota,
+      kecamatan,
       estimasiWarga,
       kebutuhanDb,
+      paketPilihan,
       catatanAdmin,
       website_hp,
     } = parseResult.data;
@@ -75,11 +91,23 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: "Pendaftaran kemitraan berhasil dikirim! Tim O2W Hero akan segera menghubungi Anda.",
+          message: "Pendaftaran kemitraan berhasil dikirim! Tim WastePay akan segera menghubungi Anda.",
           data: { id: 0, instansi: namaInstansi, status: "menunggu_review" },
         },
         { status: 201, headers: corsHeaders }
       );
+    }
+
+    const canonicalKecamatan = normalizeDepokKecamatan(kecamatan) || (kecamatan ? kecamatan.trim() : null);
+    let initialRegStatus: "menunggu_review" | "waitlist" = "menunggu_review";
+    if (canonicalKecamatan) {
+      const summaries = await getDepokKecamatanSlotSummaries().catch(() => []);
+      const slotInfo = summaries.find(
+        (s) => s.kecamatan.toLowerCase() === canonicalKecamatan.toLowerCase()
+      );
+      if (slotInfo && slotInfo.remainingSlots <= 0) {
+        initialRegStatus = "waitlist";
+      }
     }
 
     // Normalisasi format nomor WhatsApp (08xx -> 628xx)
@@ -88,7 +116,15 @@ export async function POST(request: Request) {
       cleanPhone = "62" + cleanPhone.slice(1);
     }
 
-    // Simpan pendaftaran mitra baru ke database core
+    const resolvedNote = [
+      canonicalKecamatan ? `Kecamatan: ${canonicalKecamatan}` : null,
+      paketPilihan ? `Paket Dipilih: ${paketPilihan}` : null,
+      catatanAdmin || null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    // Simpan pendaftaran mitra baru ke database WastePay
     const pendaftaran = await prisma.mitraRegistration.create({
       data: {
         namaLengkap,
@@ -97,10 +133,11 @@ export async function POST(request: Request) {
         noWhatsapp: cleanPhone,
         email,
         kota,
+        kecamatan: canonicalKecamatan,
         estimasiWarga,
         kebutuhanDb,
-        catatanAdmin: catatanAdmin || null,
-        status: "menunggu_review",
+        catatanAdmin: resolvedNote || null,
+        status: initialRegStatus,
       },
     });
 
@@ -108,10 +145,13 @@ export async function POST(request: Request) {
       {
         success: true,
         message:
-          "Pendaftaran kemitraan pengelola sampah berhasil dikirim! Tim O2W Hero akan segera menghubungi Anda melalui WhatsApp.",
+          initialRegStatus === "waitlist"
+            ? `Kuota 5 mitra di Kecamatan ${canonicalKecamatan} saat ini penuh. Pendaftaran Anda masuk antrean prioritas (Waitlist).`
+            : "Pendaftaran kemitraan WastePay berhasil dikirim! Tim WastePay akan segera menghubungi Anda melalui WhatsApp.",
         data: {
           id: pendaftaran.id,
           instansi: pendaftaran.namaInstansi,
+          kecamatan: canonicalKecamatan,
           status: pendaftaran.status,
         },
       },
@@ -260,8 +300,11 @@ export async function PATCH(request: Request) {
       // Precomputed bcrypt hash cost 12 untuk "Hero2026!"
       const defaultPasswordHash = "$2b$12$3ztQ.y84FdNIeOqw7dDfPOXgJ2r.6mVtzUOFMWb63ns8aPSdOLeiK";
 
+      const resolvedPlan = "kemitraan_depok";
+      const planMonthlyPrice = 0; // Rp 0/bulan untuk seluruh mitra WastePay
+
       const txResult = await prisma.$transaction(async (tx) => {
-        // 1. Buat Tenant Baru
+        // 1. Buat Tenant Baru terisolasi pada platform tunggal WastePay
         const newTenant = await tx.tenant.create({
           data: {
             id: tenantId,
@@ -271,25 +314,38 @@ export async function PATCH(request: Request) {
             noTelepon: registration.noWhatsapp,
             email: registration.email,
             kota: registration.kota,
+            kecamatanUtama: registration.kecamatan || null,
             tipePengelola: registration.jenisUsaha,
             status: "aktif",
-            paketLangganan: "starter",
+            paketLangganan: resolvedPlan,
             subdomain: subdomain,
             customDomain: null,
-            warnaTema: "#0284c7",
-            fiturAktif: JSON.stringify([
-              "dashboard",
-              "pelanggan",
-              "tagihan",
-              "bayar",
-              "pengangkutan",
-              "petugas",
-              "kendaraan",
-              "laporan",
-            ]),
-            catatan: catatanAdmin ? String(catatanAdmin).trim() : "Otomatis di-provisioning via pendaftaran mitra.",
+            warnaTema: "#047857",
+            fiturAktif: JSON.stringify({
+              retribusiSampah: true,
+              tabunganSampah: true,
+              jemputSampah: true,
+              jualOfftaker: true,
+              qrisDuitku: true,
+              whatsappNotif: true,
+            }),
+            catatan: catatanAdmin ? String(catatanAdmin).trim() : "Mitra aktif WastePay (Rp 0/bln · 10% WastePay / 5% Mitra).",
           },
         });
+
+        // 1b. Kunci kuota kecamatan Depok (maks 5 mitra per kecamatan) secara atomik
+        if (registration.kecamatan) {
+          const allocResult = await allocateMitraSlotInTx(tx, {
+            tenantId: newTenant.id,
+            kecamatan: registration.kecamatan,
+          });
+          if (allocResult.status === "WAITLIST") {
+            await tx.tenant.update({
+              where: { id: newTenant.id },
+              data: { status: "nonaktif" },
+            });
+          }
+        }
 
         // 2. Buat TenantDomain Utama
         await tx.tenantDomain.create({
@@ -350,18 +406,36 @@ export async function PATCH(request: Request) {
           },
         });
 
-        // 5. Buat TenantSubscription
+        // 5. Buat TenantSubscription & TenantPaymentConfig sesuai paket
         await tx.tenantSubscription.create({
           data: {
             tenantId: newTenant.id,
-            planName: "starter",
+            planName: resolvedPlan,
             status: "aktif",
             billingCycle: "monthly",
-            pricePerMonth: 349000,
+            pricePerMonth: planMonthlyPrice,
             domainSetupFee: 0,
             setupFeePaid: true,
             autoRenew: true,
           },
+        });
+
+        await tx.tenantPaymentConfig.upsert({
+          where: { tenantId: newTenant.id },
+          create: {
+            tenantId: newTenant.id,
+            gatewayMode: "centralized_pool",
+            feeBearerPolicy: "hybrid",
+            adminFeeQris: 1500,
+            adminFeeVa: 3500,
+            adminFeeEwallet: 2000,
+            platformFeeNominal: 0,
+            platformFeeRate: DEFAULT_COMMISSION_WASTEPAY,
+            commissionRateWastepay: DEFAULT_COMMISSION_WASTEPAY,
+            commissionRateMitra: DEFAULT_COMMISSION_MITRA,
+            aktif: true,
+          },
+          update: {},
         });
 
         // 6. Update Status Pendaftaran Mitra

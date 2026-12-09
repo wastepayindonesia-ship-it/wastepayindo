@@ -1,8 +1,9 @@
-import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requirePageTenantRole } from "@/lib/server-rbac";
+import { withTenantWhere } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import TombolCetak from "@/components/TombolCetak";
+import { companyInfo } from "@/lib/invoice-format";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,8 @@ export default async function RekapRtCetakPage({
     status?: string;
   }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { session, host, tenantScope } = await requirePageTenantRole("kasir");
+  const perusahaan = companyInfo(host);
 
   const sp = await searchParams;
   const now = new Date();
@@ -35,15 +36,23 @@ export default async function RekapRtCetakPage({
   const rtFilter = sp.rt?.trim() || undefined;
   const statusFilter = sp.status || undefined;
 
-  const where: any = {
-    deletedAt: null,
-    bulan,
-    tahun,
-    pelanggan: {
+  const pelangganWhere: any = withTenantWhere(
+    {
       deletedAt: null,
       status: "aktif",
     },
-  };
+    tenantScope
+  );
+
+  const where: any = withTenantWhere(
+    {
+      deletedAt: null,
+      bulan,
+      tahun,
+      pelanggan: pelangganWhere,
+    },
+    tenantScope
+  );
 
   if (statusFilter && statusFilter !== "semua") {
     where.status = statusFilter;
@@ -112,10 +121,10 @@ export default async function RekapRtCetakPage({
       {/* KOP Surat Resmi */}
       <div className="border-b-2 border-black pb-3 mb-4 text-center">
         <h2 className="text-lg font-black tracking-wider uppercase">
-          PEMERINTAH KOTA DEPOK — DINAS LINGKUNGAN HIDUP
+          {perusahaan.nama.toUpperCase()}
         </h2>
         <h3 className="text-sm font-bold tracking-wide uppercase">
-          UPT PENGELOLAAN SAMPAH KOTA DEPOK (UPS HERU)
+          {perusahaan.unit}
         </h3>
         <p className="text-[11px] text-gray-700">
           Layanan Penjemputan Sampah Terpadu &amp; Retribusi Kebersihan Lingkungan Warga
@@ -237,8 +246,8 @@ export default async function RekapRtCetakPage({
           <p className="font-bold underline">( .................................................... )</p>
         </div>
         <div>
-          <p className="font-medium text-gray-700">Kota Depok, {formatDate(now)}</p>
-          <p className="font-bold text-slate-900 mt-0.5">Petugas Penagihan UPS HERU</p>
+          <p className="font-medium text-gray-700">{perusahaan.kota}, {formatDate(now)}</p>
+          <p className="font-bold text-slate-900 mt-0.5">Petugas Penagihan {perusahaan.nama}</p>
           <div className="h-16" />
           <p className="font-bold underline">( {session?.nama || "Petugas Lapangan"} )</p>
         </div>

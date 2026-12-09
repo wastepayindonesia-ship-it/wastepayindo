@@ -8,14 +8,14 @@ import type { KendaraanPeta, PetugasPeta, TransitPeta } from "@/components/MapVi
 import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import { tvTokenValid, getDefaultMapToken } from "@/lib/tv-token";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantWithDbFallback, buildTenantFilter } from "@/lib/tenant";
 import PetaTokenGate from "@/components/PetaTokenGate";
 import "./peta.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
   const rawHost = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const tenantCtx = resolveTenantByHost(rawHost);
+  const tenantCtx = await resolveTenantWithDbFallback(rawHost);
   const branding = tenantCtx.tenant.branding;
 
   return {
@@ -41,7 +41,7 @@ export default async function PetaPage({
 }) {
   const headersList = await headers();
   const rawHost = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const tenantCtx = resolveTenantByHost(rawHost);
+  const tenantCtx = await resolveTenantWithDbFallback(rawHost);
 
   if (!tenantCtx.isValid) {
     notFound();

@@ -81,7 +81,7 @@ export default async function InvoiceTagihanPage({
   const baseCompany = companyInfo(host);
   const perusahaan = {
     ...baseCompany,
-    logoUrl: tenantCtx.tenant.branding?.logoUrl || "/ups-heru-logo.jpg",
+    logoUrl: tenantCtx.tenant.branding?.logoUrl || "/images/wastepay-indonesia-logo.svg",
   };
 
   const proto = h.get("x-forwarded-proto") || "http";
@@ -325,7 +325,7 @@ export default async function InvoiceTagihanPage({
                     </svg>
                   </div>
                   <p className="legal-text">
-                    Dokumen ini adalah bukti transaksi resmi yang sah diterbitkan oleh sistem penagihan digital UPS HERU Kota Depok. Retribusi dipergunakan untuk pemeliharaan kebersihan dan operasional kelestarian lingkungan.
+                    Dokumen ini adalah bukti transaksi resmi yang sah diterbitkan oleh sistem penagihan digital {perusahaan.nama}. Retribusi dipergunakan untuk pemeliharaan kebersihan dan operasional kelestarian lingkungan.
                   </p>
                 </div>
               </div>
@@ -366,9 +366,9 @@ export default async function InvoiceTagihanPage({
                   <div className="paid-settlement-content">
                     <div className="paid-stamp-wrapper">
                       <div className="paid-official-stamp">
-                        <span className="stamp-sub-top">UPS HERU</span>
+                        <span className="stamp-sub-top">{perusahaan.nama.toUpperCase()}</span>
                         <span className="stamp-main">LUNAS</span>
-                        <small className="stamp-sub-bot">KOTA DEPOK</small>
+                        <small className="stamp-sub-bot">{perusahaan.kota.toUpperCase()}</small>
                       </div>
                     </div>
                     <div className="paid-meta-list">
@@ -410,7 +410,7 @@ export default async function InvoiceTagihanPage({
                     <ul className="unpaid-channels-list">
                       <li>• <strong>QRIS</strong> (BCA, Mandiri, BRI, GoPay, OVO, Dana, ShopeePay)</li>
                       <li>• <strong>Transfer Bank BCA</strong> (Verifikasi Otomatis / Manual)</li>
-                      <li>• <strong>Petugas Lapangan</strong> UPS HERU saat penjemputan sampah</li>
+                      <li>• <strong>Petugas Lapangan</strong> {perusahaan.nama} saat penjemputan sampah</li>
                     </ul>
                     <div className="portal-direct-hint">
                       Portal Pembayaran:{" "}
@@ -444,9 +444,9 @@ export default async function InvoiceTagihanPage({
               {/* Box Pengesahan Resmi */}
               <div className="invoice-sign-box">
                 <span className="sign-city">
-                  Kota Depok, {formatTanggalIndo(tagihan.tanggalLunas || tagihan.createdAt || tagihan.jatuhTempo)}
+                  {perusahaan.kota}, {formatTanggalIndo(tagihan.tanggalLunas || tagihan.createdAt || tagihan.jatuhTempo)}
                 </span>
-                <span className="sign-org">Unit Pengelolaan Retribusi UPS HERU</span>
+                <span className="sign-org">Unit Pengelolaan Retribusi {perusahaan.nama}</span>
 
                 <div className="sign-seal-area">
                   <div className="digital-seal">
@@ -458,8 +458,8 @@ export default async function InvoiceTagihanPage({
                 </div>
 
                 <div className="sign-signer">
-                  <strong>Bendahara Retribusi UPS HERU</strong>
-                  <span className="font-mono text-[9px] text-gray-500">ID SISTEM: UPS-FIN-DPK</span>
+                  <strong>Bendahara Retribusi {perusahaan.nama}</strong>
+                  <span className="font-mono text-[9px] text-gray-500">ID SISTEM: WP-FIN-SYS</span>
                 </div>
               </div>
             </div>
@@ -467,7 +467,7 @@ export default async function InvoiceTagihanPage({
             {/* Footer Bawah Lembar Faktur */}
             <div className="invoice-bottom-bar">
               <div className="bottom-left">
-                <span>UPS HERU KOTA DEPOK — PENGELOLAAN SAMPAH RAMAH LINGKUNGAN</span>
+                <span>{perusahaan.nama.toUpperCase()} — PENGELOLAAN SAMPAH RAMAH LINGKUNGAN</span>
               </div>
               <div className="bottom-right tabular-nums text-xs">
                 <span>Dokumen dicetak secara digital · {formatTanggalWaktuIndo(new Date())}</span>
@@ -479,7 +479,7 @@ export default async function InvoiceTagihanPage({
         {/* Bawah Halaman (Layar saja) */}
         <div className="invoice-page-foot-screen">
           <p>
-            Memerlukan bantuan terkait faktur ini? Hubungi Layanan Pelanggan UPS HERU di WhatsApp{" "}
+            Memerlukan bantuan terkait faktur ini? Hubungi Layanan Pelanggan {perusahaan.nama} di WhatsApp{" "}
             <a href={`https://wa.me/${perusahaan.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">
               {perusahaan.whatsapp}
             </a>

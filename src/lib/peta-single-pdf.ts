@@ -1,19 +1,16 @@
 import https from "https";
-import pg from "pg";
+import type pg from "pg";
 import { readFile, stat } from "fs/promises";
 import path from "path";
-
-const { Pool } = pg;
+import { createPgPool } from "@/lib/pg-pool";
+import { getBrandConfig } from "@/lib/brand";
+import { getSiteUrl } from "@/lib/seo";
 
 // Lazy pool singleton to avoid multiple connections across serverless invokes
 let poolInstance: pg.Pool | null = null;
 function getDbPool(): pg.Pool {
   if (!poolInstance) {
-    poolInstance = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
-      max: 3,
-    });
+    poolInstance = createPgPool(process.env.DATABASE_URL, 3);
   }
   return poolInstance;
 }
@@ -244,6 +241,9 @@ export async function generateSinglePelangganMapPdfBuffer(pelangganId: number): 
     const SLATE_100 = "#f1f5f9";
     const RED_EMERGENCY = "#ef4444";
 
+    const brand = getBrandConfig();
+    const siteUrl = getSiteUrl();
+    const siteHost = siteUrl.replace(/^https?:\/\//i, "");
     let currentY = 25;
 
     // ──────────────────────────────────────────────────────────
@@ -254,13 +254,13 @@ export async function generateSinglePelangganMapPdfBuffer(pelangganId: number): 
 
     // Logo Badge
     doc.rect(MARGIN_LEFT + 14, currentY + 10, 80, 36).fill("#047857");
-    doc.font("Helvetica-Bold").fontSize(14).fillColor("#ffffff").text("UPS HERU", MARGIN_LEFT + 18, currentY + 16, { width: 72, align: "center" });
+    doc.font("Helvetica-Bold").fontSize(brand.shortName.length > 10 ? 10 : 13).fillColor("#ffffff").text(brand.shortName.toUpperCase(), MARGIN_LEFT + 18, currentY + 16, { width: 72, align: "center" });
     doc.font("Helvetica").fontSize(6.5).fillColor("#a7f3d0").text("GIS & FLEET MAP", MARGIN_LEFT + 18, currentY + 34, { width: 72, align: "center" });
 
     // Title
     doc.font("Helvetica-Bold").fontSize(13).fillColor("#ffffff").text("LEMBAR PETA & NAVIGASI LOKASI PELANGGAN", MARGIN_LEFT + 102, currentY + 13);
-    doc.font("Helvetica").fontSize(8).fillColor("#94a3b8").text("Sistem Informasi Geografis & Manajemen Pengangkutan Sampah — Kota Depok", MARGIN_LEFT + 102, currentY + 30);
-    doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#38bdf8").text("upsheru.com/peta", MARGIN_LEFT + 102, currentY + 42);
+    doc.font("Helvetica").fontSize(8).fillColor("#94a3b8").text(`Sistem Informasi Geografis & Manajemen Pengangkutan Sampah — ${brand.city}`, MARGIN_LEFT + 102, currentY + 30);
+    doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#38bdf8").text(`${siteHost}/peta`, MARGIN_LEFT + 102, currentY + 42);
 
     // Right Badges
     const docDate = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
@@ -503,8 +503,8 @@ export async function generateSinglePelangganMapPdfBuffer(pelangganId: number): 
     // F. FOOTER OFFICIAL
     // ──────────────────────────────────────────────────────────
     doc.rect(MARGIN_LEFT, currentY, USABLE_WIDTH, 26).fill(SLATE_900);
-    doc.font("Helvetica").fontSize(6.5).fillColor("#94a3b8").text("Dokumen ini dicetak otomatis dari Sistem Informasi Geografis UPS HERU (upsheru.com/peta). Digunakan sebagai panduan penjemputan armada & validasi rute.", MARGIN_LEFT + 10, currentY + 5, { width: 360 });
-    doc.font("Helvetica-Bold").fontSize(6.5).fillColor("#38bdf8").text("Layanan Pelanggan: 0857-1625-1003  •  www.upsheru.com", MARGIN_LEFT + USABLE_WIDTH - 170, currentY + 5, { width: 160, align: "right" });
+    doc.font("Helvetica").fontSize(6.5).fillColor("#94a3b8").text(`Dokumen ini dicetak otomatis dari Sistem Informasi Geografis ${brand.name} (${siteHost}/peta). Digunakan sebagai panduan penjemputan armada & validasi rute.`, MARGIN_LEFT + 10, currentY + 5, { width: 360 });
+    doc.font("Helvetica-Bold").fontSize(6.5).fillColor("#38bdf8").text(`Layanan Pelanggan: ${brand.whatsapp}  •  ${siteHost}`, MARGIN_LEFT + USABLE_WIDTH - 170, currentY + 5, { width: 160, align: "right" });
     doc.font("Helvetica").fontSize(6).fillColor("#64748b").text(`ID Dokumen: PETA-${p.id}-${Date.now().toString(36).toUpperCase()}`, MARGIN_LEFT + 10, currentY + 15);
 
     doc.end();

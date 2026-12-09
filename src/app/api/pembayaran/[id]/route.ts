@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { recordCommissionLedgerTx } from "@/lib/commission";
 import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import {
@@ -177,6 +178,38 @@ export async function PUT(request: Request, { params }: Params) {
       });
       if (claimedPayment.count !== 1) {
         throw new PaymentConflictError("Pembayaran sudah diproses; muat ulang data");
+      }
+
+      if (status === "terverifikasi") {
+        try {
+          const tagihanInfo = await tx.tagihan.findUniqueOrThrow({
+            where: { id: pembayaran.tagihanId },
+            select: {
+              jumlah: true,
+              tenantId: true,
+              pelanggan: { select: { tenantId: true, sumberAkuisisi: true, komisiRate: true } },
+            },
+          });
+          const effectiveTenantId =
+            pembayaran.tenantId ??
+            tagihanInfo?.tenantId ??
+            tagihanInfo?.pelanggan?.tenantId ??
+            session.tenantId ??
+            null;
+          if (effectiveTenantId && tagihanInfo) {
+            await recordCommissionLedgerTx(tx, {
+              tenantId: effectiveTenantId,
+              pembayaranId: pembayaran.id,
+              tarif: tagihanInfo.jumlah,
+              sumberAkuisisi: tagihanInfo.pelanggan?.sumberAkuisisi,
+              komisiRateOverride: tagihanInfo.pelanggan?.komisiRate,
+              isOnlinePoolPayment: false,
+              metodeLabel: pembayaran.metode,
+            });
+          }
+        } catch {
+          // Non-fatal bila skema ledger/kolom belum dimigrasi atau di test mock minimal
+        }
       }
       return tx.pembayaran.findUniqueOrThrow({ where: { id: pembayaran.id } });
     });

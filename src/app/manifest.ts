@@ -1,14 +1,18 @@
 import type { MetadataRoute } from "next";
+import { getBrandConfig } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
+  const brand = getBrandConfig();
+  const logoType = brand.logoUrl.endsWith(".svg") ? "image/svg+xml" : "image/jpeg";
+
   return {
-    name: "UPS HERU WastePay - Pengelolaan Sampah Depok",
-    short_name: "UPS HERU",
-    description: "Sistem Pengelolaan Retribusi dan Layanan Angkut Sampah Terpadu Kota Depok",
+    name: brand.manifestName,
+    short_name: brand.shortName,
+    description: brand.manifestDescription,
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#059669",
+    background_color: "#131211",
+    theme_color: brand.isCustomBrand ? "#131211" : "#059669",
     icons: [
       {
         src: "/favicon.ico",
@@ -16,15 +20,20 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/x-icon",
       },
       {
-        src: "/ups-heru-logo.jpg",
+        src: "/icons/icon-192x192.png",
         sizes: "192x192",
-        type: "image/jpeg",
+        type: "image/png",
       },
       {
-        src: "/ups-heru-logo.jpg",
+        src: "/icons/icon-512x512.png",
         sizes: "512x512",
-        type: "image/jpeg",
+        type: "image/png",
         purpose: "maskable",
+      },
+      {
+        src: brand.logoUrl,
+        sizes: "any",
+        type: logoType,
       },
     ],
   };

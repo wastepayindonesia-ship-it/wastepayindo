@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import { Clock, CheckCircle2, MapPin, AlertCircle } from "lucide-react";
+import { getBrandConfig } from "@/lib/brand";
 
 type StatusAbsen = {
   id: number;
@@ -202,7 +203,7 @@ export default function MobileAbsen() {
           <span className="text-xl block">🎉</span>
           <p className="text-xs font-bold text-emerald-900">Operasional Hari Ini Selesai</p>
           <p className="text-[10px] text-emerald-700">
-            Terima kasih atas kerja keras Anda menjaga kebersihan Kota Depok!
+            Terima kasih atas kerja keras Anda menjaga kebersihan {getBrandConfig().city}!
           </p>
         </div>
       )}

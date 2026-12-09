@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getBrandConfig } from "@/lib/brand";
 
 interface ArticleImageProps {
   src: string;
@@ -36,7 +37,7 @@ export default function ArticleImage({
         </div>
         
         <div className="text-xs font-black uppercase tracking-wider text-emerald-300 mb-1">
-          UPS HERU KOTA DEPOK
+          {getBrandConfig().legalName.toUpperCase()}
         </div>
         <div className="text-[11px] text-emerald-100/80 font-medium line-clamp-1 max-w-[280px]">
           {alt || "Layanan Kebersihan & Edukasi Lingkungan"}

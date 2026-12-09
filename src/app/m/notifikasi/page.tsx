@@ -15,6 +15,7 @@ import {
   type NotifPrefs,
 } from "@/lib/notifications";
 import { cekStatusIzin, isNative, kirimNotifTes, mintaIzin } from "@/lib/notif-native";
+import { getBrandConfig } from "@/lib/brand";
 
 /**
  * Pengaturan notifikasi APK lapangan.
@@ -237,7 +238,7 @@ export default function NotifikasiMobilePage() {
           <div className="min-w-0">
             <p className="text-[10px] text-amber-900 leading-snug">
               {izin === "denied"
-                ? "Izin ditolak. Buka Setelan Android → Aplikasi → UPS HERU Lapangan → Notifikasi, lalu izinkan."
+                ? `Izin ditolak. Buka Setelan Android → Aplikasi → ${getBrandConfig().shortName} Lapangan → Notifikasi, lalu izinkan.`
                 : "Izinkan notifikasi agar pengingat bisa muncul walau aplikasi ditutup."}
             </p>
             {izin !== "denied" && (

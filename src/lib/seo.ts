@@ -1,4 +1,5 @@
-import { resolveTenantByHost } from "@/lib/tenant";
+import { resolveTenantByHost } from "@/lib/tenant/config";
+import { getBrandConfig } from "@/lib/brand";
 
 /**
  * Konfigurasi & Helper SEO Terpusat Multi-Tenant (O2W Hero & UPS HERU)
@@ -14,55 +15,105 @@ export function getSiteUrl(host?: string | null): string {
     if (process.env.NODE_ENV === "development" && envUrl.includes("localhost")) {
       return envUrl.replace(/\/+$/, "");
     }
-    if (!envUrl.includes("vercel.app") && !envUrl.includes("localhost")) {
+    const allowVercel = process.env.ALLOW_VERCEL_APP_URL === "true";
+    if ((!envUrl.includes("vercel.app") || allowVercel) && !envUrl.includes("localhost")) {
       return envUrl.replace(/\/+$/, "");
     }
   }
-  return "https://upsheru.com";
+  const brand = getBrandConfig();
+  return brand.isCustomBrand ? "https://wastepayindo.vercel.app" : "https://upsheru.com";
 }
 
 export const SITE_CONFIG = {
-  name: "UPS HERU",
-  shortName: "UPS HERU",
-  legalName: "UPS HERU Kota Depok",
-  unitName: "Unit Pengelolaan & Retribusi Kebersihan (TPS 3R)",
-  titleDefault: "UPS HERU - Pengelolaan & Retribusi Sampah Kota Depok",
-  titleTemplate: "%s | UPS HERU Depok",
-  description:
-    "Layanan pengelolaan sampah terpadu Kota Depok: penjemputan terjadwal, pelacakan armada truk sampah real-time, transparansi tarif retribusi, dan pembayaran digital via QRIS.",
-  keywords: [
-    "pengelolaan sampah depok",
-    "retribusi sampah depok",
-    "tps 3r depok",
-    "ups heru",
-    "upsheru",
-    "wastepay",
-    "layanan angkut sampah depok",
-    "jemput sampah depok",
-    "bayar iuran sampah online",
-    "cek tagihan sampah depok",
-    "kebersihan cilodong depok",
-    "dinas lingkungan hidup depok",
-  ],
-  authors: [{ name: "UPS HERU", url: "https://upsheru.com" }],
-  creator: "UPS HERU Kota Depok",
-  publisher: "UPS HERU Kota Depok",
-  telephone: "+62 814-0078-2617",
-  email: "kontak@upsheru.com",
-  address: {
-    streetAddress: "Jl. Kandang Ayam, Kel. Kalibaru",
-    addressLocality: "Kec. Cilodong, Kota Depok",
-    addressRegion: "Jawa Barat",
-    postalCode: "16414",
-    addressCountry: "ID",
+  get name() {
+    return getBrandConfig().name;
+  },
+  get shortName() {
+    return getBrandConfig().shortName;
+  },
+  get legalName() {
+    return getBrandConfig().legalName;
+  },
+  get unitName() {
+    return getBrandConfig().unitName;
+  },
+  get titleDefault() {
+    return getBrandConfig().titleDefault;
+  },
+  get titleTemplate() {
+    return getBrandConfig().titleTemplate;
+  },
+  get description() {
+    return getBrandConfig().description;
+  },
+  get keywords() {
+    const b = getBrandConfig();
+    if (b.isCustomBrand) {
+      return [
+        b.name.toLowerCase(),
+        "wastepay indonesia",
+        "wastepay",
+        "pengelolaan sampah digital",
+        "retribusi sampah qris",
+        "layanan angkut sampah",
+        "jemput sampah",
+        "bayar iuran sampah online",
+        "cek tagihan sampah",
+      ];
+    }
+    return [
+      "pengelolaan sampah depok",
+      "retribusi sampah depok",
+      "tps 3r depok",
+      "ups heru",
+      "upsheru",
+      "wastepay",
+      "layanan angkut sampah depok",
+      "jemput sampah depok",
+      "bayar iuran sampah online",
+      "cek tagihan sampah depok",
+      "kebersihan cilodong depok",
+      "dinas lingkungan hidup depok",
+    ];
+  },
+  get authors() {
+    const b = getBrandConfig();
+    return [{ name: b.name, url: getSiteUrl() }];
+  },
+  get creator() {
+    return getBrandConfig().legalName;
+  },
+  get publisher() {
+    return getBrandConfig().legalName;
+  },
+  get telephone() {
+    return getBrandConfig().whatsapp;
+  },
+  get email() {
+    return getBrandConfig().email;
+  },
+  get address() {
+    const b = getBrandConfig();
+    return {
+      streetAddress: b.isCustomBrand ? b.address : "Jl. Kandang Ayam, Kel. Kalibaru",
+      addressLocality: b.isCustomBrand ? b.city : "Kec. Cilodong, Kota Depok",
+      addressRegion: b.isCustomBrand ? "Indonesia" : "Jawa Barat",
+      postalCode: "16414",
+      addressCountry: "ID",
+    };
   },
   geo: {
     latitude: -6.424838,
     longitude: 106.832667,
   },
-  areaServed: {
-    name: "Kota Depok",
-    subdistricts: ["Cilodong", "Kalibaru", "Sukmajaya", "Pancoran Mas", "Tapos"],
+  get areaServed() {
+    const b = getBrandConfig();
+    return {
+      name: b.city,
+      subdistricts: b.isCustomBrand
+        ? ["Indonesia"]
+        : ["Cilodong", "Kalibaru", "Sukmajaya", "Pancoran Mas", "Tapos"],
+    };
   },
 };
 
@@ -72,6 +123,7 @@ export const SITE_CONFIG = {
  */
 export function generateLocalBusinessJsonLd() {
   const baseUrl = getSiteUrl();
+  const brand = getBrandConfig();
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -80,9 +132,11 @@ export function generateLocalBusinessJsonLd() {
         "@id": `${baseUrl}/#organization`,
         name: SITE_CONFIG.name,
         legalName: SITE_CONFIG.legalName,
-        alternateName: ["UPS HERU Depok", "UPS HERU", "TPS 3R Kalibaru"],
+        alternateName: brand.isCustomBrand
+          ? [brand.name, brand.shortName]
+          : ["UPS HERU Depok", "UPS HERU", "TPS 3R Kalibaru"],
         url: baseUrl,
-      logo: `${baseUrl}/ups-heru-logo.jpg`,
+      logo: `${baseUrl}${brand.logoUrl}`,
         image: `${baseUrl}/opengraph-image`,
         description: SITE_CONFIG.description,
         telephone: SITE_CONFIG.telephone,
@@ -127,7 +181,7 @@ export function generateLocalBusinessJsonLd() {
       {
         "@type": "GovernmentService",
         "@id": `${baseUrl}/#service`,
-        name: "Layanan Pengelolaan dan Retribusi Sampah Kota Depok",
+        name: `Layanan Pengelolaan dan Retribusi Sampah ${SITE_CONFIG.areaServed.name}`,
         serviceType: "Waste Collection & Disposal",
         provider: {
           "@id": `${baseUrl}/#organization`,
@@ -138,7 +192,7 @@ export function generateLocalBusinessJsonLd() {
         },
         hasOfferCatalog: {
           "@type": "OfferCatalog",
-          name: "Paket Retribusi Sampah UPS HERU",
+          name: `Paket Retribusi Sampah ${SITE_CONFIG.name}`,
           itemListElement: [
             {
               "@type": "Offer",

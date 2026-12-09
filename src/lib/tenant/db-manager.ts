@@ -1,7 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import { prisma as defaultPrisma } from "@/lib/prisma";
+import { createPgPool } from "@/lib/pg-pool";
 import { TenantConfig } from "./types";
 import { resolveTenantByHost } from "./config";
 import { resolveTenantWithDbFallback } from "./server-resolver";
@@ -26,21 +27,10 @@ const poolCache = globalForTenantPrisma.tenantPoolCache;
  * Membuat PrismaClient terisolasi untuk Tenant dengan Database mandiri (Database-per-Tenant)
  */
 function createDedicatedTenantPrisma(connectionString: string): PrismaClient {
-  const cleanConn = connectionString.replace(/[?&]sslmode=[^&]+/g, "").replace(/\?$/, "");
-  const isProd = process.env.NODE_ENV === "production";
-
-  const pool = new Pool({
-    connectionString: cleanConn,
-    idleTimeoutMillis: 5000,
-    connectionTimeoutMillis: 8000,
-    ssl:
-      isProd ||
-      process.env.DATABASE_SSL === "true" ||
-      cleanConn.includes("supabase.com") ||
-      cleanConn.includes("sumobase.my.id")
-        ? { rejectUnauthorized: false }
-        : undefined,
-  });
+  const cleanConn = connectionString
+    .replace(/([?&])sslmode=[^&]*&?/g, "$1")
+    .replace(/[?&]$/, "");
+  const pool = createPgPool(connectionString, 2);
 
   const adapter = new PrismaPg(pool);
   const client = new PrismaClient({ adapter });

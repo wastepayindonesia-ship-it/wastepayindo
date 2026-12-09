@@ -17,6 +17,9 @@ const eslintConfig = defineConfig([
     "**/check.ts",
     "test-*.js",
     "tests/**",
+    "scratch/**",
+    "android/**",
+    "mobile_petugas/**",
   ]),
   {
     rules: {

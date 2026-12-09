@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { urutkanItemRute } from "./geo";
+import { withTenantWhere, type TenantScope } from "./tenant";
 
 /**
  * Modul surat jalan / manifest pengangkutan — server-only (import prisma).
@@ -11,6 +12,7 @@ export async function getManifestPengangkutan(opts: {
   tanggal: Date;
   kendaraanId?: number;
   petugasId?: number;
+  tenantScope?: TenantScope;
 }) {
   const start = new Date(
     opts.tanggal.getFullYear(),
@@ -24,12 +26,15 @@ export async function getManifestPengangkutan(opts: {
   );
 
   const rawTasks = await prisma.pengangkutan.findMany({
-    where: {
-      deletedAt: null,
-      tanggal: { gte: start, lt: end },
-      ...(opts.kendaraanId ? { kendaraanId: opts.kendaraanId } : {}),
-      ...(opts.petugasId && !opts.kendaraanId ? { petugasId: opts.petugasId } : {}),
-    },
+    where: withTenantWhere(
+      {
+        deletedAt: null,
+        tanggal: { gte: start, lt: end },
+        ...(opts.kendaraanId ? { kendaraanId: opts.kendaraanId } : {}),
+        ...(opts.petugasId && !opts.kendaraanId ? { petugasId: opts.petugasId } : {}),
+      },
+      opts.tenantScope
+    ),
     include: {
       pelanggan: {
         select: {
@@ -66,9 +71,13 @@ export async function getManifestPengangkutan(opts: {
 }
 
 /** Info armada kendaraan + driver + rute aktif pada hari tertentu (untuk kepala surat jalan berbasis armada). */
-export async function getSuratJalanHeaderArmada(kendaraanId: number, hari: string) {
-  const kendaraan = await prisma.kendaraan.findUnique({
-    where: { id: kendaraanId, deletedAt: null },
+export async function getSuratJalanHeaderArmada(
+  kendaraanId: number,
+  hari: string,
+  tenantScope?: TenantScope
+) {
+  const kendaraan = await prisma.kendaraan.findFirst({
+    where: withTenantWhere({ id: kendaraanId, deletedAt: null }, tenantScope),
     select: {
       id: true,
       nama: true,
@@ -99,9 +108,13 @@ export async function getSuratJalanHeaderArmada(kendaraanId: number, hari: strin
 }
 
 /** Info petugas + kendaraan utama + rute aktif pada hari tertentu (untuk kepala surat jalan). */
-export async function getSuratJalanHeader(petugasId: number, hari: string) {
-  const petugas = await prisma.petugas.findUnique({
-    where: { id: petugasId, deletedAt: null },
+export async function getSuratJalanHeader(
+  petugasId: number,
+  hari: string,
+  tenantScope?: TenantScope
+) {
+  const petugas = await prisma.petugas.findFirst({
+    where: withTenantWhere({ id: petugasId, deletedAt: null }, tenantScope),
     select: {
       id: true,
       nama: true,
@@ -117,7 +130,7 @@ export async function getSuratJalanHeader(petugasId: number, hari: string) {
   if (!petugas) return null;
 
   const rutes = await prisma.rute.findMany({
-    where: { petugasId, aktif: true, hari: { contains: hari } },
+    where: withTenantWhere({ petugasId, aktif: true, hari: { contains: hari } }, tenantScope),
     select: { nama: true },
     orderBy: { nama: "asc" },
   });
@@ -126,9 +139,9 @@ export async function getSuratJalanHeader(petugasId: number, hari: string) {
 }
 
 /** Daftar petugas angkut aktif (untuk dropdown filter surat jalan di admin). */
-export async function getPetugasAngkutList() {
+export async function getPetugasAngkutList(tenantScope?: TenantScope) {
   return prisma.petugas.findMany({
-    where: { deletedAt: null, aktif: true },
+    where: withTenantWhere({ deletedAt: null, aktif: true }, tenantScope),
     select: { id: true, nama: true, jabatan: true },
     orderBy: { nama: "asc" },
   });

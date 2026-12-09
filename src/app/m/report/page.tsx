@@ -73,8 +73,11 @@ export default function MobileReportArmada() {
     }
   }, []);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const loadReport = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       params.set("tanggal", tanggal);
@@ -87,9 +90,12 @@ export default function MobileReportArmada() {
         if (!selectedKendaraanId && json.kendaraan) {
           setSelectedKendaraanId(String(json.kendaraan.id));
         }
+      } else {
+        setLoadError("Gagal memuat laporan harian armada.");
       }
     } catch (err) {
       console.error("Gagal load report armada:", err);
+      setLoadError("Koneksi bermasalah saat memuat laporan.");
     } finally {
       setLoading(false);
     }
@@ -131,14 +137,15 @@ _Laporan resmi sistem operasional WastePay_`;
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24 text-slate-800">
+    <div className="-mx-3.5 -my-2.5 bg-slate-50 pb-6 text-slate-800">
       {/* Top Header */}
-      <div className="bg-gradient-to-r from-emerald-800 to-teal-800 text-white p-4 shadow-md sticky top-0 z-30">
+      <div className="bg-gradient-to-r from-emerald-800 to-teal-800 text-white p-4 shadow-md">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Link
               href="/m"
-              className="p-1.5 -ml-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white/90"
+              aria-label="Kembali ke Beranda Petugas"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center -ml-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white/90"
             >
               <ChevronLeft className="w-6 h-6" />
             </Link>
@@ -148,9 +155,11 @@ _Laporan resmi sistem operasional WastePay_`;
             </div>
           </div>
           <button
+            type="button"
             onClick={loadReport}
             disabled={loading}
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
+            aria-label="Segarkan laporan harian"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
             title="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -323,11 +332,24 @@ _Laporan resmi sistem operasional WastePay_`;
           </div>
         )}
 
+        {loadError && (
+          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-2 text-xs text-rose-700 font-semibold">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={loadReport}
+              className="px-2.5 py-1 rounded-lg bg-rose-700 text-white text-[11px] font-bold shrink-0"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        )}
         {/* Tombol Bagikan WhatsApp */}
         {data && data.ringkasan.totalTarget > 0 && (
           <button
+            type="button"
             onClick={shareWhatsApp}
-            className="w-full bg-emerald-700 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-all"
+            className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-all"
           >
             <Share2 className="w-4 h-4" />
             <span>Bagikan Laporan ke WhatsApp</span>

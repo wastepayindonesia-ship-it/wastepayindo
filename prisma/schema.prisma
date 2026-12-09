@@ -185,6 +185,9 @@ model Pelanggan {
   kondisiAkun      String?   @default("sehat")
   alasanKendala    String?   // cth: "no_hp_mati", "nunggak_kronis", "belum_gps_foto", "rumah_tutup"
   terakhirFollowUp DateTime? // Catatan tanggal follow-up terakhir
+  // Atribusi sumber konsumen & tarif komisi WastePay (WASTEPAY = 10%, MITRA = 5%)
+  sumberAkuisisi    String    @default("MITRA") // WASTEPAY | MITRA
+  komisiRate       Float     @default(5) // 10 untuk pelanggan dari WastePay, 5 untuk bawaan mitra
   wilayahId        Int? // legacy: nullable — calon/daftar mandiri belum tentu punya RT
   kelurahanId      Int? // canonical: satu kelurahan membawahi banyak pelanggan (scope petugas & kode)
   paketId          Int?
@@ -1151,10 +1154,11 @@ model Tenant {
   email              String?
   alamat             String?
   kota               String?            @default("Depok")
+  kecamatanUtama     String?            // Kecamatan basis operasi utama (Depok: 11 kecamatan)
   provinsi           String?            @default("Jawa Barat")
   tipePengelola      String             @default("tps3r") // tps3r | bank_sampah | pengepul | swasta | dlh
   status             String             @default("aktif") // aktif | nonaktif | masa_percobaan | suspend
-  paketLangganan     String             @default("percontohan") // percontohan | basic | pro | enterprise
+  paketLangganan     String             @default("kemitraan_depok") // kemitraan_depok (Rp 0/bln) | starter | pro | enterprise
   dbConnectionString String?            // Kredensial DB terpisah jika Database-per-Tenant
   dbSchemaName       String?            // Nama skema terpisah jika PostgreSQL Multi-Schema
   customDomain       String?            @unique // e.g. "upsheru.com"
@@ -1216,6 +1220,7 @@ model Tenant {
   paymentConfig      TenantPaymentConfig?
   ledgers            TenantLedger[]
   payouts            TenantPayout[]
+  kecamatanSlots     TenantKecamatanAllocation[]
 
   @@index([slug])
   @@index([customDomain])
@@ -1246,6 +1251,7 @@ model MitraRegistration {
   noWhatsapp    String
   email         String
   kota          String
+  kecamatan     String?  // Target kecamatan layanan di Depok (min 1, maks 5 mitra/kecamatan)
   estimasiWarga Int      @default(0) // Jumlah nasabah/KK terlayani
   kebutuhanDb   String   @default("dedicated") // dedicated (db per tenant) | shared
   status        String   @default("menunggu_review") // menunggu_review | disetujui | ditolak | provisioned
@@ -1344,9 +1350,11 @@ model TenantPaymentConfig {
   adminFeeVa         Float    @default(3500) // Default Rp 3.500
   adminFeeEwallet    Float    @default(2000) // Default Rp 2.000
 
-  // Komisi / Micro-Fee Platform O2W HERO
-  platformFeeNominal Float    @default(1000) // Komisi O2W HERO per transaksi lunas (Rp 1.000)
-  platformFeeRate    Float    @default(0)
+  // Komisi Platform WastePay (Rp 0 biaya bulanan: 10% pelanggan WastePay, 5% konsumen dari mitra)
+  platformFeeNominal     Float @default(0)
+  platformFeeRate        Float @default(10)
+  commissionRateWastepay Float @default(10) // 10% untuk konsumen dari WastePay
+  commissionRateMitra    Float @default(5)  // 5% untuk konsumen bawaan mitra
 
   // Rekening Pencairan Kas Mitra
   bankName           String?  // BCA, Mandiri, BRI, BNI
@@ -1371,12 +1379,14 @@ model TenantLedger {
   tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   pembayaranId       Int?
   
-  tipe               String   // CREDIT_PAYMENT | DEBIT_PAYOUT | ADJUSTMENT
-  nominalGross       Float    // Total uang masuk dari warga
+  tipe               String   // CREDIT_PAYMENT | DEBIT_CASH_COMMISSION | DEBIT_PAYOUT | ADJUSTMENT
+  sumberAkuisisi     String?  // WASTEPAY | MITRA
+  komisiPersen       Float?   // 10 | 5
+  nominalGross       Float    // Total uang masuk dari warga (tarif)
   feeGateway         Float    // Potongan gateway Duitku
-  feePlatform        Float    // Komisi O2W HERO
-  nominalNet         Float    // Kas bersih hak mitra
-  saldoSetelah       Float    // Saldo berjalan kas mitra di pool O2W
+  feePlatform        Float    // Komisi WastePay (10% WastePay / 5% Mitra)
+  nominalNet         Float    // Perubahan saldo hak bersih mitra (+ untuk digital, - komisi tunai)
+  saldoSetelah       Float    // Saldo berjalan kas mitra di pool WastePay
   keterangan         String?
   createdAt          DateTime @default(now())
 
@@ -1435,12 +1445,50 @@ model TenantSubscription {
   endDate       DateTime?
   billingCycle   String    @default("monthly") // monthly | yearly | lifetime
   pricePerMonth  Float     @default(0)
-  domainSetupFee Float     @default(2000000) // Biaya domain & onboarding flat Rp 2.000.000
-  setupFeePaid   Boolean   @default(false)
+  domainSetupFee Float     @default(0) // Rp 0/bln model WastePay
+  setupFeePaid   Boolean   @default(true)
   autoRenew      Boolean   @default(true)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   @@index([tenantId])
   @@index([status])
+}
+
+// ============================================================================
+// KUOTA & ALOKASI KEMITRAAN PER KECAMATAN DEPOK (MIN 1 - MAKS 5 MITRA)
+// ============================================================================
+
+model KecamatanQuota {
+  id             Int      @id @default(autoincrement())
+  kota           String   @default("Kota Depok")
+  kecamatan      String   @unique
+  kodeKemendagri String?
+  minMitra       Int      @default(1)
+  maxMitra       Int      @default(5)
+  aktif          Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  allocations    TenantKecamatanAllocation[]
+
+  @@index([kota, aktif])
+}
+
+model TenantKecamatanAllocation {
+  id               Int            @id @default(autoincrement())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kecamatanQuotaId Int
+  kecamatanQuota   KecamatanQuota @relation(fields: [kecamatanQuotaId], references: [id], onDelete: Cascade)
+  status           String         @default("AKTIF") // RESERVED | AKTIF | WAITLIST | NONAKTIF | SUSPENDED
+  kelurahanFokus   String?        // Daftar kelurahan prioritas (JSON / comma)
+  prioritasUrut    Int            @default(0)
+  activatedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([tenantId, kecamatanQuotaId])
+  @@index([kecamatanQuotaId, status])
+  @@index([tenantId, status])
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import { getPembayaranById, formatNoKwitansi } from "@/lib/kwitansi";
 import TombolCetak from "@/components/TombolCetak";
@@ -32,13 +32,12 @@ export default async function KwitansiPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { session, host, tenantScope } = await requirePageTenantRole("petugas");
 
   const id = parseInt((await params).id, 10);
   if (!Number.isInteger(id)) notFound();
 
-  const p = await getPembayaranById(id);
+  const p = await getPembayaranById(id, tenantScope);
   if (!p) notFound();
 
   // Scope kelurahan untuk petugas (anti-enumerasi: 404, bukan 403)
@@ -49,7 +48,7 @@ export default async function KwitansiPage({
     }
   }
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
   const noKwitansi = formatNoKwitansi(p.id);
   const periode = `${BULAN_INDO[p.tagihan.bulan - 1]} ${p.tagihan.tahun}`;
   const rincian = hitungRincian(p.tagihan.jumlah, p.tagihan.denda);
@@ -104,7 +103,7 @@ export default async function KwitansiPage({
           {/* Kepala */}
           <div className="kwitansi-head">
             <div className="kwitansi-logo">
-              <div className="kwitansi-logo-box">UPS</div>
+              <div className="kwitansi-logo-box">{perusahaan.nama.slice(0, 3).toUpperCase()}</div>
               <span className="kwitansi-logo-text">
                 {perusahaan.nama}
                 <em>UNIT PENGELOLA SAMPAH</em>

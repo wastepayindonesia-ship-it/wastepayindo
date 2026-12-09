@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { getBrandConfig } from "@/lib/brand";
 import {
   Activity,
   TrendingUp,
@@ -85,7 +86,7 @@ export default function TenantRoiAnalyticsPage() {
   );
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-teal-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -122,30 +123,28 @@ export default function TenantRoiAnalyticsPage() {
         </div>
       </div>
 
-      {/* Pilot Case Study Spotlight: UPS HERU */}
+      {/* Pilot Case Study Spotlight */}
       <div className="bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 border-2 border-teal-500/50 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-6">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-teal-500/20 text-teal-300 font-bold text-xs uppercase tracking-wider">
               <Award className="w-3.5 h-3.5" />
-              <span>Studi Kasus Pilot Tenant Riil</span>
+              <span>Studi Kasus Tenant Operasional Riil</span>
             </div>
-            <h2 className="text-2xl font-black">UPS HERU Kota Depok (TPS 3R Kalibaru)</h2>
+            <h2 className="text-2xl font-black">{getBrandConfig().name} ({getBrandConfig().city})</h2>
             <p className="text-slate-300 text-xs">
               Hasil nyata implementasi sistem dari database operasional transaksi aktif
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <a
-              href="https://upsheru.com/dashboard"
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href="/dashboard"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold transition-all"
             >
-              <span>Buka Portal UPS HERU</span>
+              <span>Buka Portal {getBrandConfig().shortName}</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -222,7 +221,8 @@ export default function TenantRoiAnalyticsPage() {
             <p className="text-xs">Mengkalkulasi metrik ROI tenant...</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">Mitra Pengelola</th>
@@ -268,7 +268,8 @@ export default function TenantRoiAnalyticsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

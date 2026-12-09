@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { kompresGambar } from "@/lib/foto";
 import { toast } from "@/components/Toast";
+import { getBrandConfig } from "@/lib/brand";
 import {
   AlertCircle,
   ArrowRight,
@@ -61,10 +62,11 @@ type SuccessTicketState = {
 };
 
 export default function PengaduanForm({
-  brandName = "UPS HERU",
+  brandName,
 }: {
   brandName?: string;
 }) {
+  brandName = brandName ?? getBrandConfig().name;
   const [tab, setTab] = useState<"lapor" | "status">("lapor");
   const [kodePelanggan, setKodePelanggan] = useState("");
   const [jenis, setJenis] = useState("tidak_diangkut");
@@ -667,7 +669,7 @@ export default function PengaduanForm({
             <div className="space-y-3" aria-live="polite">
               {daftarTiket.length === 0 ? (
                 <div className="p-8 text-center bg-slate-50 dark:bg-zinc-800/50 rounded-2xl border border-slate-200/80 dark:border-zinc-800 space-y-2">
-                  <CheckCircle2 size={28} className="mx-auto text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 size={28} className="mx-auto text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                   <p className="text-sm font-bold text-slate-800 dark:text-zinc-100">
                     Tidak Ada Laporan Aktif
                   </p>

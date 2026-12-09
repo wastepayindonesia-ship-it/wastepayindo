@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
+import { getBrandConfig } from "@/lib/brand";
+import { getSiteUrl } from "@/lib/seo";
 
 type Wilayah = {
   id: number;
@@ -112,7 +114,7 @@ export default function PengaturanPage() {
     PAJAK_DAERAH_RATE: 0,
     DENDA_KETERLAMBATAN_RATE: 0,
     WA_TEMPLATE_TAGIHAN:
-      'Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah CV Tiga Putra Semesta (UPS HERU) untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.',
+      `Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah ${getBrandConfig().name} untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.`,
   });
   const [tarifSaving, setTarifSaving] = useState(false);
   const { showToast } = useToast();
@@ -140,7 +142,7 @@ export default function PengaturanPage() {
     pesanTerkirim: 0,
     pesanGagal: 0,
     biayaPerPesanOverage: 150,
-    periodeBerakhir: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
+    periodeBerakhir: "",
   });
   const [loadingWa, setLoadingWa] = useState(true);
   const [savingWa, setSavingWa] = useState(false);
@@ -618,9 +620,10 @@ export default function PengaturanPage() {
   }
 
   const simulatedWaMessage = useMemo(() => {
+    const brand = getBrandConfig();
     const rawTemplate =
       tarifSettings.WA_TEMPLATE_TAGIHAN ||
-      'Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah CV Tiga Putra Semesta (UPS HERU) untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.';
+      `Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah ${brand.name} untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.`;
 
     const pokok = 50000;
     const pajakPct = tarifSettings.PAJAK_DAERAH_RATE || 0;
@@ -639,7 +642,7 @@ export default function PengaturanPage() {
       .replace(/\{denda\}/g, `Rp ${dendaRp.toLocaleString("id-ID")}`)
       .replace(/\{total_tagihan\}/g, `Rp ${total.toLocaleString("id-ID")}`)
       .replace(/\{jatuh_tempo\}/g, "20 Oktober 2026")
-      .replace(/\{link_pembayaran\}/g, "https://upsheru.com/bayar?ref=WP-0821");
+      .replace(/\{link_pembayaran\}/g, `${getSiteUrl()}/bayar?ref=WP-0821`);
   }, [tarifSettings]);
 
   function renderWhatsAppFormattedText(text: string) {
@@ -677,10 +680,21 @@ export default function PengaturanPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 w-full space-y-6">
-      <div className="mb-2">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-none mb-1">Pengaturan</h1>
-        <p className="text-sm text-slate-500 font-medium">Kelola konfigurasi sistem, wilayah operasional, dan parameter tarif</p>
+    <div className="em-page space-y-6">
+      <div className="em-phead">
+        <div>
+          <span className="em-pill">
+            <span className="em-pill-dot" />
+            Tahap 05 · Layanan &amp; Sistem
+          </span>
+          <h1 className="mt-2">Pengaturan Sistem</h1>
+          <p className="mt-1">Konfigurasi profil mitra, gateway penagihan, template WhatsApp, dan parameter layanan</p>
+        </div>
+        <div className="em-phead-actions">
+          <a href="/zona" className="em-btn">
+            <span>Kelola Master Zona &amp; Kelurahan →</span>
+          </a>
+        </div>
       </div>
 
       {/* MANAJEMEN WILAYAH: KECAMATAN -> KELURAHAN -> BLOK PICKUP */}
@@ -1439,7 +1453,7 @@ export default function PengaturanPage() {
                       setTarifSettings((prev) => ({
                         ...prev,
                         WA_TEMPLATE_TAGIHAN:
-                          'Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah CV Tiga Putra Semesta (UPS HERU) untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.',
+                          `Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah ${getBrandConfig().name} untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.`,
                       }))
                     }
                     className="text-[11px] font-semibold text-slate-600 hover:text-emerald-700 underline underline-offset-2 shrink-0 self-start sm:self-auto"
@@ -1517,17 +1531,22 @@ export default function PengaturanPage() {
                     <svg className="w-4 h-4 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
                     </svg>
-                    <div className="w-8 h-8 rounded-full bg-emerald-600 border border-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 shadow-inner">
-                      UPS
+                    <div className="w-8 h-8 rounded-full bg-emerald-700 border border-emerald-400 flex items-center justify-center font-bold text-xs shrink-0 shadow-inner">
+                      {getBrandConfig()
+                        .shortName.split(/\s+/)
+                        .map((w) => w[0])
+                        .join("")
+                        .slice(0, 3)
+                        .toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
-                        <span className="font-bold text-xs truncate">UPS HERU WastePay</span>
+                        <span className="font-bold text-xs truncate">{getBrandConfig().name}</span>
                         <svg className="w-3.5 h-3.5 text-emerald-300 shrink-0 fill-current" viewBox="0 0 24 24">
                           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
                         </svg>
                       </div>
-                      <p className="text-[10px] text-emerald-100/90 truncate">Akun Bisnis Resmi CV Tiga Putra Semesta</p>
+                      <p className="text-[10px] text-emerald-100/90 truncate">Akun Bisnis Resmi {getBrandConfig().name}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 opacity-80">
@@ -1631,7 +1650,7 @@ export default function PengaturanPage() {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
         <h2 className="font-semibold text-slate-900 mb-4">Informasi Sistem</h2>
         <div className="space-y-2 text-sm text-slate-600">
-          <p>Dashboard ini adalah aplikasi manajemen operasional & iuran sampah mandiri (UPS HERU).</p>
+          <p>Dashboard ini adalah aplikasi manajemen operasional &amp; iuran sampah mandiri ({getBrandConfig().name}).</p>
           <p>Fitur yang tersedia:</p>
           <ul className="list-disc list-inside space-y-1 ml-2 text-slate-500">
             <li>Manajemen pelanggan per blok pickup & wilayah layanan</li>

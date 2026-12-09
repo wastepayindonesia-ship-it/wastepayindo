@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { requirePageRole } from "@/lib/server-rbac";
+import { requirePageTenantRole } from "@/lib/server-rbac";
+import { withTenantWhere } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import TombolCetak from "@/components/TombolCetak";
 import { companyInfo } from "@/lib/invoice-format";
@@ -35,7 +36,7 @@ export default async function PelangganCetakPage({
 }: {
   searchParams: Promise<{ status?: string; kategori?: string; kelurahanId?: string }>;
 }) {
-  await requirePageRole("kasir");
+  const { host, tenantScope } = await requirePageTenantRole("kasir");
 
   const params = await searchParams;
   const where: any = { deletedAt: null };
@@ -55,7 +56,7 @@ export default async function PelangganCetakPage({
 
   // Ambil data dari database
   const pelangganList = await prisma.pelanggan.findMany({
-    where,
+    where: withTenantWhere(where, tenantScope),
     orderBy: [{ kelurahanId: "asc" }, { nama: "asc" }],
     include: {
       kelurahan: true,
@@ -72,7 +73,7 @@ export default async function PelangganCetakPage({
     if (kel) kelurahanLabel = kel.nama;
   }
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
   
   const statusLabel = params.status ? STATUS_MAP[params.status]?.label || params.status.toUpperCase() : "Semua Status";
   const kategoriLabel = params.kategori ? KATEGORI_LABEL[params.kategori] || params.kategori : "Semua Kategori";

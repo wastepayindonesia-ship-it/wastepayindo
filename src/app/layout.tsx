@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Urbanist } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
-import { resolveTenantByHost, PILOT_TENANT } from "@/lib/tenant";
+import { resolveTenantByHost, getPrimaryOperationalTenant } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/Toast";
 
@@ -18,6 +19,13 @@ const jetbrains = JetBrains_Mono({
   display: "swap",
 });
 
+const urbanist = Urbanist({
+  variable: "--font-urbanist",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 import { getSiteUrl, SITE_CONFIG } from "@/lib/seo";
 
 async function resolveLayoutTenant() {
@@ -29,12 +37,13 @@ async function resolveLayoutTenant() {
   } catch {
     // static / capacitor fallback
   }
+  const primaryTenant = getPrimaryOperationalTenant();
   return {
-    tenant: PILOT_TENANT,
+    tenant: primaryTenant,
     isCore: false,
     isPilot: true,
     isValid: true,
-    currentHost: PILOT_TENANT.primaryDomain,
+    currentHost: primaryTenant.primaryDomain,
     baseUrl: getSiteUrl(),
   };
 }
@@ -58,8 +67,8 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
       metadataBase: new URL(baseUrl),
       title: {
-        default: "O2W HERO — Platform SaaS Pengelolaan Sampah & Retribusi TPS3R",
-        template: "%s | O2W HERO",
+        default: "Bersihin — Platform SaaS Pengelolaan Sampah & Retribusi TPS3R",
+        template: "%s | Bersihin",
       },
       description:
         "Platform SaaS enterprise pengelolaan sampah, penagihan retribusi QRIS otomatis, aplikasi supir GPS, dan pelaporan ESG untuk TPS3R & pengelola sampah se-Indonesia.",
@@ -68,28 +77,29 @@ export async function generateMetadata(): Promise<Metadata> {
         type: "website",
         locale: "id_ID",
         url: "/",
-        siteName: "O2W HERO",
-        title: "O2W HERO — Ekosistem SaaS Pengelolaan Sampah Digital",
+        siteName: "Bersihin",
+        title: "Bersihin — Ekosistem SaaS Pengelolaan Sampah Digital",
         description:
           "Digitalisasi operasional pengangkutan sampah, penagihan QRIS otomatis, dan dashboard akuntansi multi-tenant.",
-        images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "O2W HERO SaaS Platform" }],
+        images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Bersihin SaaS Platform" }],
       },
       twitter: {
         card: "summary_large_image",
-        title: "O2W HERO — SaaS Pengelolaan Sampah & Ekonomi Sirkular",
+        title: "Bersihin — SaaS Pengelolaan Sampah & Ekonomi Sirkular",
         description:
           "Digitalisasi operasional TPS3R, penagihan WhatsApp QRIS, dan tracking armada GPS.",
       },
       icons: {
-        icon: "/images/o2w-logo.svg",
-        apple: "/images/o2w-logo.svg",
+        icon: "/images/wastepay-indonesia-logo.svg",
+        apple: "/images/wastepay-indonesia-logo.svg",
       },
     };
   }
 
+  const defaultBrand = getBrandConfig();
   const brandName = ctx.tenant.branding?.namaMitra || ctx.tenant.namaMitra || SITE_CONFIG.name;
-  const brandCity = ctx.tenant.branding?.kota || "Indonesia";
-  const brandLogo = ctx.tenant.branding?.logoUrl || "/ups-heru-logo.jpg";
+  const brandCity = ctx.tenant.branding?.kota || defaultBrand.city;
+  const brandLogo = ctx.tenant.branding?.logoUrl || defaultBrand.logoUrl;
   const defaultTitle = ctx.isPilot
     ? SITE_CONFIG.titleDefault
     : `${brandName} — Portal Pengelolaan & Retribusi Sampah ${brandCity}`;
@@ -142,7 +152,7 @@ export async function generateMetadata(): Promise<Metadata> {
       icon: "/favicon.ico",
       apple: brandLogo,
     },
-    verification: ctx.isPilot
+    verification: ctx.isPilot && !defaultBrand.isCustomBrand
       ? { google: "6aINUXOB2lc27VvIC1CK-GOYNUfHE3Y-0Su9xg8gEtI" }
       : undefined,
   };
@@ -160,7 +170,7 @@ export default async function RootLayout({
       lang="id"
       data-brand={ctx.isCore ? "o2whero" : "tenant"}
       suppressHydrationWarning
-      className={`${inter.variable} ${jetbrains.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrains.variable} ${urbanist.variable} h-full antialiased`}
     >
       <head>
         <script

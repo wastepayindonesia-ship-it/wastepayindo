@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="wpi-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#064e3b" />
+      <stop offset="55%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <linearGradient id="wpi-accent" x1="24" y1="24" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#wpi-bg)" />
+  <rect x="4" y="4" width="120" height="120" rx="24" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2" />
+  <path
+    d="M28 40L44 88L64 52L84 88L100 40"
+    stroke="#ffffff"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M64 24C74 24 81 31 81 39C73 39 66 33 64 24Z"
+    fill="url(#wpi-accent)"
+  />
+  <circle cx="64" cy="98" r="5" fill="#6ee7b7" />
+</svg>

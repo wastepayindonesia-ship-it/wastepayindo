@@ -10,7 +10,7 @@ export default defineConfig({
   },
   datasource: {
     // Prisma 7: koneksi runtime dipegang driver adapter (src/lib/prisma.ts).
-    // Config ini dipakai Prisma CLI (generate/migrate/db).
-    url: process.env["DATABASE_URL"],
+    // Prisma CLI (db push / migrate) memprioritaskan DIRECT_URL (port 5432) agar kompatibel dengan Supabase Pooler.
+    url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"],
   },
 });

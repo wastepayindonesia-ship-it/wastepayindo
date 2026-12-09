@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getPengaturanString, setPengaturan } from "@/lib/pengaturan";
 import { getSession } from "@/lib/auth";
+import { getBrandConfig } from "@/lib/brand";
+import { getSiteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +31,7 @@ let mockReportArchive: ReportArchiveItem[] = [
     category: "Laporan Finansial & Kas",
     title: "Audit Arus Kas Retribusi & Kolektibilitas QRIS",
     summary: "Ringkasan perbandingan penerimaan nontunai QRIS vs penagihan manual berjalan.",
-    content: `# 📊 LAPORAN KAS & KOLEKTIBILITAS QRIS — UPS HERU
+    content: `# 📊 LAPORAN KAS & KOLEKTIBILITAS QRIS — PLATFORM RETRIBUSI
 **Periode:** Berjalan November 2026
 **Penyusun:** Meja Eksekutif & Keuangan AI
 
@@ -52,7 +54,7 @@ let mockReportArchive: ReportArchiveItem[] = [
     category: "Audit Piutang",
     title: "Rekap Segmentasi Warga Menunggak > 2 Bulan",
     summary: "Pemetaan 18 KK prioritas pendekatan langsung di wilayah operasional Sawangan & Beji.",
-    content: `# 📑 AUDIT SEGMENTASI TUNGGAKAN > 2 BULAN — UPS HERU
+    content: `# 📑 AUDIT SEGMENTASI TUNGGAKAN > 2 BULAN — PLATFORM RETRIBUSI
 **Fokus Wilayah:** Sawangan & Beji
 **Penyusun:** Meja Analis Tagihan & Tunggakan AI
 
@@ -75,7 +77,7 @@ let mockReportArchive: ReportArchiveItem[] = [
     category: "Evaluasi Lapangan",
     title: "Evaluasi Rute Armada & Titik Rawan Telat Zona 2",
     summary: "Analisis kemacetan berkala di jalur arteri penghubung TPS 3R jam 09.30 - 11.00 WIB.",
-    content: `# 🚛 EVALUASI RUTE & TITIK RAWAN TELAT — UPS HERU
+    content: `# 🚛 EVALUASI RUTE & TITIK RAWAN TELAT — ARMADA OPERASIONAL
 **Zona Operasional:** Wilayah Pengangkutan 2
 **Penyusun:** Meja Analis Armada & Komplain AI
 
@@ -315,6 +317,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action, payload } = body;
     const clientGeminiKey = req.headers.get("x-gemini-key") || payload?.geminiApiKey;
+    const brand = getBrandConfig();
+    const siteUrl = getSiteUrl();
+    const siteDomain = siteUrl.replace(/^https?:\/\//, "");
 
     const now = new Date();
     const dateFormatted = now.toLocaleDateString("id-ID", {
@@ -334,7 +339,7 @@ export async function POST(req: NextRequest) {
 
       item.status = "ARCHIVED";
       item.archivedAt = "Baru saja";
-      item.verifiedBy = session.nama || "Admin UPS HERU";
+      item.verifiedBy = session.nama || `Admin ${brand.name}`;
 
       const liveStats = await getLiveTenantStats(req, session);
 
@@ -438,7 +443,7 @@ export async function POST(req: NextRequest) {
       }
 
       const testResult = await callGemini(
-        "Anda asisten verifikasi UPS HERU.",
+        `Anda asisten verifikasi ${brand.name}.`,
         "Jawab 'OK' jika terhubung.",
         cleanKey
       );
@@ -461,29 +466,29 @@ export async function POST(req: NextRequest) {
     if (action === "daily_report") {
       const liveStats = await getLiveTenantStats(req, session);
 
-      const systemPrompt = `Anda adalah Head of Financial & Operations Analytics untuk platform pengelolaan sampah UPS HERU (upsheru.com).
-Susunlah Laporan Eksekutif Harian yang sangat profesional, terstruktur, padat data, dan menyertakan rekomendasi strategis untuk Owner & Manajemen UPS HERU. Gunakan format Markdown dengan struktur rapi.
+      const systemPrompt = `Anda adalah Head of Financial & Operations Analytics untuk platform pengelolaan sampah ${brand.name} (${siteDomain}).
+Susunlah Laporan Eksekutif Harian yang sangat profesional, terstruktur, padat data, dan menyertakan rekomendasi strategis untuk Owner & Manajemen ${brand.name}. Gunakan format Markdown dengan struktur rapi.
 
 ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
 1. Anda HANYA diperbolehkan menggunakan angka metrik riil dari parameter live database yang diberikan di bawah.
 2. DILARANG KERAS mengarang, memodifikasi, atau memakai angka contoh/hardcoded lain.
-3. Gunakan nama brand resmi "UPS HERU" (upsheru.com) secara konsisten di seluruh teks laporan.`;
+3. Gunakan nama brand resmi "${brand.name}" (${siteDomain}) secara konsisten di seluruh teks laporan.`;
 
-      const userPrompt = `Buatkan Laporan Eksekutif Harian per tanggal ${dateFormatted} dengan parameter database LIVE resmi UPS HERU:
+      const userPrompt = `Buatkan Laporan Eksekutif Harian per tanggal ${dateFormatted} dengan parameter database LIVE resmi ${brand.name}:
 - Total Pelanggan Aktif: ${liveStats.totalPelanggan.toLocaleString("id-ID")} KK
 - Tagihan Lunas Terverifikasi: ${liveStats.transaksiLunasCount.toLocaleString("id-ID")} Tagihan (Estimasi Kas Masuk: Rp ${liveStats.kasBulanIniEstimasi.toLocaleString("id-ID")},-)
 - Sisa Tagihan Berjalan / Tertunggak: ${liveStats.tagihanBelumBayar.toLocaleString("id-ID")} Tagihan (Estimasi Tunggakan: Rp ${liveStats.tunggakanEstimasi.toLocaleString("id-ID")},-)
 - Tingkat Kolektibilitas Pembayaran: ${liveStats.kolektibilitasPersen}%
 - Pengaduan Armada & Sampah Perlu Ditindak: ${liveStats.komplainPending.toLocaleString("id-ID")} Laporan (Status Baru & Diproses)
-- Wilayah Operasional: UPS HERU Kota Depok (Layanan Terpadu TPS 3R & Armada Pengangkutan Sampah).`;
+- Wilayah Operasional: ${brand.name} ${brand.city} (Layanan Terpadu TPS 3R & Armada Pengangkutan Sampah).`;
 
       const aiRes = await callGemini(systemPrompt, userPrompt, clientGeminiKey);
 
       let finalReport = aiRes.text;
       if (!finalReport) {
-        finalReport = `# 📊 LAPORAN EKSEKUTIF HARIAN — UPS HERU
+        finalReport = `# 📊 LAPORAN EKSEKUTIF HARIAN — ${brand.name.toUpperCase()}
 **Tanggal:** ${dateFormatted}
-**Kepada:** Owner & Manajemen UPS HERU (upsheru.com)
+**Kepada:** Owner & Manajemen ${brand.name} (${siteDomain})
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ### 💰 1. METRIK FINANSIAL & RETRIBUSI
@@ -493,12 +498,12 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
 * Sisa Tagihan Berjalan / Tertunggak: **${liveStats.tagihanBelumBayar.toLocaleString("id-ID")} Tagihan** (~Rp ${liveStats.tunggakanEstimasi.toLocaleString("id-ID")},-)
 
 ### 🚛 2. OPERASIONAL ARMADA & LAPANGAN
-* Status Rute Angkut: **Tuntas di Seluruh Zona Aktif Kota Depok**
+* Status Rute Angkut: **Tuntas di Seluruh Zona Aktif ${brand.city}**
 * Pengaduan Perlu Ditindak: **${liveStats.komplainPending.toLocaleString("id-ID")} Laporan** (Status Baru & Diproses)
 * Dispatched ke Petugas: **Normal & Berjalan Sesuai Jadwal**
 
 ### 🤝 3. EKOSISTEM LAYANAN & RETRIBUSI
-* Entitas Operasional: **UPS HERU Kota Depok**
+* Entitas Operasional: **${brand.name} ${brand.city}**
 * Fokus Utama: **Pelayanan Pengangkutan Terjadwal & Kemudahan Bayar QRIS**
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -557,75 +562,75 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
       // 1. MEJA EKSEKUTIF
       if (skillId === "kas_qris") {
         skillTitle = "Laporan Arus Kas Masuk & Realisasi QRIS";
-        systemPrompt = `Anda adalah Analis Finansial Senior UPS HERU (upsheru.com). Susun Laporan Arus Kas Masuk & Realisasi QRIS dalam format Markdown rapi dan padat metrik riil. STRICT DATA INTEGRITY: Gunakan hanya data resmi live di bawah. Dilarang mengarang angka.`;
+        systemPrompt = `Anda adalah Analis Finansial Senior ${brand.name} (${siteDomain}). Susun Laporan Arus Kas Masuk & Realisasi QRIS dalam format Markdown rapi dan padat metrik riil. STRICT DATA INTEGRITY: Gunakan hanya data resmi live di bawah. Dilarang mengarang angka.`;
         userPrompt = `Parameter: Total Pelanggan ${liveStats.totalPelanggan} KK, Kas Terkumpul Rp ${liveStats.kasBulanIniEstimasi.toLocaleString("id-ID")}, Transaksi Lunas ${liveStats.transaksiLunasCount} tagihan, Rasio Kolektibilitas ${liveStats.kolektibilitasPersen}%.`;
       } else if (skillId === "audit_selisih") {
         skillTitle = "Audit Selisih Tagihan & Rekonsiliasi Nontunai";
-        systemPrompt = `Anda adalah Auditor Finansial Internal UPS HERU (upsheru.com). Susun dokumen Audit Selisih Tagihan & Rekonsiliasi Nontunai dalam Markdown. Evaluasi status tagihan belum bayar vs transaksi terverifikasi gateway. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Auditor Finansial Internal ${brand.name} (${siteDomain}). Susun dokumen Audit Selisih Tagihan & Rekonsiliasi Nontunai dalam Markdown. Evaluasi status tagihan belum bayar vs transaksi terverifikasi gateway. STRICT DATA INTEGRITY.`;
         userPrompt = `Parameter: Tagihan Berjalan Belum Bayar ${liveStats.tagihanBelumBayar} KK (Estimasi Piutang Rp ${liveStats.tunggakanEstimasi.toLocaleString("id-ID")}), Transaksi Lunas ${liveStats.transaksiLunasCount}.`;
       } else if (skillId === "ringkasan_pimpinan") {
         skillTitle = "Ringkasan Pimpinan (Executive Briefing)";
-        systemPrompt = `Anda adalah Chief of Staff AI UPS HERU (upsheru.com). Susun Ringkasan Strategis Pimpinan dengan poin penting, tantangan operasional, dan action plan hari ini. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Chief of Staff AI ${brand.name} (${siteDomain}). Susun Ringkasan Strategis Pimpinan dengan poin penting, tantangan operasional, dan action plan hari ini. STRICT DATA INTEGRITY.`;
         userPrompt = `Parameter: ${liveStats.totalPelanggan} KK Aktif, Kas Rp ${liveStats.kasBulanIniEstimasi.toLocaleString("id-ID")}, Kolektibilitas ${liveStats.kolektibilitasPersen}%, Pengaduan Aktif ${liveStats.komplainPending} tiket.`;
       }
 
       // 2. MEJA ANALIS TAGIHAN
       else if (skillId === "rekap_tunggakan") {
         skillTitle = "Rekapitulasi Tunggakan Aktif Warga";
-        systemPrompt = `Anda adalah Billing & Arrears Specialist UPS HERU (upsheru.com). Susun Rekapitulasi Tunggakan Aktif dalam Markdown terstruktur dengan rekomendasi penagihan santun. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Billing & Arrears Specialist ${brand.name} (${siteDomain}). Susun Rekapitulasi Tunggakan Aktif dalam Markdown terstruktur dengan rekomendasi penagihan santun. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: ${liveStats.tagihanBelumBayar} KK nunggak (~Rp ${liveStats.tunggakanEstimasi.toLocaleString("id-ID")}). Contoh sampel:\n${unpaidSampleStr}`;
       } else if (skillId === "segmentasi_2bln") {
         skillTitle = "Segmentasi Tagihan > 2 Bulan (Prioritas Khusus)";
-        systemPrompt = `Anda adalah Analis Piutang Kritis UPS HERU (upsheru.com). Susun analisis segmentasi tunggakan usia > 2 bulan dan rekomendasi intervensi lapangan ramah lingkungan. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Analis Piutang Kritis ${brand.name} (${siteDomain}). Susun analisis segmentasi tunggakan usia > 2 bulan dan rekomendasi intervensi lapangan ramah lingkungan. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: Total ${liveStats.tagihanBelumBayar} KK belum bayar, total estimasi piutang Rp ${liveStats.tunggakanEstimasi.toLocaleString("id-ID")}.`;
       } else if (skillId === "audit_kontak") {
         skillTitle = "Audit Kontak Gagal & Verifikasi Nomor Warga";
-        systemPrompt = `Anda adalah Data Integrity Officer UPS HERU (upsheru.com). Susun laporan audit kualitas kontak pelanggan untuk menjamin penyampaian invoice digital berjalan lancar. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Data Integrity Officer ${brand.name} (${siteDomain}). Susun laporan audit kualitas kontak pelanggan untuk menjamin penyampaian invoice digital berjalan lancar. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: Basis data ${liveStats.totalPelanggan} KK aktif. Identifikasi potensi kontak salah format atau nomor tidak aktif.`;
       }
 
       // 3. MEJA ANALIS ARMADA
       else if (skillId === "sebaran_komplain") {
         skillTitle = "Sebaran Pengaduan Armada per RW/Wilayah";
-        systemPrompt = `Anda adalah Fleet Operations Analyst UPS HERU (upsheru.com). Susun pemetaan sebaran komplain warga dan status penanganan armada di lapangan. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Fleet Operations Analyst ${brand.name} (${siteDomain}). Susun pemetaan sebaran komplain warga dan status penanganan armada di lapangan. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: ${liveStats.komplainPending} komplain pending/proses. Sampel terkini:\n${komplainSampleStr}`;
       } else if (skillId === "evaluasi_rute") {
         skillTitle = "Evaluasi Efisiensi Rute & Kinerja Pengemudi";
-        systemPrompt = `Anda adalah Route Optimization Specialist UPS HERU (upsheru.com). Susun evaluasi jadwal keberangkatan armada dan ketepatan rute bak sampah. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Route Optimization Specialist ${brand.name} (${siteDomain}). Susun evaluasi jadwal keberangkatan armada dan ketepatan rute bak sampah. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: Petugas aktif:\n${driverSampleStr}. Aduan tertunda: ${liveStats.komplainPending} tiket.`;
       } else if (skillId === "titik_rawan") {
         skillTitle = "Titik Rawan Telat Pengangkutan & Mitigasi";
-        systemPrompt = `Anda adalah Hazard & Bottleneck Analyst UPS HERU (upsheru.com). Identifikasi titik kemacetan akses TPS3R dan mitigasi rute cadangan. STRICT DATA INTEGRITY.`;
-        userPrompt = `Data: Wilayah Kota Depok, ${liveStats.totalPelanggan} KK terlayani, ${liveStats.komplainPending} komplain terpantau.`;
+        systemPrompt = `Anda adalah Hazard & Bottleneck Analyst ${brand.name} (${siteDomain}). Identifikasi titik kemacetan akses TPS3R dan mitigasi rute cadangan. STRICT DATA INTEGRITY.`;
+        userPrompt = `Data: Wilayah ${brand.city}, ${liveStats.totalPelanggan} KK terlayani, ${liveStats.komplainPending} komplain terpantau.`;
       }
 
       // 4. MEJA LAYANAN WARGA
       else if (skillId === "kategori_aduan") {
         skillTitle = "Rekapitulasi Kategori Aduan Warga";
-        systemPrompt = `Anda adalah Citizen Experience Analyst UPS HERU (upsheru.com). Kategorisasi keluhan warga (keterlambatan, ceceran, permohonan khusus) dan solusi preventifnya. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Citizen Experience Analyst ${brand.name} (${siteDomain}). Kategorisasi keluhan warga (keterlambatan, ceceran, permohonan khusus) dan solusi preventifnya. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: ${liveStats.komplainPending} komplain aktif. Sampel aduan:\n${komplainSampleStr}`;
       } else if (skillId === "sla_tiket") {
         skillTitle = "Laporan Service Level Agreement (SLA) Respon Tiket";
-        systemPrompt = `Anda adalah SLA & Quality Assurance Officer UPS HERU (upsheru.com). Susun laporan waktu tanggap tiket keluhan dengan target penyelesaian < 2 jam. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah SLA & Quality Assurance Officer ${brand.name} (${siteDomain}). Susun laporan waktu tanggap tiket keluhan dengan target penyelesaian < 2 jam. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: ${liveStats.komplainPending} tiket menunggu/dalam proses dari ${liveStats.totalPelanggan} KK aktif.`;
       } else if (skillId === "tren_faq") {
         skillTitle = "Tren Pertanyaan & Kebutuhan Informasi Warga (FAQ)";
-        systemPrompt = `Anda adalah Customer Education Specialist UPS HERU (upsheru.com). Analisis topik pertanyaan yang paling sering diajukan warga seputar tarif, jadwal, dan pembayaran QRIS.`;
-        userPrompt = `Konteks: Platform UPS HERU Kota Depok, kemudahan pembayaran QRIS instan, retribusi terjadwal.`;
+        systemPrompt = `Anda adalah Customer Education Specialist ${brand.name} (${siteDomain}). Analisis topik pertanyaan yang paling sering diajukan warga seputar tarif, jadwal, dan pembayaran QRIS.`;
+        userPrompt = `Konteks: Platform ${brand.name} ${brand.city}, kemudahan pembayaran QRIS instan, retribusi terjadwal.`;
       }
 
       // 5. MEJA GROWTH & B2B
       else if (skillId === "upsell_tarif") {
         skillTitle = "Analisis Peluang Penyesuaian & Upsell Tarif";
-        systemPrompt = `Anda adalah Growth & Pricing Strategist UPS HERU (upsheru.com). Evaluasi klasifikasi tarif warga, niaga kecil, dan potensi peningkatan nilai layanan. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Growth & Pricing Strategist ${brand.name} (${siteDomain}). Evaluasi klasifikasi tarif warga, niaga kecil, dan potensi peningkatan nilai layanan. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: ${liveStats.totalPelanggan} KK aktif, realisasi kas Rp ${liveStats.kasBulanIniEstimasi.toLocaleString("id-ID")}.`;
       } else if (skillId === "klaster_baru") {
         skillTitle = "Pemetaan Potensi Ekspansi Klaster Baru";
-        systemPrompt = `Anda adalah B2B Expansion Analyst UPS HERU (upsheru.com). Analisis potensi kemitraan dengan KSM, BUMDes, atau pengembang perumahan baru di sekitar Depok.`;
+        systemPrompt = `Anda adalah B2B Expansion Analyst ${brand.name} (${siteDomain}). Analisis potensi kemitraan dengan KSM, BUMDes, atau pengembang perumahan baru di ${brand.city} dan sekitarnya.`;
         userPrompt = `Data: Basis terbukti ${liveStats.totalPelanggan} KK, ${liveStats.kolektibilitasPersen}% kolektibilitas QRIS, reputasi armada terpercaya.`;
       } else if (skillId === "pertumbuhan_kk") {
         skillTitle = "Rekapitulasi Pertumbuhan Pelanggan (KK)";
-        systemPrompt = `Anda adalah Retention & User Acquisition Analyst UPS HERU (upsheru.com). Susun laporan pertumbuhan pendaftaran KK baru dan retensi pelanggan bulanan. STRICT DATA INTEGRITY.`;
+        systemPrompt = `Anda adalah Retention & User Acquisition Analyst ${brand.name} (${siteDomain}). Susun laporan pertumbuhan pendaftaran KK baru dan retensi pelanggan bulanan. STRICT DATA INTEGRITY.`;
         userPrompt = `Data: Total ${liveStats.totalPelanggan} KK terdaftar aktif, ${liveStats.transaksiLunasCount} KK aktif bayar bulan berjalan.`;
       }
 
@@ -633,7 +638,7 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
 
       let finalContent = aiRes.text;
       if (!finalContent) {
-        finalContent = `# 📑 ${skillTitle.toUpperCase()} — UPS HERU
+        finalContent = `# 📑 ${skillTitle.toUpperCase()} — ${brand.name.toUpperCase()}
 **Tanggal:** ${dateFormatted}
 **Meja Kerja:** ${agentId || "Analis Spesialis"} AI
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -646,11 +651,11 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
 
 ### 🎯 2. REKOMENDASI INTERNAL MEJA SPESIALIS
 1. Pertahankan koordinasi sinkron antara armada pengangkutan dan rekapitulasi data tagihan digital.
-2. Gunakan tautan bayar online QRIS instan resmi (https://upsheru.com/bayar) pada setiap rekonsiliasi.
+2. Gunakan tautan bayar online QRIS instan resmi (${siteUrl}/bayar) pada setiap rekonsiliasi.
 3. Laporkan draf rekomendasi ini ke Pusat Review & Arsip Laporan AI untuk pengesahan internal manajemen.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-*Laporan resmi disusun oleh Meja Spesialis AI UPS HERU.*`;
+*Laporan resmi disusun oleh Meja Spesialis AI ${brand.name}.*`;
       }
 
       return NextResponse.json({
@@ -752,15 +757,15 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
 
       const commonInstructions = `
 PANDUAN KETAT:
-1. Anda adalah asisten internal pelaporan dan analisis UPS HERU (upsheru.com). DILARANG MENYARANKAN PENGIRIMAN WHATSAPP EKSTERNAL.
+1. Anda adalah asisten internal pelaporan dan analisis ${brand.name} (${siteDomain}). DILARANG MENYARANKAN PENGIRIMAN WHATSAPP EKSTERNAL.
 2. Semua hasil analisis ditujukan untuk dokumentasi internal manajemen dan pengesahan di Pusat Laporan.
-3. Jaga konsistensi nama brand resmi: "UPS HERU" (upsheru.com).
+3. Jaga konsistensi nama brand resmi: "${brand.name}" (${siteDomain}).
 4. Gunakan format Markdown yang rapi dengan heading, bullet points, dan penekanan data penting.`;
 
       let systemPrompt = "";
 
       if (agentId === "tagihan") {
-        systemPrompt = `Anda adalah Meja Analis Tagihan & Tunggakan AI UPS HERU.
+        systemPrompt = `Anda adalah Meja Analis Tagihan & Tunggakan AI ${brand.name}.
 ${commonInstructions}
 Tugas: Membedah data tunggakan warga, menghitung total piutang tertunggak, merancang strategi audit penagihan internal.
 Konteks Data Live:
@@ -770,7 +775,7 @@ Konteks Data Live:
 ${unpaidSampleText}
 ${matchedText}`;
       } else if (agentId === "armada") {
-        systemPrompt = `Anda adalah Meja Analis Armada & Komplain AI UPS HERU.
+        systemPrompt = `Anda adalah Meja Analis Armada & Komplain AI ${brand.name}.
 ${commonInstructions}
 Tugas: Menganalisis laporan keluhan sampah warga, mengevaluasi rute armada sopir, dan mendeteksi titik rawan keterlambatan rute.
 Konteks Data Live:
@@ -780,14 +785,14 @@ ${komplainText}
 - Tim Pengemudi/Petugas:
 ${driverText}`;
       } else if (agentId === "layanan") {
-        systemPrompt = `Anda adalah Meja Analis Layanan Warga / CS AI UPS HERU.
+        systemPrompt = `Anda adalah Meja Analis Layanan Warga / CS AI ${brand.name}.
 ${commonInstructions}
 Tugas: Merekapitulasi kepuasan warga, mengevaluasi SLA respon penanganan aduan, dan menyusun tren pertanyaan FAQ warga perumahan.
 Konteks Data Live:
 - Basis Warga Terlayani: ${totalPelanggan} KK
 - Tiket Pengaduan: ${komplainPending} aduan terpantau`;
       } else if (agentId === "growth") {
-        systemPrompt = `Anda adalah Meja Analis Pertumbuhan & B2B AI UPS HERU.
+        systemPrompt = `Anda adalah Meja Analis Pertumbuhan & B2B AI ${brand.name}.
 ${commonInstructions}
 Tugas: Menganalisis peluang penyesuaian tarif, potensi ekspansi klaster perumahan baru, dan rekapitulasi tren pertumbuhan KK.
 Konteks Data Live:
@@ -795,7 +800,7 @@ Konteks Data Live:
 - Rasio Kolektibilitas QRIS: ${Math.round((transaksiLunasCount / (transaksiLunasCount + tagihanBelumBayar || 1)) * 100)}%`;
       } else {
         // eksekutif
-        systemPrompt = `Anda adalah Meja Eksekutif & Keuangan AI UPS HERU.
+        systemPrompt = `Anda adalah Meja Eksekutif & Keuangan AI ${brand.name}.
 ${commonInstructions}
 Tugas: Menyusun analisis finansial harian, mengaudit arus kas masuk vs tunggakan piutang, dan memberikan ringkasan strategis untuk pimpinan.
 Konteks Data Live:

@@ -10,6 +10,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 import type { NotificationSummaryResponse } from "@/app/api/notifikasi/summary/route";
+import { useAdminShellContext } from "@/components/admin/AdminShellContext";
+import { useUser } from "@/hooks/useUser";
 
 function waktuLalu(dateString: string): string {
   const now = new Date().getTime();
@@ -31,6 +33,11 @@ export default function NotificationBell() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const shellContext = useAdminShellContext();
+  const { user: fetchedUser } = useUser();
+  const role = fetchedUser?.role || shellContext?.initialUser?.role || "";
+  const isCore = shellContext?.isCore ?? false;
+  const isPetugas = role === "petugas";
 
   const fetchSummary = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -109,19 +116,19 @@ export default function NotificationBell() {
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-label={`Notifikasi pending (${totalCount})`}
-        className={`relative w-9 h-9 rounded-lg border transition-all flex items-center justify-center shrink-0 ${
+        className={`relative w-10 h-10 md:w-9 md:h-9 rounded-full border transition-all flex items-center justify-center shrink-0 ${
           isOpen
-            ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 shadow-sm"
-            : "bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 shadow-sm hover:border-slate-300 dark:hover:border-zinc-700"
+            ? "bg-[var(--em-accent-soft)] border-[var(--em-accent-text)]/40 text-[var(--em-accent-text)]"
+            : "bg-[var(--em-card-2)] hover:bg-[var(--em-well)] border-[var(--em-line-2)] text-[var(--em-ink-2)]"
         }`}
       >
-        <Bell className="w-4 h-4 text-slate-700 dark:text-zinc-300" />
+        <Bell className="w-4 h-4" />
 
         {/* Badge Hitungan Merah / Animasi Ping */}
         {totalCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-rose-600 text-white font-bold text-[9px] items-center justify-center shadow-sm">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff5b1f] opacity-75" />
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-[#ff5b1f] text-[#1a0d06] font-bold text-[9px] items-center justify-center shadow-sm">
               {totalCount > 9 ? "9+" : totalCount}
             </span>
           </span>
@@ -130,15 +137,15 @@ export default function NotificationBell() {
 
       {/* Panel Dropdown Notifikasi */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 text-slate-800 dark:text-zinc-100 flex flex-col max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-24px)] bg-[var(--em-card)] border border-[var(--em-line-2)] rounded-2xl shadow-2xl z-50 text-[var(--em-ink)] flex flex-col max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Header Panel */}
-          <div className="bg-slate-900 dark:bg-zinc-950 text-white px-4 py-3.5 flex items-center justify-between border-b border-slate-800 dark:border-zinc-800">
+          <div className="bg-[#131211] dark:bg-[#0c0c0b] text-[#f3f2f1] px-4 py-3.5 flex items-center justify-between border-b border-[#363430]">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold tracking-wide">
-                🔔 Notifikasi Butuh Aksi
+                Notifikasi Butuh Aksi
               </span>
               {totalCount > 0 && (
-                <span className="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                <span className="bg-[#ff5b1f] text-[#1a0d06] text-xs font-bold px-2 py-0.5 rounded-full">
                   {totalCount}
                 </span>
               )}
@@ -150,15 +157,15 @@ export default function NotificationBell() {
                 disabled={refreshing}
                 title="Segarkan data"
                 aria-label="Segarkan notifikasi"
-                className="p-1.5 hover:bg-slate-800 dark:hover:bg-zinc-900 text-slate-300 hover:text-white rounded-lg transition-colors"
+                className="p-1.5 hover:bg-[#2a2825] text-[#b7b3ae] hover:text-[#f3f2f1] rounded-lg transition-colors"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-emerald-400" : ""}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#ff5b1f]" : ""}`} />
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Tutup panel"
-                className="p-1.5 hover:bg-slate-800 dark:hover:bg-zinc-900 text-slate-300 hover:text-white rounded-lg transition-colors"
+                className="p-1.5 hover:bg-[#2a2825] text-[#b7b3ae] hover:text-[#f3f2f1] rounded-lg transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -166,48 +173,63 @@ export default function NotificationBell() {
           </div>
 
           {/* Tab Kategori / Ringkasan Angka */}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-zinc-950/70 border-b border-slate-100 dark:border-zinc-800 text-xs">
-            <Link
-              href="/tagihan"
-              onClick={() => setIsOpen(false)}
-              className="p-2 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-800 flex flex-col items-center justify-center hover:border-amber-300 dark:hover:border-amber-700 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 shadow-sm transition-all"
-            >
-              <span className="text-slate-500 dark:text-zinc-400 text-xs font-medium">BAYAR PENDING</span>
-              <span className="text-base font-bold text-amber-700 dark:text-amber-400 mt-0.5">{counts.pembayaran}</span>
-            </Link>
-            <Link
-              href="/pelanggan"
-              onClick={() => setIsOpen(false)}
-              className="p-2 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-800 flex flex-col items-center justify-center hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 shadow-sm transition-all"
-            >
-              <span className="text-slate-500 dark:text-zinc-400 text-xs font-medium">CALON WARGA</span>
-              <span className="text-base font-bold text-blue-600 dark:text-blue-400 mt-0.5">{counts.pendaftaran}</span>
-            </Link>
-            <Link
-              href="/komplain"
-              onClick={() => setIsOpen(false)}
-              className="p-2 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-800 flex flex-col items-center justify-center hover:border-rose-300 dark:hover:border-rose-700 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 shadow-sm transition-all"
-            >
-              <span className="text-slate-500 dark:text-zinc-400 text-xs font-medium">KOMPLAIN BARU</span>
-              <span className="text-base font-bold text-rose-600 dark:text-rose-400 mt-0.5">{counts.komplain}</span>
-            </Link>
+          <div className={`grid gap-2 p-3 bg-[var(--em-well)] border-b border-[var(--em-line)] text-xs ${isCore ? "grid-cols-1" : isPetugas ? "grid-cols-2" : "grid-cols-3"}`}>
+            {isCore ? (
+              <Link
+                href="/tenants"
+                onClick={() => setIsOpen(false)}
+                className="p-2 bg-[var(--em-card)] rounded-xl border border-[var(--em-line)] flex items-center justify-between px-3 hover:border-[var(--em-accent-text)] transition-all"
+              >
+                <span className="text-[var(--em-muted)] text-[11px] font-medium">Pendaftaran Mitra Baru</span>
+                <span className="text-base font-bold text-[var(--em-accent-text)] tabular-nums">{totalCount}</span>
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/tagihan"
+                  onClick={() => setIsOpen(false)}
+                  className="p-2 bg-[var(--em-card)] rounded-xl border border-[var(--em-line)] flex flex-col items-center justify-center hover:border-[var(--em-warn)] transition-all"
+                >
+                  <span className="text-[var(--em-muted)] text-[11px] font-medium">Bayar Pending</span>
+                  <span className="text-base font-bold text-[var(--em-warn)] mt-0.5 tabular-nums">{counts.pembayaran}</span>
+                </Link>
+                {!isPetugas && (
+                  <Link
+                    href="/pelanggan?status=calon"
+                    onClick={() => setIsOpen(false)}
+                    className="p-2 bg-[var(--em-card)] rounded-xl border border-[var(--em-line)] flex flex-col items-center justify-center hover:border-[var(--em-info)] transition-all"
+                  >
+                    <span className="text-[var(--em-muted)] text-[11px] font-medium">Calon Warga</span>
+                    <span className="text-base font-bold text-[var(--em-info)] mt-0.5 tabular-nums">{counts.pendaftaran}</span>
+                  </Link>
+                )}
+                <Link
+                  href="/komplain"
+                  onClick={() => setIsOpen(false)}
+                  className="p-2 bg-[var(--em-card)] rounded-xl border border-[var(--em-line)] flex flex-col items-center justify-center hover:border-[var(--em-bad)] transition-all"
+                >
+                  <span className="text-[var(--em-muted)] text-[11px] font-medium">Komplain Baru</span>
+                  <span className="text-base font-bold text-[var(--em-bad)] mt-0.5 tabular-nums">{counts.komplain}</span>
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Daftar Notifikasi */}
-          <div className="overflow-y-auto flex-1 divide-y divide-slate-100 dark:divide-zinc-800">
+          <div className="overflow-y-auto flex-1 divide-y divide-[var(--em-line)]">
             {loading ? (
-              <div className="p-8 text-center text-xs font-medium text-slate-500 dark:text-zinc-400 flex flex-col items-center gap-2">
-                <RefreshCw className="w-5 h-5 animate-spin text-emerald-700 dark:text-emerald-400" />
+              <div className="p-8 text-center text-xs font-medium text-[var(--em-muted)] flex flex-col items-center gap-2">
+                <RefreshCw className="w-5 h-5 animate-spin text-[var(--em-accent-text)]" />
                 Memuat notifikasi...
               </div>
             ) : items.length === 0 ? (
               <div className="p-8 text-center flex flex-col items-center gap-3">
-                <div className="w-11 h-11 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
+                <div className="w-11 h-11 rounded-full bg-[var(--em-good-soft)] border border-[var(--em-line)] flex items-center justify-center text-[var(--em-good)]">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="font-bold text-sm text-slate-900 dark:text-zinc-100">Semua Tugas Beres!</p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  <p className="font-bold text-sm text-[var(--em-ink)]">Semua Tugas Beres!</p>
+                  <p className="text-xs text-[var(--em-muted)] mt-0.5">
                     Tidak ada pembayaran pending, pendaftaran baru, atau komplain tertunda.
                   </p>
                 </div>
@@ -216,31 +238,31 @@ export default function NotificationBell() {
               items.map((item) => (
                 <Link
                   key={item.id}
-                  href={item.link}
+                  href={isCore ? "/tenants" : isPetugas && item.link.startsWith("/pelanggan") ? "/survei" : item.link}
                   onClick={() => setIsOpen(false)}
-                  className="p-3.5 block hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors group"
+                  className="p-3.5 block hover:bg-[var(--em-well)] transition-colors group"
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
                     <span
-                      className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         item.category === "pembayaran"
-                          ? "bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300"
+                          ? "bg-[var(--em-warn-soft)] text-[var(--em-warn)]"
                           : item.category === "pendaftaran"
-                          ? "bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300"
-                          : "bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300"
+                          ? "bg-[var(--em-info-soft)] text-[var(--em-info)]"
+                          : "bg-[var(--em-bad-soft)] text-[var(--em-bad)]"
                       }`}
                     >
                       {item.badge}
                     </span>
-                    <span className="text-xs text-slate-400 dark:text-zinc-500">
+                    <span className="text-xs text-[var(--em-muted)]">
                       {waktuLalu(item.time)}
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[var(--em-ink)] group-hover:text-[var(--em-accent-text)] transition-colors flex items-center justify-between">
                     {item.title}
-                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 text-slate-400 dark:text-zinc-500 transition-opacity" />
+                    <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 text-[var(--em-muted)] transition-opacity" />
                   </h4>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400 font-normal line-clamp-2 mt-0.5">
+                  <p className="text-xs text-[var(--em-muted)] font-normal line-clamp-2 mt-0.5">
                     {item.desc}
                   </p>
                 </Link>
@@ -249,15 +271,15 @@ export default function NotificationBell() {
           </div>
 
           {/* Footer Panel */}
-          <div className="p-3 bg-slate-50 dark:bg-zinc-950 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-xs">
+          <div className="p-3 bg-[var(--em-well)] border-t border-[var(--em-line)] flex items-center justify-between text-xs">
             <Link
-              href="/notifikasi"
+              href={isCore ? "/tenants" : isPetugas ? "/komplain" : "/notifikasi"}
               onClick={() => setIsOpen(false)}
-              className="hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold transition-colors"
+              className="hover:underline flex items-center gap-1.5 text-[var(--em-accent-text)] font-semibold transition-colors"
             >
-              📢 Buka Pusat Pesan &amp; Blast WA →
+              {isCore ? "Kelola Mitra & Pendaftar →" : isPetugas ? "Lihat Daftar Komplain →" : "Buka Pusat Pesan & Blast WA →"}
             </Link>
-            <span className="text-slate-400 dark:text-zinc-500 text-xs">Auto-refresh: 30s</span>
+            <span className="text-[var(--em-muted)] text-xs">Auto-refresh: 30s</span>
           </div>
         </div>
       )}

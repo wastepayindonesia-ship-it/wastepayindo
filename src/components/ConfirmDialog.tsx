@@ -45,7 +45,12 @@ export default function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150 overflow-y-auto"
+    >
       <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-6 text-center space-y-4 text-slate-900 dark:text-zinc-100">
         {/* Icon */}
         <div
@@ -67,7 +72,7 @@ export default function ConfirmDialog({
         </div>
 
         <div>
-          <h3 className="font-extrabold text-base text-slate-900 dark:text-zinc-100 tracking-tight">{title}</h3>
+          <h3 id="confirm-dialog-title" className="font-extrabold text-base text-slate-900 dark:text-zinc-100 tracking-tight">{title}</h3>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{message}</p>
         </div>
 

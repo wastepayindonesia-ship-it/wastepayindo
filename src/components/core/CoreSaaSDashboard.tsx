@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { toast } from "@/components/Toast";
+import type { PlatformFeeSummary } from "@/lib/fee-dashboard";
 import {
   Building2,
   Database,
@@ -45,6 +47,7 @@ export interface CoreStatsData {
   reduksiKarbonTon?: number;
   tenantsList: any[];
   recentRegistrations: any[];
+  platformFee?: PlatformFeeSummary;
 }
 
 export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
@@ -68,16 +71,20 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
         setRegistrations((prev) =>
           prev.map((r) => (r.id === id ? { ...r, status: newStatus } : r))
         );
+        toast("Status pengajuan mitra diperbarui.", "success");
+      } else {
+        toast(data.error || "Gagal memperbarui status mitra.", "error");
       }
     } catch (err) {
       console.error("Gagal update status mitra:", err);
+      toast("Terjadi kesalahan jaringan saat memperbarui status mitra.", "error");
     } finally {
       setUpdatingId(null);
     }
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Scope Isolation Notice */}
       {showNotice && (
         <div className="flex items-start justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 backdrop-blur-sm animate-in fade-in slide-in-from-top-2 duration-300">
@@ -87,19 +94,10 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
             </div>
             <div className="text-xs space-y-1">
               <p className="font-bold text-sm">
-                Domain Core SaaS Diisolasi dari Halaman Operasional Mikro
+                Portal Pusat WastePay Diisolasi dari Halaman Operasional Mitra
               </p>
               <p className="text-slate-600 dark:text-amber-300/80 leading-relaxed">
-                Halaman operasional yang Anda tuju (seperti data warga, tagihan iuran, biaya operasional truk, dan rute) dikelola melalui portal domain masing-masing tenant (misal:{" "}
-                <a
-                  href="https://upsheru.com/dashboard"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold underline hover:text-amber-800 dark:hover:text-amber-100"
-                >
-                  upsheru.com
-                </a>
-                ). Domain <strong>o2whero.com</strong> didedikasikan murni untuk <em>Platform Control Hub</em> & Manajemen Multi-Tenant.
+                Akun Superadmin pusat hanya melihat ringkasan platform, perhitungan fee komisi, dan kuota kecamatan. Data operasional harian dikelola oleh akun masing-masing mitra.
               </p>
             </div>
           </div>
@@ -117,36 +115,34 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-              <span>O2W HERO Multi-Tenant Control Hub</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span>WastePay Platform Pusat Kota Depok</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Pusat Kendali Ekosistem Pengelolaan Sampah
+              Pusat Kendali Kemitraan &amp; Fee WastePay
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-              Memantau seluruh mitra pengelola (TPS 3R, Bank Sampah, DLH), permohonan onboarding kemitraan, dan isolasi database multi-tenant secara terpadu.
+              Pantau kuota 1–5 mitra per kecamatan se-Kota Depok (Rp 0/bulan), rincian komisi 10% pelanggan WastePay vs 5% konsumen mitra, dan arus pencairan mitra.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/tenants"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold shadow-lg shadow-sky-600/30 transition-all hover:scale-[1.02]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-lg shadow-emerald-700/30 transition-all hover:scale-[1.02]"
             >
               <Plus className="w-4 h-4" />
-              <span>Kelola Mitra & DB</span>
+              <span>Kelola Mitra Depok</span>
             </Link>
-            <a
-              href="https://o2whero.com"
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href="/"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-sm font-medium transition-all"
             >
-              <Globe className="w-4 h-4 text-sky-400" />
-              <span>Portal Publik O2W</span>
+              <Globe className="w-4 h-4 text-emerald-400" />
+              <span>Portal Publik WastePay</span>
               <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -245,22 +241,22 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
 
       {/* SaaS Finansial Platform & ESG Impact Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: MRR Platform SaaS */}
+        {/* Metric 1: Total Fee WastePay Bulan Ini (10% + 5%, Rp 0/bln) */}
         <div className="bg-gradient-to-br from-emerald-950/30 via-slate-900 to-slate-900 border border-emerald-800/40 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
               <DollarSign className="w-4 h-4" />
-              <span>MRR Platform SaaS</span>
+              <span>Pendapatan Fee WastePay</span>
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-              Subscription
+              Rp 0 / Bln
             </span>
           </div>
           <div className="text-2xl font-black text-white">
-            Rp {(stats.mrrEstimasi || 0).toLocaleString("id-ID")}
+            Rp {(stats.platformFee?.totalFeeWastePay || 0).toLocaleString("id-ID")}
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Recurring bulanan ({stats.activeTenants} mitra aktif)
+            10% WastePay (Rp {(stats.platformFee?.tierWastepay.feeWastePay || 0).toLocaleString("id-ID")}) + 5% Mitra (Rp {(stats.platformFee?.tierMitra.feeWastePay || 0).toLocaleString("id-ID")})
           </p>
         </div>
 
@@ -322,6 +318,106 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
         </div>
       </div>
 
+      {/* Perhitungan Fee 10% vs 5% & Peta Kuota 11 Kecamatan Kota Depok (Min 1 - Maks 5 Mitra) */}
+      {stats.platformFee && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Breakdown Fee Platform Bulan Ini */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Perhitungan Fee Platform Bulan Ini
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Biaya bulanan mitra Rp 0 · Bagi hasil otomatis per sumber konsumen
+              </p>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50 space-y-1">
+                <div className="flex items-center justify-between font-bold text-sky-900 dark:text-sky-200">
+                  <span>Pelanggan dari WastePay (10%)</span>
+                  <span>{stats.platformFee.tierWastepay.txCount} tx</span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-zinc-300">
+                  <span>Bruto: Rp {stats.platformFee.tierWastepay.grossTarif.toLocaleString("id-ID")}</span>
+                  <span className="font-mono font-bold text-sky-700 dark:text-sky-300">
+                    Fee: Rp {stats.platformFee.tierWastepay.feeWastePay.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 space-y-1">
+                <div className="flex items-center justify-between font-bold text-emerald-900 dark:text-emerald-200">
+                  <span>Konsumen Bawaan Mitra (5%)</span>
+                  <span>{stats.platformFee.tierMitra.txCount} tx</span>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-zinc-300">
+                  <span>Bruto: Rp {stats.platformFee.tierMitra.grossTarif.toLocaleString("id-ID")}</span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                    Fee: Rp {stats.platformFee.tierMitra.feeWastePay.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-100 dark:bg-zinc-800/70 flex items-center justify-between font-bold">
+                <span className="text-slate-700 dark:text-zinc-200">Total Hak Bersih Mitra</span>
+                <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                  Rp {stats.platformFee.totalHakMitra.toLocaleString("id-ID")}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Grid 11 Kecamatan Depok (Min 1 - Max 5 Mitra) */}
+          <div className="lg:col-span-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Kuota Kemitraan Kota Depok ({stats.platformFee.depokKecamatans.length} Kecamatan)
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Target per kecamatan: Minimal 1 mitra · Maksimal 5 mitra aktif
+                </p>
+              </div>
+              <Link href="/tenants" className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
+                Atur Alokasi →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              {stats.platformFee.depokKecamatans.map((kec) => (
+                <div
+                  key={kec.kecamatan}
+                  className="p-3 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950/60 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                      {kec.kecamatan}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                        kec.status === "BLANK_SPOT"
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                          : kec.status === "PENUH"
+                          ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      }`}
+                    >
+                      {kec.occupiedSlots}/{kec.maxMitra}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    {kec.status === "BLANK_SPOT"
+                      ? "Butuh min. 1 mitra"
+                      : kec.status === "PENUH"
+                      ? `Penuh${kec.waitlistCount > 0 ? ` (${kec.waitlistCount} antre)` : ""}`
+                      : `Sisa ${kec.remainingSlots} slot`}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content Grid: Mitra List & Registrations */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column (2 Cols): Mitra Aktif */}
@@ -329,8 +425,8 @@ export default function CoreSaaSDashboard({ stats }: { stats: CoreStatsData }) {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-sky-600 dark:text-sky-400" />
-                <span>Mitra Pengelola Aktif dalam Jaringan O2W</span>
+                <Building2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+                <span>Mitra Jasa Angkut Aktif di WastePay</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
                 Setiap mitra beroperasi di domain dan database mandiri

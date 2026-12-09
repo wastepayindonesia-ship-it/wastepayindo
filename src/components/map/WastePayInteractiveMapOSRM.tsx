@@ -115,7 +115,7 @@ export interface WastePayInteractiveMapOSRMProps {
   className?: string;
 }
 
-// Titik Pusat Kota Depok (UPS HERU / Balai Kota Depok)
+// Titik fallback koordinat awal peta jika GPS / pin pelanggan belum dimuat
 const PUSAT_DEPOK: [number, number] = [-6.424838, 106.832667];
 
 /**
@@ -331,13 +331,13 @@ function MapZoomListener({ onZoomChange }: { onZoomChange: (zoom: number) => voi
 }
 
 /** Controller Peta untuk Pusatkan Lokasi */
-function MapRecenter({ center }: { center?: [number, number] | null }) {
+function MapRecenter({ center, zoom }: { center?: [number, number] | null; zoom?: number }) {
   const map = useMap();
   useEffect(() => {
     if (center && center[0] && center[1]) {
-      map.flyTo(center, Math.max(map.getZoom(), 16), { duration: 0.8 });
+      map.flyTo(center, zoom ?? Math.max(map.getZoom(), 16), { duration: 0.7 });
     }
-  }, [center, map]);
+  }, [center, zoom, map]);
   return null;
 }
 
@@ -368,6 +368,7 @@ export default function WastePayInteractiveMapOSRM({
 
   // State Pelanggan Terpilih & Lazy-Load Foto Rumah (Commit bef5ea9)
   const [selectedPin, setSelectedPin] = useState<MapCustomerPin | null>(null);
+  const [clusterFocus, setClusterFocus] = useState<{ lat: number; lng: number; seq: number } | null>(null);
   const [lazyLoadedPhotoUrl, setLazyLoadedPhotoUrl] = useState<string | null>(null);
   const [isLoadingPhoto, setIsLoadingPhoto] = useState(false);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -698,7 +699,7 @@ export default function WastePayInteractiveMapOSRM({
 
   return (
     <div
-      className={`relative w-full h-[calc(100dvh-116px)] md:h-full bg-slate-900 overflow-hidden select-none touch-none ${className}`}
+      className={`relative w-full h-full bg-slate-900 overflow-hidden select-none touch-none ${className}`}
     >
       {/* =====================================================================
           1. FLOATING TOP FILTER PILLS & ZONA SELECTOR (Ergonomis & Hemat Ruang)
@@ -804,6 +805,9 @@ export default function WastePayInteractiveMapOSRM({
         {selectedPin && (
           <MapRecenter center={getPinCoords(selectedPin)} />
         )}
+        {!selectedPin && clusterFocus && (
+          <MapRecenter center={[clusterFocus.lat, clusterFocus.lng]} zoom={15} />
+        )}
 
         <TileLayer
           url={tileConfig.url}
@@ -870,6 +874,7 @@ export default function WastePayInteractiveMapOSRM({
               eventHandlers={{
                 click: () => {
                   setSelectedZona(cluster.name);
+                  setClusterFocus((prev) => ({ lat: cluster.lat, lng: cluster.lng, seq: (prev?.seq || 0) + 1 }));
                   setZoomLevel(15);
                 },
               }}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { getBrandConfig } from "@/lib/brand";
 import {
   User,
   Phone,
@@ -59,9 +60,9 @@ type Koordinator = {
 export default function FormDaftar({
   initialReferal = "",
   isPetugas = false,
-  brandName = "UPS HERU",
-  city = "Kota Depok",
-  whatsappDigits = "6281400782617",
+  brandName,
+  city,
+  whatsappDigits,
 }: {
   initialReferal?: string;
   isPetugas?: boolean;
@@ -69,6 +70,10 @@ export default function FormDaftar({
   city?: string;
   whatsappDigits?: string;
 }) {
+  const defaultBrand = getBrandConfig();
+  brandName = brandName ?? defaultBrand.name;
+  city = city ?? defaultBrand.city;
+  whatsappDigits = whatsappDigits ?? (defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617");
   // Mode Pendaftaran: "baru" vs "lama"
   const [modePendaftar, setModePendaftar] = useState<"baru" | "lama">("baru");
 
@@ -151,7 +156,12 @@ export default function FormDaftar({
 
   const [status, setStatus] = useState<"idle" | "kirim" | "ok" | "gagal">("idle");
   const [pesan, setPesan] = useState("");
-  const [hasil, setHasil] = useState<{ kodePelanggan: string; namaPelanggan: string; isUpdate?: boolean } | null>(null);
+  const [hasil, setHasil] = useState<{
+    kodePelanggan: string;
+    namaPelanggan: string;
+    isUpdate?: boolean;
+    noInvoice?: string | null;
+  } | null>(null);
 
   // Sync Referral from URL query param
   useEffect(() => {
@@ -251,7 +261,7 @@ export default function FormDaftar({
         }
       })
       .catch(() => setOpsi({ wilayah: [], paket: [], kategoriTarif: [], zonas: [], petugas: [], rute: [], koordinator: [] }));
-  }, [kelurahan]);
+  }, []);
 
   const kelurahanList = opsi?.wilayah.find((w) => w.kecamatan === kecamatan)?.kelurahan ?? [];
   const tarifKategori = opsi?.kategoriTarif.find((k) => k.kategori === kategori);
@@ -259,6 +269,38 @@ export default function FormDaftar({
     if (!kelurahan) return true;
     return !k.kelurahan || k.kelurahan.toLowerCase() === kelurahan.toLowerCase();
   });
+
+  // Live WA check
+  const handleCekNomor = useCallback(async (overrideTelp?: string) => {
+    const targetTelp = overrideTelp || noTelepon;
+    const clean = targetTelp.replace(/[^\d+]/g, "");
+    if (!clean || clean.length < 9) {
+      setCekWaPesan({ text: "Masukkan nomor telepon minimal 9 digit.", terdaftar: false });
+      return false;
+    }
+    setCekWaLoading(true);
+    try {
+      const res = await fetch(`/api/publik/cek-nomor?telp=${encodeURIComponent(targetTelp)}&mode=${modePendaftar}`);
+      const data = await res.json();
+      if (res.ok) {
+        setCekWaPesan({
+          text: data.pesan,
+          terdaftar: data.terdaftar,
+          waAktif: data.waAktif,
+          formatValid: data.formatValid,
+        });
+        return !data.terdaftar && (data.waAktif !== false);
+      } else {
+        setCekWaPesan({ text: data.error || "Gagal memeriksa nomor.", terdaftar: false });
+        return false;
+      }
+    } catch {
+      setCekWaPesan({ text: "Koneksi bermasalah saat mengecek nomor.", terdaftar: false, waAktif: true });
+      return true;
+    } finally {
+      setCekWaLoading(false);
+    }
+  }, [noTelepon, modePendaftar]);
 
   // Debounced auto-check WhatsApp for Pelanggan Baru
   useEffect(() => {
@@ -271,7 +313,7 @@ export default function FormDaftar({
       }, 600);
       return () => clearTimeout(timer);
     }
-  }, [noTelepon, modePendaftar]);
+  }, [noTelepon, modePendaftar, handleCekNomor]);
 
   // Reverse Geocoding helper (Auto-fill Kecamatan, Kelurahan & Alamat dari Titik GPS)
   async function handleReverseGeocode(lat: number, lng: number) {
@@ -387,38 +429,6 @@ export default function FormDaftar({
     }
   }
 
-  // Live WA check
-  async function handleCekNomor(overrideTelp?: string) {
-    const targetTelp = overrideTelp || noTelepon;
-    const clean = targetTelp.replace(/[^\d+]/g, "");
-    if (!clean || clean.length < 9) {
-      setCekWaPesan({ text: "Masukkan nomor telepon minimal 9 digit.", terdaftar: false });
-      return false;
-    }
-    setCekWaLoading(true);
-    try {
-      const res = await fetch(`/api/publik/cek-nomor?telp=${encodeURIComponent(targetTelp)}&mode=${modePendaftar}`);
-      const data = await res.json();
-      if (res.ok) {
-        setCekWaPesan({
-          text: data.pesan,
-          terdaftar: data.terdaftar,
-          waAktif: data.waAktif,
-          formatValid: data.formatValid,
-        });
-        return !data.terdaftar && (data.waAktif !== false);
-      } else {
-        setCekWaPesan({ text: data.error || "Gagal memeriksa nomor.", terdaftar: false });
-        return false;
-      }
-    } catch {
-      setCekWaPesan({ text: "Koneksi bermasalah saat mengecek nomor.", terdaftar: false, waAktif: true });
-      return true;
-    } finally {
-      setCekWaLoading(false);
-    }
-  }
-
   // GPS handler
   async function getGps() {
     if (!navigator.geolocation) {
@@ -511,25 +521,8 @@ export default function FormDaftar({
       return;
     }
 
-    if (modePendaftar === "baru") {
-      if (cekWaPesan?.terdaftar) {
-        setPesan("Nomor WhatsApp ini sudah terdaftar. Silakan pilih tab 'Pelanggan Lama' untuk memperbarui titik rumah.");
-        return;
-      }
-      if (cekWaPesan && cekWaPesan.waAktif === false) {
-        setPesan("Nomor WhatsApp ini tidak terdeteksi aktif di WhatsApp. Pastikan nomor benar agar menerima ID & jadwal.");
-        return;
-      }
-    }
-
-    // Validasi Wajib Titik Koordinat GPS Penjemputan
-    const hasGps = Boolean(gpsData && gpsData.lat && gpsData.lng && (gpsData.lat !== 0 || gpsData.lng !== 0));
-    if (!hasGps && (modePendaftar === "baru" || !dataPelangganLama?.latitude)) {
-      setPesan("Titik koordinat GPS penjemputan wajib ditentukan agar armada pickup dapat menjangkau titik sampah rumah Anda.");
-      if (typeof document !== "undefined") {
-        const el = document.getElementById("section-titik-kordinat");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+    if (modePendaftar === "baru" && cekWaPesan?.terdaftar) {
+      setPesan("Nomor WhatsApp ini sudah terdaftar. Silakan pilih tab 'Pelanggan Lama' untuk memperbarui titik rumah.");
       return;
     }
 
@@ -542,13 +535,10 @@ export default function FormDaftar({
       return;
     }
 
-    // Validasi Wajib Foto Depan Rumah
-    if (!fotoRumah || fotoRumah.trim().length === 0) {
-      setPesan("Foto depan rumah atau pagar tempat sampah wajib diambil/diunggah agar armada tidak salah lokasi.");
-      if (typeof document !== "undefined") {
-        const el = document.getElementById("section-foto-rumah");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+    // Jika pelanggan lama yang memang belum punya titik/foto di DB sama sekali, minta minimal titik atau foto
+    const hasGps = Boolean(gpsData && gpsData.lat && gpsData.lng && (gpsData.lat !== 0 || gpsData.lng !== 0));
+    if (modePendaftar === "lama" && !hasGps && !dataPelangganLama?.latitude) {
+      setPesan("Silakan tandai titik GPS penjemputan terlebih dahulu untuk memperbarui lokasi rumah.");
       return;
     }
 
@@ -557,10 +547,10 @@ export default function FormDaftar({
       return;
     }
 
-    const finalLat = gpsData?.lat ?? (dataPelangganLama?.latitude ?? -6.424838);
-    const finalLng = gpsData?.lng ?? (dataPelangganLama?.longitude ?? 106.832667);
+    const finalLat = gpsData?.lat ?? dataPelangganLama?.latitude ?? undefined;
+    const finalLng = gpsData?.lng ?? dataPelangganLama?.longitude ?? undefined;
     const finalSumber = gpsData ? (koordinatSumber || "gps_perangkat") : "perkiraan_wilayah";
-    const finalAkurasi = gpsData?.acc ?? 10;
+    const finalAkurasi = gpsData?.acc ?? (hasGps ? 10 : 500);
 
     setStatus("kirim");
     setPesan("");
@@ -605,6 +595,7 @@ export default function FormDaftar({
           kodePelanggan: data.kodePelanggan || noTelepon,
           namaPelanggan: data.namaPelanggan || nama,
           isUpdate: Boolean(data.isUpdate),
+          noInvoice: data.noInvoice || null,
         });
         setStatus("ok");
         if (typeof window !== "undefined") {
@@ -672,10 +663,18 @@ export default function FormDaftar({
 
         <div className="max-w-md mx-auto pt-2 space-y-3">
           <Link
-            href="/bayar"
+            href={
+              hasil.noInvoice
+                ? `/bayar-tagihan?invoice=${encodeURIComponent(hasil.noInvoice)}`
+                : `/bayar?kode=${encodeURIComponent(hasil.kodePelanggan)}`
+            }
             className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold py-3.5 px-6 rounded-2xl shadow-lg shadow-emerald-700/20 flex items-center justify-center gap-2 text-sm sm:text-base transition-all active:scale-[0.98]"
           >
-            <span>Cek Status Layanan &amp; Tagihan</span>
+            <span>
+              {hasil.noInvoice
+                ? "Bayar Tagihan Perdana Sekarang"
+                : "Cek Status Layanan & Tagihan"}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </Link>
 
@@ -765,7 +764,7 @@ export default function FormDaftar({
 
           {/* ── INFO KETENTUAN LAYANAN RINGKAS ── */}
           <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-300">
-            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <Info className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="leading-snug font-medium">
               <span className="font-bold">Info Layanan:</span> Pembayaran iuran dilakukan di awal periode setelah verifikasi rute. Armada langsung dijadwalkan begitu tagihan perdana lunas.
             </p>
@@ -817,7 +816,7 @@ export default function FormDaftar({
             <div className="mt-3 p-3.5 rounded-xl bg-white dark:bg-zinc-800 border border-sky-300 dark:border-sky-700 shadow-sm flex items-center justify-between gap-3 flex-wrap">
               <div className="space-y-0.5">
                 <p className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                   <span>{dataPelangganLama.nama}</span>
                   <span className="font-mono text-xs text-slate-500 font-normal">({dataPelangganLama.kodePelanggan})</span>
                 </p>
@@ -907,9 +906,9 @@ export default function FormDaftar({
                 {cekWaPesan.waAktif === false ? (
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 ) : cekWaPesan.terdaftar ? (
-                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-700" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
                 )}
                 <span>{cekWaPesan.text}</span>
               </div>
@@ -1110,7 +1109,7 @@ export default function FormDaftar({
               }}
               className="w-full border border-slate-200 dark:border-zinc-700 rounded-xl font-bold flex items-center justify-center gap-2 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 shadow-sm transition-all min-h-[40px] py-2 px-3 text-xs active:scale-95 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
               <span>{bukaPeta ? "Sembunyikan Peta" : "🗺️ Buka / Geser Titik di Peta"}</span>
             </button>
           </div>
@@ -1128,7 +1127,7 @@ export default function FormDaftar({
           {gpsData && (
             <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 min-w-0">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span className="font-bold text-emerald-900 dark:text-emerald-200 truncate">
                   Lokasi Terkunci: {gpsData.lat.toFixed(5)}, {gpsData.lng.toFixed(5)}
                 </span>
@@ -1332,7 +1331,7 @@ export default function FormDaftar({
             <label className="text-xs sm:text-sm font-bold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
               <Camera className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span>
-                Foto Pagar / Depan Rumah <span className="text-rose-500 font-black">* (Wajib)</span>
+                Foto Pagar / Depan Rumah <span className="text-slate-500 dark:text-zinc-400 font-semibold">(Opsional, Disarankan)</span>
               </span>
             </label>
             <span
@@ -1342,7 +1341,7 @@ export default function FormDaftar({
                   : "text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950 border-amber-300 dark:border-amber-700"
               }`}
             >
-              {fotoRumah ? "✓ Terlampir" : "Wajib"}
+              {fotoRumah ? "✓ Terlampir" : "Disarankan"}
             </span>
           </div>
 
@@ -1433,7 +1432,7 @@ export default function FormDaftar({
                 </button>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-snug flex items-center gap-1.5 pt-0.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
                 <span>Foto depan rumah atau pagar tempat sampah untuk verifikasi armada.</span>
               </p>
             </div>
@@ -1479,7 +1478,7 @@ export default function FormDaftar({
       <div className="pt-2 space-y-3">
         <button
           type="submit"
-          disabled={status === "kirim" || (modePendaftar === "baru" && cekWaPesan?.waAktif === false)}
+          disabled={status === "kirim"}
           className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold px-6 py-4 rounded-2xl shadow-xl shadow-emerald-700/20 transition-all flex items-center justify-center gap-2 text-sm sm:text-base min-h-[52px] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
         >
           {status === "kirim" ? (
@@ -1503,7 +1502,7 @@ export default function FormDaftar({
         {!isPetugas && modePendaftar === "baru" && (
           <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-200/80 dark:border-zinc-700/60 p-3 text-xs text-slate-600 dark:text-zinc-400 space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-zinc-200">
-              <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <CreditCard className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>Ketentuan Sistem Bayar Dulu Baru Angkut</span>
             </div>
             <p className="leading-relaxed">
@@ -1521,7 +1520,7 @@ export default function FormDaftar({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-emerald-700 dark:text-zinc-400 dark:hover:text-emerald-400 font-medium transition-colors py-1"
             >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               <span>Butuh bantuan pendaftaran? Chat WhatsApp CS {brandName}</span>
             </a>
           </div>

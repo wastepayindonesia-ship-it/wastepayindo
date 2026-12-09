@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { cariRtTerdekat } from "@/lib/geo";
 import type { PelangganPeta, KomplainPeta } from "./PetaMap";
 import type { PetugasPeta, KendaraanPeta, TransitPeta } from "./MapView";
+import { getBrandConfig } from "@/lib/brand";
 
 // Peta Leaflet butuh browser (window). Load client-side saja.
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -43,6 +44,38 @@ type Props = {
   };
 };
 
+function TvClock() {
+  const [sekarang, setSekarang] = useState(() => new Date());
+
+  useEffect(() => {
+    const t = setInterval(() => setSekarang(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const jam = sekarang.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const tanggal = sekarang.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+
+  return (
+    <div className="bg-slate-950/85 rounded-2xl border border-white/15 px-5 py-3.5 backdrop-blur-md shadow-2xl text-right">
+      <div className="font-extrabold text-white text-2xl sm:text-3xl leading-none tabular-nums">
+        {jam}
+      </div>
+      <div className="text-xs font-medium text-white/70 uppercase tracking-wider mt-1">
+        {tanggal}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Layar TV / wallboard — peta fullscreen tanpa sidebar & panel.
  * Menampilkan seluruh pelanggan + realtime (petugas, kendaraan, lapak,
@@ -54,7 +87,6 @@ export default function TvMap({ pelanggan, token, tenant }: Props) {
   const [transit, setTransit] = useState<TransitPeta[]>([]);
   const [komplain, setKomplain] = useState<KomplainMentah[]>([]);
   const [lastRefresh, setLastRefresh] = useState<number | null>(null);
-  const [sekarang, setSekarang] = useState(() => new Date());
 
   const ambilData = useCallback(async () => {
     try {
@@ -75,18 +107,15 @@ export default function TvMap({ pelanggan, token, tenant }: Props) {
 
   useEffect(() => {
     const t0 = setTimeout(() => ambilData(), 0);
-    const t = setInterval(() => ambilData(), 10000);
+    const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      ambilData();
+    }, 10000);
     return () => {
       clearTimeout(t0);
       clearInterval(t);
     };
   }, [ambilData]);
-
-  // Jam realtime untuk header layar besar
-  useEffect(() => {
-    const t = setInterval(() => setSekarang(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const komplainPosisi = useMemo<KomplainPeta[]>(
     () =>
@@ -114,18 +143,6 @@ export default function TvMap({ pelanggan, token, tenant }: Props) {
   const kendaraanOnline = kendaraan.filter((k) => isOnline(k.updatedAt)).length;
   const komplainBaru = komplain.filter((k) => k.status === "baru").length;
 
-  const jam = sekarang.toLocaleTimeString("id-ID", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-  const tanggal = sekarang.toLocaleDateString("id-ID", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  });
-
   return (
     <div className="relative w-screen h-[100dvh] bg-slate-950 overflow-hidden">
       <MapView
@@ -147,6 +164,7 @@ export default function TvMap({ pelanggan, token, tenant }: Props) {
         ruteTerpilih={null}
         invalidateKey={1}
         warnaStatus={WARNA_STATUS}
+        hideTileButtons
       />
 
       {/* ── Header overlay (layar besar) ── */}
@@ -159,18 +177,11 @@ export default function TvMap({ pelanggan, token, tenant }: Props) {
             </h1>
           </div>
           <p className="text-xs font-semibold text-emerald-400 mt-2 uppercase tracking-wider">
-            {tenant?.namaMitra || "UPS HERU"} · {tenant?.kota || "Kota Depok"} · LIVE MONITORING
+            {tenant?.namaMitra || getBrandConfig().name} · {tenant?.kota || getBrandConfig().city} · LIVE MONITORING
           </p>
         </div>
 
-        <div className="bg-slate-950/85 rounded-2xl border border-white/15 px-5 py-3.5 backdrop-blur-md shadow-2xl text-right">
-          <div className="font-extrabold text-white text-2xl sm:text-3xl leading-none tabular-nums">
-            {jam}
-          </div>
-          <div className="text-xs font-medium text-white/70 uppercase tracking-wider mt-1">
-            {tanggal}
-          </div>
-        </div>
+        <TvClock />
       </div>
 
       {/* ── Stats footer (layar besar) ── */}

@@ -60,22 +60,16 @@ export default function RevenueIntelligencePage() {
 
   const streams = [
     {
-      name: "Domain & Onboarding Setup Fee",
-      nominal: domainSetupFeeRev,
+      name: "Biaya Bulanan Mitra",
+      nominal: 0,
       color: "bg-indigo-500",
-      description: "Biaya aktivasi domain flat Rp 2.000.000 per tenant.",
+      description: "Rp 0/bulan & Rp 0 setup subdomain (Gratis seluruh mitra WastePay Depok).",
     },
     {
-      name: "SaaS Subscription (MRR)",
-      nominal: saasSubscriptionRev,
-      color: "bg-emerald-500",
-      description: "Pendapatan paket langganan aktif seluruh tenant di database.",
-    },
-    {
-      name: "Transaction Micro-Fee (Nominal + %)",
+      name: "Komisi Platform (10% WastePay / 5% Mitra)",
       nominal: transactionMicroFeeRev,
-      color: "bg-sky-500",
-      description: `Komisi platform dari ${fin.duitkuTxCount || 0} transaksi digital terverifikasi.`,
+      color: "bg-emerald-500",
+      description: `Bagi hasil komisi dari ${fin.duitkuTxCount || 0} transaksi terverifikasi di Virtual Ledger.`,
     },
     {
       name: "Marketplace Recycling Commission",
@@ -92,7 +86,7 @@ export default function RevenueIntelligencePage() {
   ];
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-emerald-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -128,7 +122,7 @@ export default function RevenueIntelligencePage() {
         <div className="space-y-1">
           <p className="font-bold text-sm">Pemisahan Ketat Dana Warga vs Pendapatan Platform</p>
           <p className="leading-relaxed opacity-90">
-            Sistem secara ketat memisahkan <strong>Gross Ecosystem GMV</strong> (uang iuran retribusi milik mitra), <strong>Biaya Gateway (Duitku)</strong>, dan <strong>Pendapatan Bersih O2W HERO</strong>.
+            Sistem secara ketat memisahkan <strong>Gross Ecosystem GMV</strong> (uang iuran retribusi milik mitra), <strong>Biaya Gateway (Duitku)</strong>, dan <strong>Komisi WastePay (10% WastePay / 5% Mitra)</strong>.
           </p>
         </div>
       </div>
@@ -139,7 +133,7 @@ export default function RevenueIntelligencePage() {
         <div className="bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-900 border border-emerald-700/50 rounded-2xl p-5 shadow-sm text-white">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Pendapatan Bersih O2W
+              Pendapatan Bersih Platform
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
               Omzet Riil
@@ -149,7 +143,7 @@ export default function RevenueIntelligencePage() {
             {loading ? "..." : `Rp ${totalNetO2WRev.toLocaleString("id-ID")}`}
           </div>
           <p className="text-xs text-slate-400 mt-2">
-            SaaS subscription + micro-fee riil
+            Komisi 10% WastePay &amp; 5% Mitra (Rp 0/bln)
           </p>
         </div>
 
@@ -212,7 +206,7 @@ export default function RevenueIntelligencePage() {
       <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm space-y-4">
         <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Layers className="w-5 h-5 text-emerald-700" />
-          <span>Komposisi Pendapatan O2W HERO</span>
+          <span>Komposisi Pendapatan WastePay</span>
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -246,7 +240,7 @@ export default function RevenueIntelligencePage() {
               <span>Mutasi Virtual Ledger & Escrow Pool Riil</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Pemisahan otomatis dana hak mitra dan komisi O2W HERO per transaksi di database
+              Pemisahan otomatis dana hak mitra dan komisi WastePay per transaksi di database
             </p>
           </div>
           <Link
@@ -264,13 +258,14 @@ export default function RevenueIntelligencePage() {
             <p className="text-xs mt-1">Mutasi otomatis tercatat ketika ada transaksi lunas di gateway Duitku atau penerbitan invoice.</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">Mitra & Keterangan</th>
                 <th className="px-6 py-4">Gross Transaksi</th>
                 <th className="px-6 py-4">Fee Gateway</th>
-                <th className="px-6 py-4">Fee O2W</th>
+                <th className="px-6 py-4">Fee WastePay</th>
                 <th className="px-6 py-4">Kas Bersih Mitra</th>
                 <th className="px-6 py-4">Waktu</th>
               </tr>
@@ -300,7 +295,8 @@ export default function RevenueIntelligencePage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

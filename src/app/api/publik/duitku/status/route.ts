@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getDuitkuTransactionStatus } from "@/lib/duitku";
+import { resolveTenantPaymentSettings } from "@/lib/duitku-tenant";
 import { syncDuitkuPayment } from "@/lib/duitku-sync";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { getTenantFromRequest } from "@/lib/tenant";
@@ -61,8 +62,12 @@ export async function GET(request: Request) {
   }
 
   const orderId = dt.orderId;
+  const paymentSettings =
+    tenantCtx.isValid && !tenantCtx.isCore
+      ? await resolveTenantPaymentSettings(tenantCtx.tenant)
+      : null;
 
-  const st = await getDuitkuTransactionStatus(orderId);
+  const st = await getDuitkuTransactionStatus(orderId, paymentSettings?.gatewayCreds);
   if (!st) {
     return NextResponse.json(
       { error: "Tidak dapat menghubungi Duitku. Coba lagi." },

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { formatRupiah } from "@/lib/utils";
 import CoordinatePicker from "@/components/CoordinatePicker";
 import GeotagPhoto from "@/components/GeotagPhoto";
@@ -57,8 +57,9 @@ function JudulSection({ kode, judul, desc }: { kode: string; judul: string; desc
   );
 }
 
-export default function DaftarPelangganPage() {
+function DaftarPelangganContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -128,6 +129,21 @@ export default function DaftarPelangganPage() {
     useCustomTarif && form.customTarif
       ? parseFloat(form.customTarif) || 0
       : paketTerpilih?.harga ?? tarifDefaultKategori;
+
+  useEffect(() => {
+    if (!searchParams) return;
+    const qNama = searchParams.get("nama")?.trim();
+    const qTelp = searchParams.get("telepon")?.trim();
+    const qAlamat = searchParams.get("alamat")?.trim();
+    if (qNama || qTelp || qAlamat) {
+      setForm((f) => ({
+        ...f,
+        nama: f.nama || qNama || "",
+        noTelepon: f.noTelepon || qTelp || "",
+        alamat: f.alamat || qAlamat || "",
+      }));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     async function fetchData() {
@@ -1144,5 +1160,13 @@ export default function DaftarPelangganPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function DaftarPelangganPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Memuat formulir registrasi...</div>}>
+      <DaftarPelangganContent />
+    </Suspense>
   );
 }

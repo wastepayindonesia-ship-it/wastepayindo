@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor, CapacitorHttp, registerPlugin } from "@capacitor/core";
 import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
+import { getBrandConfig } from "@/lib/brand";
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>(
   "BackgroundGeolocation"
@@ -80,7 +81,7 @@ export default function BackgroundTracker({ hideUi = false }: BackgroundTrackerP
       try {
         const id = await BackgroundGeolocation.addWatcher(
           {
-            backgroundTitle: "UPS HERU Lapangan",
+            backgroundTitle: `${getBrandConfig().shortName} Lapangan`,
             backgroundMessage: "GPS aktif untuk pemantauan armada",
             requestPermissions: true,
             distanceFilter: 50, // kirim ulang bila pindah ≥ 50 m (hemat baterai/data)

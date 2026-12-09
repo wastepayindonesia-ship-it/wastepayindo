@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requirePageTenantRole } from "@/lib/server-rbac";
+import { withTenantWhere } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import {
   getManifestPengangkutan,
@@ -29,8 +30,7 @@ export default async function SuratJalanPage({
 }: {
   searchParams: Promise<{ tanggal?: string; petugasId?: string; kendaraanId?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { session, host, tenantScope } = await requirePageTenantRole("petugas");
 
   const sp = await searchParams;
 
@@ -53,8 +53,8 @@ export default async function SuratJalanPage({
 
   // Petugas lapangan → paksa ke profilnya sendiri jika belum memilih armada
   if (session.role === "petugas" && !kendaraanId) {
-    const profil = await prisma.petugas.findUnique({
-      where: { userId: session.id },
+    const profil = await prisma.petugas.findFirst({
+      where: withTenantWhere({ userId: session.id, deletedAt: null }, tenantScope),
       select: { id: true },
     });
     if (!profil) redirect("/login");
@@ -62,11 +62,20 @@ export default async function SuratJalanPage({
   }
 
   const hari = namaHari(tanggal);
-  const tasks = await getManifestPengangkutan({ tanggal, kendaraanId, petugasId });
-  const headerPetugas = petugasId ? await getSuratJalanHeader(petugasId, hari) : null;
-  const headerArmada = kendaraanId ? await getSuratJalanHeaderArmada(kendaraanId, hari) : null;
+  const tasks = await getManifestPengangkutan({
+    tanggal,
+    kendaraanId,
+    petugasId,
+    tenantScope,
+  });
+  const headerPetugas = petugasId
+    ? await getSuratJalanHeader(petugasId, hari, tenantScope)
+    : null;
+  const headerArmada = kendaraanId
+    ? await getSuratJalanHeaderArmada(kendaraanId, hari, tenantScope)
+    : null;
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
   const kendaraan = headerPetugas?.kendaraan[0];
   const judulPetugas = headerArmada?.petugas?.nama
     ? headerArmada.petugas.nama

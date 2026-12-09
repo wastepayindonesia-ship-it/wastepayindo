@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getPengeluaranById, formatNoSlip } from "@/lib/slip";
 import { labelKategoriPengeluaran } from "@/lib/laporan";
 import TombolCetak from "@/components/TombolCetak";
@@ -16,16 +16,16 @@ export default async function PengeluaranCetakPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { host, tenantScope } = await requirePageTenantRole("admin");
 
   const id = parseInt((await params).id, 10);
   if (!Number.isInteger(id)) notFound();
 
-  const p = await getPengeluaranById(id);
+  const p = await getPengeluaranById(id, tenantScope);
   if (!p) notFound();
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
+  const initials = perusahaan.nama.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "O2W";
   const noSlip = formatNoSlip("pengeluaran", p.id);
 
   return (
@@ -43,7 +43,7 @@ export default async function PengeluaranCetakPage({
 
         <div className="slip-sheet">
           <div className="slip-head">
-            <div className="slip-logo-box">UPS</div>
+            <div className="slip-logo-box">{initials}</div>
             <div>
               <h1>{perusahaan.nama}</h1>
               <p>{perusahaan.alamat}</p>

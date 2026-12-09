@@ -7,6 +7,7 @@
  */
 import { duitkuChannelLabel } from "./duitku-channels";
 import { resolveTenantByHost } from "./tenant/config";
+import { getBrandConfig } from "./brand";
 
 /** Persen Pajak Daerah (default 0, bisa diatur di Pengaturan) */
 export const PAJAK_DAERAH_RATE_DEFAULT = 0;
@@ -16,29 +17,28 @@ export const PAJAK_DAERAH_RATE_DEFAULT = 0;
  *   COMPANY_NAME / COMPANY_ADDRESS / COMPANY_WHATSAPP / COMPANY_EMAIL
  */
 export function companyInfo(host?: string | null) {
+  const brand = getBrandConfig();
   if (host) {
     const ctx = resolveTenantByHost(host);
     return {
       nama: ctx.tenant.branding.namaMitra,
       unit: ctx.tenant.branding.tagline,
-      alamat: ctx.tenant.branding.alamat || process.env.COMPANY_ADDRESS?.trim() || "Jl. Kandang Ayam, Kalibaru, Kec. Cilodong, Kota Depok, Jawa Barat 16414",
-      whatsapp: ctx.tenant.branding.whatsappKontak || process.env.COMPANY_WHATSAPP?.trim() || "+62 814-0078-2617",
-      email: ctx.tenant.branding.emailKontak || process.env.COMPANY_EMAIL?.trim() || "kontak@upsheru.com",
-      kota: ctx.tenant.branding.kota || "Kota Depok, Jawa Barat 16414",
+      alamat: ctx.tenant.branding.alamat || brand.address,
+      whatsapp: ctx.tenant.branding.whatsappKontak || brand.whatsapp,
+      email: ctx.tenant.branding.emailKontak || brand.email,
+      kota: ctx.tenant.branding.kota || brand.city,
       latitude: -6.424838,
       longitude: 106.832667,
     };
   }
 
   return {
-    nama: "UPS HERU",
-    unit: "Unit Pengelolaan & Retribusi Kebersihan (TPS 3R)",
-    alamat:
-      process.env.COMPANY_ADDRESS?.trim() ||
-      "Jl. Kandang Ayam, Kalibaru, Kec. Cilodong, Kota Depok, Jawa Barat 16414",
-    whatsapp: process.env.COMPANY_WHATSAPP?.trim() || "+62 814-0078-2617",
-    email: process.env.COMPANY_EMAIL?.trim() || "kontak@upsheru.com",
-    kota: "Kota Depok, Jawa Barat 16414",
+    nama: brand.name,
+    unit: brand.unitName,
+    alamat: brand.address,
+    whatsapp: brand.whatsapp,
+    email: brand.email,
+    kota: brand.isCustomBrand ? brand.city : "Kota Depok, Jawa Barat 16414",
     latitude: -6.424838,
     longitude: 106.832667,
   };

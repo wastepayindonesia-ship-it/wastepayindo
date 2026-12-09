@@ -104,7 +104,7 @@ export default function SurveiDetailPage() {
     return (
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-10 text-center">
         <p className="font-semibold text-xl text-rose-600">{error || "Tidak ditemukan"}</p>
-        <Link href="/survei" className="inline-block mt-4 text-sm text-emerald-700 hover:text-emerald-700 font-semibold underline">
+        <Link href="/survei" className="inline-block mt-4 text-sm text-emerald-700 hover:text-emerald-800 font-semibold underline">
           ← Kembali ke Survei
         </Link>
       </div>
@@ -115,7 +115,7 @@ export default function SurveiDetailPage() {
   const status = STATUS_LABEL[data.status] || data.status;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 px-4 sm:px-6 lg:px-8 pt-6 pb-10">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>

@@ -34,7 +34,7 @@ const CoverageLeafletMap = dynamic(
       <div className="w-full h-[400px] sm:h-[480px] bg-slate-100 rounded-3xl flex flex-col items-center justify-center p-6 text-center border border-slate-200">
         <RefreshCw className="w-7 h-7 animate-spin text-emerald-700 mb-2" />
         <p className="text-sm font-extrabold text-slate-800">
-          Memuat Peta Layanan Depok...
+          Memuat Peta Wilayah Layanan...
         </p>
       </div>
     ),
@@ -80,7 +80,7 @@ export default function CoverageExplorer() {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Debounced real geocoding search menggunakan OpenStreetMap Depok
+  // Debounced real geocoding search menggunakan OpenStreetMap Nominatim
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.length < 3) {
       setGeocodeResults([]);
@@ -93,7 +93,7 @@ export default function CoverageExplorer() {
     searchTimeoutRef.current = setTimeout(async () => {
       setIsSearchingGeocode(true);
       try {
-        const q = encodeURIComponent(`${searchQuery} Depok`);
+        const q = encodeURIComponent(searchQuery);
         const res = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&viewbox=106.72,-6.33,106.91,-6.47&bounded=0&q=${q}&limit=5`
         );
@@ -241,7 +241,7 @@ export default function CoverageExplorer() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSearchFocused(true)}
                 placeholder="Ketik nama jalan, perumahan, atau kelurahan..."
-                aria-label="Cari alamat atau jalan di Depok"
+                aria-label="Cari alamat, perumahan, atau jalan"
                 className="w-full py-2.5 bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none font-medium"
               />
 

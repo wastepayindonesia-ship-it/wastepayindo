@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { generateNoInvoice } from "@/lib/invoice";
 import { hitungJatuhTempoKonsumen } from "@/lib/tagihan";
+import { requireTenantContext, buildTenantFilter } from "@/lib/tenant";
 import {
   buildTagihanWa,
   isWaEnabled,
@@ -34,10 +33,11 @@ type Candidate = {
  *   { bulan?, tahun?, items: [{pelangganId, jumlah}] } → generate dengan nominal kustom per pelanggan
  */
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const user = context.user;
+  const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -47,9 +47,9 @@ export async function POST(request: Request) {
     const isPreview = body.preview === true;
     const itemsRaw: unknown = body.items;
 
-    // Get all active customers
+    // Get active customers strictly within tenant scope
     const pelangganList = await prisma.pelanggan.findMany({
-      where: { status: "aktif", deletedAt: null },
+      where: { ...tenantFilter, status: "aktif", deletedAt: null },
       include: { paket: true },
     });
 
@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       (
         await prisma.tagihan.findMany({
           where: {
+            ...tenantFilter,
             bulan,
             tahun,
             pelangganId: { in: pelangganList.map((p) => p.id) },
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
       ).map((t) => t.pelangganId)
     );
     const kategoriTarifMap = new Map(
-      (await prisma.kategoriTarif.findMany()).map((k) => [k.kategori, k.tarif])
+      (await prisma.kategoriTarif.findMany({ where: tenantFilter })).map((k) => [k.kategori, k.tarif])
     );
 
     // Build candidate list + calculated amount (customTarif > paket.harga > kategoriTarif)
@@ -151,6 +152,7 @@ export async function POST(request: Request) {
             jatuhTempo,
             keterangan: `Tagihan bulan ${bulan}/${tahun} (Siklus tgl ${c.hariSiklus})`,
             noInvoice,
+            tenantId: context.tenantId,
           },
         });
 
@@ -220,6 +222,7 @@ export async function POST(request: Request) {
           errors: errors.length,
         }),
         userId: user.id,
+        tenantId: context.tenantId,
       },
     });
 

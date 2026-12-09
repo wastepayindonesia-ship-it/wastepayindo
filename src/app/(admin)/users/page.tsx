@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { formatDate } from "@/lib/utils";
 import { ROLE_LABELS } from "@/lib/rbac";
+import { getBrandConfig } from "@/lib/brand";
 import { isCoreHostname } from "@/lib/tenant/url-helper";
 import { useToast } from "@/components/Toast";
 import {
@@ -384,8 +385,8 @@ export default function UsersPage() {
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium">
             {isCore
-              ? "Pusat manajemen hak akses: Akun Tim Internal Platform O2W HERO & Administrator Mitra Tenant"
-              : "Pusat manajemen staf operasional: Admin loket, kasir pembayaran, dan petugas pengangkutan TPS 3R"}
+              ? "Pusat manajemen hak akses: Akun Tim Pusat WastePay & Administrator Mitra Depok"
+              : "Pusat manajemen staf operasional: Admin loket, kasir pembayaran, dan petugas pengangkutan"}
           </p>
         </div>
 
@@ -415,7 +416,7 @@ export default function UsersPage() {
         <div className="bg-white rounded-xl border border-purple-100 p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              {isCore ? "Tim Platform O2W" : "Admin Mitra"}
+              {isCore ? "Tim Pusat WastePay" : "Admin Mitra"}
             </span>
             <span className="p-1 bg-purple-50 text-purple-600 rounded-md">
               <ShieldCheck className="w-4 h-4" />
@@ -571,10 +572,10 @@ export default function UsersPage() {
         <div className="bg-purple-50/70 border border-purple-200/80 rounded-xl p-3 sm:p-4 flex items-start gap-3">
           <Info className="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
           <div className="text-xs text-purple-900">
-            <p className="font-bold">Mode Akun Internal O2W HERO (Platform Core)</p>
+            <p className="font-bold">Mode Akun Internal Bersihin (Platform Core)</p>
             <p className="text-purple-700 mt-0.5">
-              Halaman ini hanya menampilkan akun Super Admin dan Staf Manajemen Platform O2W HERO. Akun operasional
-              armada dan supir mitra (seperti UPS HERU) diisolasi rapi pada tab <strong>Administrator Mitra</strong> dan{" "}
+              Halaman ini hanya menampilkan akun Super Admin dan Staf Manajemen Platform Bersihin. Akun operasional
+              armada dan supir mitra diisolasi rapi pada tab <strong>Administrator Mitra</strong> dan{" "}
               <strong>Staf Lapangan Mitra</strong>.
             </p>
           </div>
@@ -625,7 +626,6 @@ export default function UsersPage() {
             <option value="admin">Admin</option>
             <option value="kasir">Kasir</option>
             <option value="petugas">Petugas Lapangan</option>
-            <option value="seller">Seller / UMKM</option>
           </select>
         </div>
       </div>
@@ -700,12 +700,12 @@ export default function UsersPage() {
                         {isCoreUser ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">
                             <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                            O2W HERO Platform Core
+                            Bersihin Platform Core
                           </span>
                         ) : isPilot ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <Building2 className="w-3.5 h-3.5 text-emerald-700" />
-                            UPS HERU Kota Depok
+                            {u.tenant?.namaMitra || getBrandConfig().name}
                           </span>
                         ) : u.tenant?.namaMitra ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
@@ -831,9 +831,9 @@ export default function UsersPage() {
                       <span className="text-slate-400">Ekosistem:</span>
                       <span className="font-semibold text-slate-800">
                         {isCoreUser
-                          ? "O2W HERO Platform Core"
+                          ? "Platform Core"
                           : isPilot
-                          ? "UPS HERU Kota Depok"
+                          ? u.tenant?.namaMitra || getBrandConfig().name
                           : u.tenant?.namaMitra || "—"}
                       </span>
                     </div>
@@ -892,7 +892,7 @@ export default function UsersPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
               <div>
                 <h2 className="font-bold text-slate-900 dark:text-zinc-100 text-base">Tambah Pengguna Baru</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Pilih entitas akun: Platform O2W HERO atau Mitra Tenant</p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">Pilih entitas akun: Tim Pusat WastePay atau Mitra Operasional</p>
               </div>
               <button
                 type="button"
@@ -936,8 +936,8 @@ export default function UsersPage() {
                     >
                       <ShieldCheck className="w-5 h-5 text-purple-600 shrink-0" />
                       <div>
-                        <p className="font-bold text-xs">Platform O2W HERO</p>
-                        <p className="text-[10px] text-slate-500">Tim Internal Core</p>
+                        <p className="font-bold text-xs">Tim Pusat WastePay</p>
+                        <p className="text-[10px] text-slate-500">Superadmin Pusat</p>
                       </div>
                     </button>
 
@@ -1149,7 +1149,7 @@ export default function UsersPage() {
                   onChange={(e) => setEditForm({ ...editForm, tenantId: e.target.value })}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 >
-                  <option value="tenant-core-o2w">🏢 O2W HERO Platform Core</option>
+                  <option value="tenant-core-o2w">🏢 WastePay Platform Pusat</option>
                   {tenants
                     .filter((t) => t.id !== "tenant-core-o2w")
                     .map((t) => (
@@ -1172,7 +1172,6 @@ export default function UsersPage() {
                   <option value="admin">Admin</option>
                   <option value="kasir">Kasir</option>
                   <option value="petugas">Petugas Lapangan</option>
-                  <option value="seller">Seller / UMKM</option>
                 </select>
               </div>
 

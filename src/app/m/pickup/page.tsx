@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { getBrandConfig } from "@/lib/brand";
 import {
   PackageCheck,
   MapPin,
@@ -213,14 +214,15 @@ export default function MobilePickupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 pb-28">
+    <div className="-mx-3.5 -my-2.5 bg-slate-50 dark:bg-zinc-950 pb-6">
       {/* Top Mobile Bar */}
-      <div className="sticky top-0 z-40 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 px-4 py-3">
+      <div className="bg-white/95 dark:bg-zinc-900/95 border-b border-slate-200 dark:border-zinc-800 px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Link
               href="/m"
-              className="p-1.5 -ml-1.5 rounded-xl text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+              aria-label="Kembali ke Beranda Petugas"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center -ml-1.5 rounded-xl text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
             >
               <ArrowLeft className="w-5 h-5" />
             </Link>
@@ -236,9 +238,11 @@ export default function MobilePickupPage() {
           </div>
 
           <button
+            type="button"
             onClick={() => fetchTugas()}
             disabled={refreshing}
-            className="p-2 rounded-xl text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
+            aria-label="Segarkan daftar tugas pickup"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all"
             title="Segarkan"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-teal-600" : ""}`} />
@@ -413,7 +417,7 @@ export default function MobilePickupPage() {
                       {/* WhatsApp Pemesan */}
                       <a
                         href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                          `Halo Kak ${tugas.namaPemesan}, saya supir armada UPS HERU sedang dalam perjalanan untuk penjemputan sampah No: ${tugas.noOrder}.`
+                          `Halo Kak ${tugas.namaPemesan}, saya supir armada ${getBrandConfig().name} sedang dalam perjalanan untuk penjemputan sampah No: ${tugas.noOrder}.`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -457,7 +461,12 @@ export default function MobilePickupPage() {
 
       {/* MODAL SELESAIKAN PENJEMPUTAN */}
       {selectedTask && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-3 animate-in fade-in">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Selesaikan Tugas Penjemputan"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-3 animate-in fade-in"
+        >
           <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-md p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-zinc-800">
               <div>
@@ -469,8 +478,10 @@ export default function MobilePickupPage() {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedTask(null)}
-                className="p-1 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                aria-label="Tutup modal selesaikan tugas"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -492,7 +503,8 @@ export default function MobilePickupPage() {
                     <button
                       type="button"
                       onClick={() => setFotoSelesai("")}
-                      className="absolute top-2 right-2 p-1.5 bg-black/70 text-white rounded-full"
+                      aria-label="Hapus foto bukti"
+                      className="absolute top-2 right-2 p-2 bg-black/70 text-white rounded-full"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -608,13 +620,21 @@ export default function MobilePickupPage() {
       {/* PREVIEW FOTO MODAL */}
       {previewFoto && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau Foto Bukti"
           onClick={() => setPreviewFoto(null)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in"
         >
-          <div className="relative max-w-sm w-full bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden p-3 shadow-2xl">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-sm w-full bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden p-3 shadow-2xl"
+          >
             <button
+              type="button"
               onClick={() => setPreviewFoto(null)}
-              className="absolute top-4 right-4 p-2 bg-black/60 text-white rounded-full"
+              aria-label="Tutup pratinjau foto"
+              className="absolute top-4 right-4 min-w-[36px] min-h-[36px] inline-flex items-center justify-center bg-black/60 text-white rounded-full"
             >
               <X className="w-4 h-4" />
             </button>

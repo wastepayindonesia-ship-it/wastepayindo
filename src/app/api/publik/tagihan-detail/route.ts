@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateTunggakan } from "@/lib/tagihan";
-import { isDuitkuEnabled } from "@/lib/duitku";
+import { resolveTenantPaymentSettings } from "@/lib/duitku-tenant";
 import { prisma } from "@/lib/prisma";
 import {
   getTagihanByNoInvoice,
@@ -88,6 +88,7 @@ export async function GET(request: Request) {
 
     const ppnRate = await getPajakDaerahRate();
     const rincian = hitungRincian(tagihan.jumlah, tagihan.denda, ppnRate);
+    const paymentSettings = await resolveTenantPaymentSettings(tenantCtx.tenant);
     const pembayaranLunas = tagihan.pembayaran.find(
       (p) => p.status === "terverifikasi" || p.status === "lunas"
     );
@@ -142,7 +143,15 @@ export async function GET(request: Request) {
       ppn: rincian.ppn,
       ppnRate: ppnRate,
       total: rincian.total,
-      duitkuAktif: isDuitkuEnabled(),
+      duitkuAktif: paymentSettings.duitkuAktif,
+      paymentInfo: {
+        qrisAdminFee: paymentSettings.qrisAdminFee,
+        bankName: paymentSettings.bankName,
+        bankAccountNumber: paymentSettings.bankAccountNumber,
+        bankAccountHolder: paymentSettings.bankAccountHolder,
+        hasManualBank: paymentSettings.hasManualBank,
+        whatsappAdmin: paymentSettings.whatsappAdmin,
+      },
       jatuhTempo: tagihan.jatuhTempo,
       tanggalLunas: tagihan.tanggalLunas,
       keterangan: tagihan.keterangan,

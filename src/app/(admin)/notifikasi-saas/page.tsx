@@ -72,7 +72,7 @@ export default function NotifikasiSaasPage() {
   const warningCount = alerts.filter((a) => a.severity === "warning").length;
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-rose-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">

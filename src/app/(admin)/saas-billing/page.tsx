@@ -119,7 +119,7 @@ export default function SaasBillingPage() {
   const totalPlatformFee = ledgers.reduce((acc, i) => acc + (i.feePlatform || 0), 0);
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-sky-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -170,7 +170,7 @@ export default function SaasBillingPage() {
             {loading ? "..." : `Rp ${totalPlatformFee.toLocaleString("id-ID")}`}
           </div>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
-            Pendapatan hak platform O2W HERO
+            Pendapatan hak platform Bersihin
           </p>
         </div>
 
@@ -222,14 +222,15 @@ export default function SaasBillingPage() {
             <p className="text-xs mt-1">Gunakan tombol "Terbitkan Invoice Baru" di atas untuk menagih biaya SaaS mitra.</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">ID / Referensi</th>
                 <th className="px-6 py-4">Mitra / Tenant</th>
                 <th className="px-6 py-4">Tipe & Keterangan</th>
                 <th className="px-6 py-4">Nominal Gross</th>
-                <th className="px-6 py-4">Fee O2W</th>
+                <th className="px-6 py-4">Fee WastePay</th>
                 <th className="px-6 py-4">Tanggal</th>
               </tr>
             </thead>
@@ -269,7 +270,8 @@ export default function SaasBillingPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 

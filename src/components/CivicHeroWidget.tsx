@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { getBrandConfig } from "@/lib/brand";
 import Link from "next/link";
 import {
   Search,
@@ -63,12 +64,15 @@ const JADWAL_WILAYAH: Record<string, ScheduleInfo> = {
 };
 
 export default function CivicHeroWidget({
-  brandName = "UPS HERU",
-  whatsappDigits = "6281400782617",
+  brandName,
+  whatsappDigits,
 }: {
   brandName?: string;
   whatsappDigits?: string;
 }) {
+  const defaultBrand = getBrandConfig();
+  brandName = brandName ?? defaultBrand.name;
+  whatsappDigits = whatsappDigits ?? (defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617");
   const [tab, setTab] = useState<"tagihan" | "jadwal">("tagihan");
   const [inputVal, setInputVal] = useState("");
   const [selectedKelurahan, setSelectedKelurahan] = useState<string>("kalibaru");

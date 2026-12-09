@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { requireTenantContext, buildTenantFilter } from "@/lib/tenant";
 import { todayLocalISO } from "@/lib/utils";
 
 const HARI_MAP = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -9,18 +9,18 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession(request);
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
 
     const { searchParams } = new URL(request.url);
     const tanggalStr = searchParams.get("tanggal") || todayLocalISO();
     const kendaraanIdParam = searchParams.get("kendaraanId");
 
-    // Ambil daftar kendaraan aktif
+    // Ambil daftar kendaraan aktif terisolasi per tenant
     const allKendaraan = await prisma.kendaraan.findMany({
-      where: { aktif: true, deletedAt: null },
+      where: { ...tenantFilter, aktif: true, deletedAt: null },
       select: {
         id: true,
         nama: true,
@@ -51,6 +51,7 @@ export async function GET(request: Request) {
     // Cari rute aktif kendaraan ini untuk hari tersebut
     const rutes = await prisma.rute.findMany({
       where: {
+        ...tenantFilter,
         aktif: true,
         kendaraanId: kendaraan.id,
         hari: { contains: hariIndo },
@@ -72,6 +73,7 @@ export async function GET(request: Request) {
 
     const tugasList = await prisma.pengangkutan.findMany({
       where: {
+        ...tenantFilter,
         kendaraanId: kendaraan.id,
         tanggal: { gte: startDate, lte: endDate },
       },

@@ -1,13 +1,8 @@
-name: Auto-Deploy to VPS
+name: Manual Deploy to VPS (Legacy)
 
+# Repo ini difokuskan untuk deployment otomatis di Vercel + database Supabase.
+# Trigger push otomatis dinonaktifkan agar push ke main/master tidak gagal saat secret VPS tidak dipasang.
 on:
-  push:
-    branches:
-      - master
-      - main
-    paths-ignore:
-      - '.github/workflows/query-tagihan.yml'
-      - 'scripts/cek-tagihan-november.mjs'
   workflow_dispatch:
 
 permissions:

@@ -80,7 +80,7 @@ export default function EcosystemMapPage() {
   const allProvinsi = Array.from(new Set(regions.map((r) => r.provinsi)));
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-sky-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -93,7 +93,7 @@ export default function EcosystemMapPage() {
               Peta Persebaran Mitra Ekosistem
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-              Data spasial dan jangkauan operasional mitra terdaftar di database O2W HERO, diperbarui secara real-time.
+              Data spasial dan jangkauan operasional mitra terdaftar di database Bersihin, diperbarui secara real-time.
             </p>
           </div>
 

@@ -1,47 +1,47 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowRight, Info, MapPin, Smartphone, Clock } from "lucide-react";
 import LacakJemputan from "@/components/LacakJemputan";
+import { getBrandConfig } from "@/lib/brand";
 
-export const metadata: Metadata = {
-  title: "Pelacakan Armada Truk Sampah Real-Time",
-  description:
-    "Pantau posisi armada truk pengangkut sampah UPS HERU Kota Depok secara langsung di peta digital dengan perkiraan waktu tiba (ETA).",
-  alternates: {
-    canonical: "/lacak",
-  },
-  openGraph: {
-    title: "Lacak Armada Truk Sampah Real-Time | UPS HERU Depok",
-    description:
-      "Pantau posisi truk penjemput sampah secara langsung di peta interaktif dengan estimasi waktu tiba akurat.",
-  },
-};
-
-const PANDUAN = [
-  {
-    no: "01",
-    icon: Smartphone,
-    judul: "Masukkan Nomor Pelanggan",
-    desc: "Gunakan nomor WhatsApp atau ID pelanggan Anda yang terdaftar pada sistem UPS HERU.",
-  },
-  {
-    no: "02",
-    icon: MapPin,
-    judul: "Pantau di Peta Interaktif",
-    desc: "Lihat posisi truk sampah serta titik lokasi rumah Anda secara langsung dan akurat.",
-  },
-  {
-    no: "03",
-    icon: Clock,
-    judul: "Estimasi Waktu Tiba (ETA)",
-    desc: "Sistem otomatis menghitung jarak armada dan estimasi menit ketibaan di lokasi Anda.",
-  },
-];
+export function generateMetadata(): Metadata {
+  const brand = getBrandConfig();
+  return {
+    title: `Pelacakan Armada Truk Sampah Real-Time | ${brand.name}`,
+    description: `Pantau posisi armada truk pengangkut sampah ${brand.name} secara langsung di peta digital dengan perkiraan waktu tiba (ETA).`,
+    alternates: {
+      canonical: "/lacak",
+    },
+    openGraph: {
+      title: `Lacak Armada Truk Sampah Real-Time | ${brand.name}`,
+      description:
+        "Pantau posisi truk penjemput sampah secara langsung di peta interaktif dengan estimasi waktu tiba akurat.",
+    },
+  };
+}
 
 export default function LacakPage() {
-  // Fitur Live Tracking GPS disimpan & di-hide sementara sesuai permintaan user
-  redirect("/");
+  const brand = getBrandConfig();
+  const panduan = [
+    {
+      no: "01",
+      icon: Smartphone,
+      judul: "Masukkan Nomor Pelanggan",
+      desc: `Gunakan nomor WhatsApp atau ID pelanggan Anda yang terdaftar pada sistem ${brand.name}.`,
+    },
+    {
+      no: "02",
+      icon: MapPin,
+      judul: "Pantau di Peta Interaktif",
+      desc: "Lihat posisi truk sampah serta titik lokasi rumah Anda secara langsung dan akurat.",
+    },
+    {
+      no: "03",
+      icon: Clock,
+      judul: "Estimasi Waktu Tiba (ETA)",
+      desc: "Sistem otomatis menghitung jarak armada dan estimasi menit ketibaan di lokasi Anda.",
+    },
+  ];
 
   return (
     <div className="py-8 md:py-12 space-y-8 md:space-y-10">
@@ -67,7 +67,7 @@ export default function LacakPage() {
               Cara Melacak Penjemputan
             </h2>
             <div className="space-y-5">
-              {PANDUAN.map((p) => {
+              {panduan.map((p) => {
                 const Icon = p.icon;
                 return (
                   <div key={p.no} className="flex gap-4 items-start">

@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "./auth";
 import { hasRole, type SessionUser, type Role } from "./rbac";
+import {
+  buildTenantFilter,
+  resolveTenantByIdWithDbFallback,
+  resolveTenantWithDbFallback,
+  type TenantContext,
+  type TenantScope,
+} from "./tenant";
 
 /** Server-side page guard; standalone print routes must not rely on proxy alone. */
 export async function requirePageRole(minRole: Role): Promise<SessionUser> {
@@ -11,6 +19,66 @@ export async function requirePageRole(minRole: Role): Promise<SessionUser> {
     redirect(user.role === "petugas" ? "/peta?error=akses" : "/dashboard?error=akses");
   }
   return user;
+}
+
+/**
+ * Guard gabungan RBAC + Tenant Context untuk halaman server operasional & dokumen cetak.
+ * Mendukung mode platform tunggal WastePay (mitra mengakses via host utama terikat `session.tenantId`)
+ * maupun domain kustom mitra, sambil memblokir cross-tenant & Core control plane.
+ */
+export async function requirePageTenantRole(minRole: Role): Promise<{
+  session: SessionUser;
+  host: string;
+  tenantCtx: TenantContext;
+  tenantScope: TenantScope;
+  tenantFilter: ReturnType<typeof buildTenantFilter>;
+}> {
+  const session = await requirePageRole(minRole);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "";
+  const rawTenantCtx = await resolveTenantWithDbFallback(host);
+
+  if (!rawTenantCtx.isValid) {
+    redirect("/login?error=sesi");
+  }
+
+  let effectiveCtx = rawTenantCtx;
+
+  if (rawTenantCtx.isCore) {
+    if (session.role === "superadmin") {
+      redirect("/dashboard?notice=tenant_scope_only");
+    }
+    if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+      redirect("/login?error=tenant_mismatch");
+    }
+    const mitraCfg = await resolveTenantByIdWithDbFallback(session.tenantId);
+    if (!mitraCfg || mitraCfg.status === "suspend") {
+      redirect("/login?error=tenant_mismatch");
+    }
+    effectiveCtx = {
+      ...rawTenantCtx,
+      tenant: mitraCfg,
+      isCore: false,
+      isPilot: mitraCfg.slug === "upsheru",
+    };
+  } else if (
+    session.role !== "superadmin" &&
+    (!session.tenantId || session.tenantId !== rawTenantCtx.tenant.id)
+  ) {
+    redirect("/login?error=tenant_mismatch");
+  }
+
+  const tenantScope: TenantScope = {
+    tenantId: effectiveCtx.tenant.id,
+    isPilot: effectiveCtx.isPilot,
+  };
+  return {
+    session,
+    host,
+    tenantCtx: effectiveCtx,
+    tenantScope,
+    tenantFilter: buildTenantFilter(tenantScope.tenantId, Boolean(tenantScope.isPilot)),
+  };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { matchesTenantScope, type TenantScope } from "./tenant";
 
 /**
  * Modul kwitansi (bukti pembayaran) — pola server-only (import prisma).
@@ -10,14 +11,15 @@ export function formatNoKwitansi(id: number): string {
   return `KW-${String(id).padStart(6, "0")}`;
 }
 
-/** Ambil pembayaran lengkap untuk halaman kwitansi (/kwitansi/[id]). */
-export async function getPembayaranById(id: number) {
-  return prisma.pembayaran.findUnique({
+/** Ambil pembayaran lengkap untuk halaman kwitansi (/kwitansi/[id]), opsional terikat tenant. */
+export async function getPembayaranById(id: number, tenantScope?: TenantScope) {
+  const row = await prisma.pembayaran.findUnique({
     where: { id },
     include: {
       pelanggan: {
         select: {
           id: true,
+          tenantId: true,
           nama: true,
           noTelepon: true,
           kodePelanggan: true,
@@ -30,6 +32,7 @@ export async function getPembayaranById(id: number) {
       tagihan: {
         select: {
           id: true,
+          tenantId: true,
           noInvoice: true,
           bulan: true,
           tahun: true,
@@ -43,4 +46,8 @@ export async function getPembayaranById(id: number) {
       duitkuTransaction: { select: { orderId: true, statusCode: true } },
     },
   });
+  if (!row) return null;
+  const recordTenantId =
+    row.tenantId ?? row.pelanggan?.tenantId ?? row.tagihan?.tenantId ?? null;
+  return matchesTenantScope(recordTenantId, tenantScope) ? row : null;
 }

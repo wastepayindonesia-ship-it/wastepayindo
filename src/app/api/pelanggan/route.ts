@@ -11,6 +11,7 @@ import { tetapkanJadwalDanPetugasPelanggan } from "@/lib/penugasan-jadwal";
 import { ensureArmadaRuteSchema, ensureKolektifSchema, ensureKesehatanSchema } from "@/lib/db-patch";
 import { resolveTenantByHost } from "@/lib/tenant";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { resolvePelangganAttribution } from "@/lib/commission";
 
 export const dynamic = "force-dynamic";
 
@@ -53,22 +54,20 @@ export async function GET(request: Request) {
     }
     where.tenantId = activeTenantId;
   } else {
-    // Jika diakses pada domain SaaS Control Plane (o2whero.com):
+    // Mode Platform Tunggal WastePay: Mitra hanya boleh melihat tenantId miliknya sendiri
     const tenantIdParam = searchParams.get("tenantId") || searchParams.get("tenantSlug");
-    if (tenantIdParam) {
+    if (session.role !== "superadmin") {
+      if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+        return NextResponse.json(
+          { error: "Akun mitra harus terikat ke organisasi mitra aktif." },
+          { status: 403 }
+        );
+      }
+      where.tenantId = session.tenantId;
+    } else if (tenantIdParam) {
       where.tenantId = tenantIdParam;
-    } else if (session.role === "superadmin") {
-      // Superadmin di control plane tanpa filter spesifik dapat memonitor global
     } else {
-      return NextResponse.json({
-        data: [],
-        total: 0,
-        page: 1,
-        limit: 50,
-        totalPages: 0,
-        statusGroups: { total: 0, aktif: 0, calon: 0, nonaktif: 0 },
-        message: "Data operasional warga dikelola pada masing-masing domain portal tenant mitra (misal: upsheru.com).",
-      });
+      // Superadmin di control hub tanpa filter tenant spesifik
     }
   }
 
@@ -291,12 +290,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Isolasi Core Hub vs Tenant: o2whero.com adalah platform SaaS Control Plane, bukan TPS3R operasional
+  // Pada Platform Tunggal WastePay, mitra (`admin`/`kasir`/`petugas`) memakai `session.tenantId` miliknya
   const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
   const tenantCtx = resolveTenantByHost(rawHost);
-  if (tenantCtx.isCore) {
+  if (tenantCtx.isCore && session.role === "superadmin") {
     return NextResponse.json(
-      { error: "Pendaftaran warga operasional harus dilakukan melalui domain portal tenant masing-masing (misal: upsheru.com/registrasi)." },
+      { error: "Superadmin pusat silakan pilih/kelola warga melalui portal atau tenant spesifik." },
+      { status: 403 }
+    );
+  }
+  if (tenantCtx.isCore && (!session.tenantId || session.tenantId === "tenant-core-o2w")) {
+    return NextResponse.json(
+      { error: "Akun mitra belum terikat ke organisasi mitra aktif." },
       { status: 403 }
     );
   }
@@ -371,6 +376,16 @@ export async function POST(request: Request) {
     // Kode pelanggan kini menggunakan nomor WhatsApp (noTelepon) atau kustom jika disediakan
     const kodePelanggan = body.kodePelanggan ? String(body.kodePelanggan).trim() : noTelepon;
 
+    const requestedSource =
+      session.role === "superadmin" && String(body.sumberAkuisisi || "").toUpperCase() === "WASTEPAY"
+        ? "WASTEPAY"
+        : "MITRA";
+    const attribution = await resolvePelangganAttribution({
+      requestedSource,
+      noTelepon: String(noTelepon),
+      tenantId: effectiveTenantId,
+    });
+
     let pelanggan;
     try {
       pelanggan = await prisma.pelanggan.create({
@@ -379,6 +394,8 @@ export async function POST(request: Request) {
           nama,
           noTelepon,
           kodePelanggan,
+          sumberAkuisisi: attribution.sumberAkuisisi,
+          komisiRate: attribution.komisiRate,
           kategori: kategori || "level_1",
           alamat,
           rtRw,

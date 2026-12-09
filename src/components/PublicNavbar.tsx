@@ -7,6 +7,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { cn } from "@/lib/utils";
 import { isFeatureEnabled } from "@/lib/tenant/features";
 import { resolveTenantByHost } from "@/lib/tenant/config";
+import { getBrandConfig } from "@/lib/brand";
 import {
   PackageCheck,
   Tag,
@@ -21,6 +22,8 @@ import {
   ChevronDown,
   ChevronRight,
   MessageCircle,
+  MapPin,
+  Truck,
 } from "lucide-react";
 
 export interface PublicNavbarProps {
@@ -32,11 +35,15 @@ export interface PublicNavbarProps {
 }
 
 export default function PublicNavbar({
-  brandName = "UPS HERU",
-  logoUrl = "/ups-heru-logo.jpg",
-  whatsappDigits = "6281400782617",
+  brandName,
+  logoUrl,
+  whatsappDigits,
   fiturAktif,
 }: PublicNavbarProps) {
+  const defaultBrand = getBrandConfig();
+  brandName = brandName ?? defaultBrand.name;
+  logoUrl = logoUrl ?? defaultBrand.logoUrl;
+  whatsappDigits = whatsappDigits ?? (defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617");
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [layananOpen, setLayananOpen] = useState(false);
@@ -49,6 +56,17 @@ export default function PublicNavbar({
       const resolved = resolveTenantByHost(window.location.hostname);
       setActiveTenant(resolved.tenant);
     }
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        setLayananOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const isPilotDefault = !activeTenant && (brandName === "UPS HERU" || brandName?.toLowerCase().includes("heru"));
@@ -214,6 +232,42 @@ export default function PublicNavbar({
                     </div>
                   </Link>
                 )}
+
+                <Link
+                  href="/coverage"
+                  className={cn(
+                    "flex items-start gap-2.5 p-2.5 rounded-xl transition-all",
+                    pathname === "/coverage"
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold"
+                      : "hover:bg-slate-50 dark:hover:bg-zinc-800/80 text-slate-700 dark:text-zinc-200"
+                  )}
+                >
+                  <MapPin className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold leading-tight">Jangkauan Wilayah</p>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-normal mt-0.5">
+                      Cek area layanan & jadwal angkut
+                    </p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/lacak"
+                  className={cn(
+                    "flex items-start gap-2.5 p-2.5 rounded-xl transition-all",
+                    pathname === "/lacak"
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold"
+                      : "hover:bg-slate-50 dark:hover:bg-zinc-800/80 text-slate-700 dark:text-zinc-200"
+                  )}
+                >
+                  <Truck className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold leading-tight">Lacak Armada</p>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 font-normal mt-0.5">
+                      Pantau posisi truk penjemput live
+                    </p>
+                  </div>
+                </Link>
               </div>
             )}
           </div>
@@ -306,7 +360,13 @@ export default function PublicNavbar({
 
       {/* Mobile Navigation Drawer / Dropdown */}
       {isOpen && (
-        <div id="mobile-public-menu" className="md:hidden">
+        <div
+          id="mobile-public-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu Navigasi Publik"
+          className="md:hidden"
+        >
           {/* Backdrop */}
           <div
             className="fixed inset-0 top-[56px] sm:top-[64px] bg-slate-900/60 backdrop-blur-sm z-30 transition-opacity"
@@ -429,6 +489,40 @@ export default function PublicNavbar({
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </Link>
               )}
+
+              <Link
+                href="/coverage"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center justify-between p-3 rounded-2xl transition-all hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <MapPin className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">Jangkauan Wilayah</p>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">Cek area layanan & jadwal</p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </Link>
+
+              <Link
+                href="/lacak"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center justify-between p-3 rounded-2xl transition-all hover:bg-slate-50 dark:hover:bg-zinc-900 text-slate-800 dark:text-zinc-200"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold">Lacak Armada</p>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">Pantau posisi truk penjemput live</p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </Link>
             </div>
 
             {/* Quick Action Buttons */}

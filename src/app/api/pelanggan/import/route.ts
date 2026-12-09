@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { resolveTenantByHost } from "@/lib/tenant";
+import { resolvePelangganAttribution } from "@/lib/commission";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,22 @@ export async function POST(request: Request) {
   const user = await getSession();
   if (!user || !hasRole(user, "admin")) {
     return NextResponse.json({ error: "Unauthorized — Khusus admin" }, { status: 401 });
+  }
+
+  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  const tenantCtx = resolveTenantByHost(rawHost);
+  const effectiveTenantId =
+    !tenantCtx.isCore
+      ? tenantCtx.tenant.id
+      : user.tenantId && user.tenantId !== "tenant-core-o2w"
+      ? user.tenantId
+      : null;
+
+  if (!effectiveTenantId) {
+    return NextResponse.json(
+      { error: "Akun belum terikat ke organisasi mitra aktif untuk impor pelanggan." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -41,7 +59,7 @@ export async function POST(request: Request) {
       kelurahanMap.set(k.nama.toLowerCase().trim(), k.id);
     });
 
-    // Existing phone numbers in DB for fast duplicate detection
+    // Existing phone numbers in DB for duplicate detection
     const existingPhones = new Set(
       (await prisma.pelanggan.findMany({
         where: { deletedAt: null },
@@ -105,10 +123,19 @@ export async function POST(request: Request) {
       const lng = r.longitude ? parseFloat(String(r.longitude)) : null;
       const customTarif = r.customTarif ? parseFloat(String(r.customTarif)) : null;
 
+      const attribution = await resolvePelangganAttribution({
+        requestedSource: "MITRA",
+        noTelepon: phone,
+        tenantId: effectiveTenantId,
+      });
+
       validDataToInsert.push({
+        tenantId: effectiveTenantId,
         nama,
         noTelepon: phone,
         kodePelanggan: r.kodePelanggan ? String(r.kodePelanggan).trim() : phone,
+        sumberAkuisisi: attribution.sumberAkuisisi,
+        komisiRate: attribution.komisiRate,
         alamat,
         rtRw: r.rtRw ? String(r.rtRw).trim() : null,
         patokanLokasi: r.patokanLokasi ? String(r.patokanLokasi).trim() : null,

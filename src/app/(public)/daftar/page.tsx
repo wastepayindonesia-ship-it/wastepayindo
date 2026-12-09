@@ -5,14 +5,16 @@ import FormDaftar from "@/components/FormDaftar";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/utils";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantWithDbFallback, buildTenantFilter } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "";
-  const tenantCtx = resolveTenantByHost(host);
-  const brand = tenantCtx.tenant.namaMitra || "UPS HERU";
-  const city = tenantCtx.tenant.branding?.kota || "Kota Depok";
+  const tenantCtx = await resolveTenantWithDbFallback(host);
+  const defaultBrand = getBrandConfig();
+  const brand = tenantCtx.tenant.namaMitra || defaultBrand.name;
+  const city = tenantCtx.tenant.branding?.kota || defaultBrand.city;
 
   return {
     title: "Daftar Layanan Angkut Sampah",
@@ -64,7 +66,7 @@ export default async function DaftarPage({
 
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "";
-  const tenantCtx = resolveTenantByHost(host);
+  const tenantCtx = await resolveTenantWithDbFallback(host);
   const tenantScope = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
 
   let tarifMin = 40000;
@@ -92,9 +94,10 @@ export default async function DaftarPage({
     tarifMin = 40000;
   }
 
-  const waDigits = (tenantCtx.tenant.branding?.whatsappKontak || "6281400782617").replace(/\D/g, "") || "6281400782617";
-  const city = tenantCtx.tenant.branding?.kota || "Kota Depok";
-  const brandName = tenantCtx.tenant.namaMitra || "UPS HERU";
+  const defaultBrand = getBrandConfig();
+  const waDigits = (tenantCtx.tenant.branding?.whatsappKontak || defaultBrand.whatsapp).replace(/\D/g, "") || "6285353286062";
+  const city = tenantCtx.tenant.branding?.kota || defaultBrand.city;
+  const brandName = tenantCtx.tenant.namaMitra || defaultBrand.name;
 
   return (
     <div className={`py-3 sm:py-6 md:py-10 ${isPetugas ? 'max-w-3xl mx-auto' : 'space-y-4 sm:space-y-8 md:space-y-12'}`}>

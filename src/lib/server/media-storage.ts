@@ -1,12 +1,16 @@
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import {
+  isSupabaseStorageConfigured,
+  uploadBufferToSupabaseStorage,
+} from "@/lib/server/supabase-storage";
 
 /**
  * Mendeteksi apakah string adalah Base64 image payload.
- * Jika ya, simpan ke filesystem terisolasi per tenant (/public/uploads/tenants/[tenantId]/[subfolder]/...)
- * dan kembalikan URL statisnya.
- * Jika bukan (misal sudah berupa URL "/uploads/..." atau null), kembalikan apa adanya.
+ * Jika Supabase Storage terkonfigurasi, unggah ke Supabase Storage bucket per tenant.
+ * Jika tidak (mode dev lokal / pengujian), simpan ke filesystem terisolasi (/public/uploads/tenants/[tenantId]/[subfolder]/...).
+ * Jika bukan Base64 (misal sudah berupa URL "/uploads/..." atau "https://..."), kembalikan apa adanya.
  */
 export async function persistBase64Image(
   dataStr: string | null | undefined,
@@ -32,14 +36,28 @@ export async function persistBase64Image(
 
   try {
     let ext = ".jpg";
+    let contentType = "image/jpeg";
     let base64Data = trimmed;
 
     if (isDataUri) {
       const match = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,/);
       if (match) {
-        ext = match[1] === "png" ? ".png" : match[1] === "webp" ? ".webp" : ".jpg";
+        const mimeSub = match[1].toLowerCase();
+        if (mimeSub === "png") {
+          ext = ".png";
+          contentType = "image/png";
+        } else if (mimeSub === "webp") {
+          ext = ".webp";
+          contentType = "image/webp";
+        }
         base64Data = trimmed.replace(/^data:image\/[a-zA-Z0-9+]+;base64,/, "");
       }
+    } else if (isPngRaw) {
+      ext = ".png";
+      contentType = "image/png";
+    } else if (isWebpRaw) {
+      ext = ".webp";
+      contentType = "image/webp";
     }
 
     const buffer = Buffer.from(base64Data, "base64");
@@ -47,9 +65,22 @@ export async function persistBase64Image(
 
     const hash = crypto.randomBytes(8).toString("hex");
     const filename = `${subfolder}_${Date.now()}_${hash}${ext}`;
-    
+
     // Segmentasi folder per tenant untuk isolasi berkas media
-    const safeTenantDir = tenantId ? path.join("tenants", tenantId.replace(/[^a-zA-Z0-9_-]/g, "_")) : "";
+    const safeTenantSlug = tenantId ? tenantId.replace(/[^a-zA-Z0-9_-]/g, "_") : "";
+
+    if (isSupabaseStorageConfigured()) {
+      const objectPath = safeTenantSlug
+        ? `tenants/${safeTenantSlug}/${subfolder}/${filename}`
+        : `${subfolder}/${filename}`;
+      return await uploadBufferToSupabaseStorage({
+        buffer,
+        objectPath,
+        contentType,
+      });
+    }
+
+    const safeTenantDir = safeTenantSlug ? path.join("tenants", safeTenantSlug) : "";
     const uploadDir = path.join(process.cwd(), "public", "uploads", safeTenantDir, subfolder);
 
     await mkdir(uploadDir, { recursive: true });

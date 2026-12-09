@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/Toast";
+import { getBrandConfig } from "@/lib/brand";
+import { kompresGambar } from "@/lib/foto";
 import {
   Truck,
   Hammer,
@@ -64,13 +66,15 @@ export default function PickupSekaliAngkutPage() {
   const [alamat, setAlamat] = useState("");
   const [patokan, setPatokan] = useState("");
   const [kelurahan, setKelurahan] = useState("");
-  const [kecamatan, setKecamatan] = useState("Beji");
+  const [kecamatan, setKecamatan] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [locatingGps, setLocatingGps] = useState(false);
 
-  // Jadwal
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Jadwal (tanggal WIB Asia/Jakarta)
+  const todayStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
   const [tanggalJemput, setTanggalJemput] = useState(todayStr);
   const [waktuJemput, setWaktuJemput] = useState("pagi");
 
@@ -144,12 +148,17 @@ export default function PickupSekaliAngkutPage() {
 
     setUploadingFoto(true);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("Gagal membaca file"));
-        reader.readAsDataURL(file);
-      });
+      let dataUrl = "";
+      try {
+        dataUrl = await kompresGambar(file);
+      } catch {
+        dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Gagal membaca file"));
+          reader.readAsDataURL(file);
+        });
+      }
       if (dataUrl) {
         setFotoSampah(dataUrl);
       } else {
@@ -236,13 +245,13 @@ export default function PickupSekaliAngkutPage() {
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-emerald-100 text-xs font-semibold mb-4 border border-white/20">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            Layanan On-Demand Khusus Kota Depok
+            Layanan Jemput Sampah On-Demand · {getBrandConfig().city}
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3">
             Jemput Sampah Sekali Angkut
           </h1>
           <p className="text-emerald-100 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-            Pusing membuang sisa puing renovasi, tebangan dahan pohon, kasur, lemari, atau sampah hajatan? Tim armada UPS HERU siap jemput langsung ke depan rumah Anda.
+            Pusing membuang sisa puing renovasi, tebangan dahan pohon, kasur, lemari, atau sampah hajatan? Tim armada {getBrandConfig().name} siap jemput langsung ke depan rumah Anda.
           </p>
         </div>
       </section>
@@ -439,6 +448,7 @@ export default function PickupSekaliAngkutPage() {
                     onChange={(e) => setKecamatan(e.target.value)}
                     className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
+                    <option value="">-- Pilih Kecamatan --</option>
                     <option value="Beji">Beji</option>
                     <option value="Pancoran Mas">Pancoran Mas</option>
                     <option value="Cilodong">Cilodong</option>
@@ -736,7 +746,7 @@ export default function PickupSekaliAngkutPage() {
                 1. Apakah saya perlu membantu mengangkat barang berat?
               </p>
               <p className="text-xs mt-0.5">
-                Tidak perlu. Tim kru angkut UPS HERU sudah dilengkapi tenaga pengangkut profesional untuk mengangkut kasur, puing, atau kayu dari halaman/garasi Anda.
+                Tidak perlu. Tim kru angkut {getBrandConfig().name} sudah dilengkapi tenaga pengangkut profesional untuk mengangkut kasur, puing, atau kayu dari halaman/garasi Anda.
               </p>
             </div>
             <div>
@@ -744,7 +754,7 @@ export default function PickupSekaliAngkutPage() {
                 2. Ke mana sampah saya akan dibuang?
               </p>
               <p className="text-xs mt-0.5">
-                Semua sampah diolah secara resmi di fasilitas TPS 3R binaan DLHK Kota Depok atau TPA Cipayung. Kami menolak keras pembuangan liar di bantaran kali atau tanah kosong.
+                Semua sampah diolah secara resmi melalui TPS 3R dan fasilitas pemrosesan/TPA mitra berizin di {getBrandConfig().city}. Kami menolak keras pembuangan liar di bantaran kali atau tanah kosong.
               </p>
             </div>
             <div>

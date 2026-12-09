@@ -17,6 +17,7 @@ import { DUITKU_METHODS, duitkuChannelLabel } from "@/lib/duitku-channels";
 import AnimatedDumpTruck from "@/components/AnimatedDumpTruck";
 import { PanduanCaraBayarQris } from "@/components/PanduanCaraBayarQris";
 import { resolveTenantByHost } from "@/lib/tenant/config";
+import { getBrandConfig } from "@/lib/brand";
 import { downloadQrisVoucherCard } from "@/lib/qris-card";
 import { kompresGambar } from "@/lib/foto";
 
@@ -295,10 +296,11 @@ function BayarPortalContent() {
     }
   };
 
+  const defaultBrand = getBrandConfig();
   const [tenantInfo, setTenantInfo] = useState<{ brandName: string; city: string; whatsapp: string }>({
-    brandName: "UPS HERU",
-    city: "Kota Depok",
-    whatsapp: "6281400782617",
+    brandName: defaultBrand.name,
+    city: defaultBrand.city,
+    whatsapp: defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6285353286062",
   });
 
   useEffect(() => {
@@ -306,13 +308,13 @@ function BayarPortalContent() {
       const res = resolveTenantByHost(window.location.hostname);
       if (res.isValid && !res.isCore) {
         setTenantInfo({
-          brandName: res.tenant.branding?.namaMitra || "UPS HERU",
-          city: res.tenant.branding?.kota || "Kota Depok",
-          whatsapp: res.tenant.branding?.whatsappKontak?.replace(/\D/g, "") || "6281400782617",
+          brandName: res.tenant.branding?.namaMitra || defaultBrand.name,
+          city: res.tenant.branding?.kota || defaultBrand.city,
+          whatsapp: res.tenant.branding?.whatsappKontak?.replace(/\D/g, "") || defaultBrand.whatsapp.replace(/\D/g, ""),
         });
       }
     }
-  }, []);
+  }, [defaultBrand.city, defaultBrand.name, defaultBrand.whatsapp]);
 
   // Load detail invoice jika ada di param
   const muatInvoiceDetail = useCallback(async () => {
@@ -713,7 +715,7 @@ function BayarPortalContent() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={onPageQris.qrDataUrl}
-              alt="QRIS Tagihan UPS HERU"
+              alt={`QRIS Tagihan ${tenantInfo.brandName}`}
               className="w-64 h-64 mx-auto object-contain"
             />
           </div>
@@ -1215,7 +1217,7 @@ function BayarPortalContent() {
               </div>
 
               {/* Panduan Cara Pembayaran QRIS tetap bisa dilihat sebagai referensi */}
-              <PanduanCaraBayarQris defaultOpen={false} />
+              <PanduanCaraBayarQris defaultOpen={false} brandName={tenantInfo.brandName} />
             </div>
           ) : (detail.isKolektifAnggota || detail.lockPayment || detail.pelanggan?.isKolektifAnggota || detail.pelanggan?.lockPayment) ? (
             <div className="bg-white rounded-3xl border border-purple-200 shadow-sm p-8 text-center space-y-4">
@@ -1385,7 +1387,7 @@ function BayarPortalContent() {
             </div>
 
             {/* Panduan Cara Pembayaran QRIS (How to Pay dari Duitku) */}
-            <PanduanCaraBayarQris defaultOpen={true} />
+            <PanduanCaraBayarQris defaultOpen={true} brandName={tenantInfo.brandName} />
           </div>
           )
         ) : (
@@ -1415,7 +1417,7 @@ function BayarPortalContent() {
       <div className="text-center space-y-3">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
           <span>💳</span>
-          <span>Portal Resmi Retribusi Sampah UPS HERU</span>
+          <span>Portal Resmi Retribusi Sampah {tenantInfo.brandName}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
           Cek & Bayar Tagihan Retribusi
@@ -1919,7 +1921,7 @@ function BayarPortalContent() {
 
             {/* Panduan Lengkap Cara Bayar QRIS */}
             <div className="pt-2">
-              <PanduanCaraBayarQris defaultOpen={false} />
+              <PanduanCaraBayarQris defaultOpen={false} brandName={tenantInfo.brandName} />
             </div>
           </div>
         );
@@ -1928,7 +1930,7 @@ function BayarPortalContent() {
       {/* Jika belum mencari tagihan, tampilkan panduan cara bayar sebagai edukasi warga */}
       {!hasil && !mencari && (
         <div className="max-w-2xl mx-auto pt-2">
-          <PanduanCaraBayarQris defaultOpen={false} />
+          <PanduanCaraBayarQris defaultOpen={false} brandName={tenantInfo.brandName} />
         </div>
       )}
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Download, Smartphone, X } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { MOBILE_VERSION } from "@/lib/mobile-version";
+import { getBrandConfig } from "@/lib/brand";
 
 /**
  * Banner pintar unduh APK di Landing Page.
@@ -49,7 +50,7 @@ export default function LandingApkBanner() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-bold text-white truncate">
-                Aplikasi Android UPS HERU Driver & Petugas
+                Aplikasi Android {getBrandConfig().shortName} Driver & Petugas
               </span>
               <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-mono border border-emerald-400/20">
                 v{MOBILE_VERSION.versionName} (b{MOBILE_VERSION.versionCode})

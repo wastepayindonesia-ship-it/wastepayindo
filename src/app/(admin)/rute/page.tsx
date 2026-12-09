@@ -269,16 +269,27 @@ function RuteContent() {
         fetch("/api/petugas"),
         fetch("/api/kendaraan"),
       ]);
+      if (!ruteRes.ok) {
+        throw new Error("Gagal memuat data rute");
+      }
       const ruteData = await ruteRes.json();
       setRute(Array.isArray(ruteData) ? ruteData : []);
-      const kelData = await kelurahanRes.json();
-      setKelurahanList(Array.isArray(kelData) ? kelData : []);
-      const zonaData = await zonaRes.json();
-      setZonaList(Array.isArray(zonaData) ? zonaData : []);
-      const petugasData = await petugasRes.json();
-      setPetugasList(Array.isArray(petugasData) ? petugasData : []);
-      const kendaraanData = await kendaraanRes.json();
-      setKendaraanList(Array.isArray(kendaraanData) ? kendaraanData : []);
+      if (kelurahanRes.ok) {
+        const kelData = await kelurahanRes.json();
+        setKelurahanList(Array.isArray(kelData) ? kelData : []);
+      }
+      if (zonaRes.ok) {
+        const zonaData = await zonaRes.json();
+        setZonaList(Array.isArray(zonaData) ? zonaData : []);
+      }
+      if (petugasRes.ok) {
+        const petugasData = await petugasRes.json();
+        setPetugasList(Array.isArray(petugasData) ? petugasData : []);
+      }
+      if (kendaraanRes.ok) {
+        const kendaraanData = await kendaraanRes.json();
+        setKendaraanList(Array.isArray(kendaraanData) ? kendaraanData : []);
+      }
     } catch {
       showToast("Gagal memuat data rute", "error");
     } finally {
@@ -298,6 +309,9 @@ function RuteContent() {
         fetch(`/api/jadwal?${params}`),
         fetch("/api/pelanggan"),
       ]);
+      if (!jadwalRes.ok || !pelangganRes.ok) {
+        throw new Error("Gagal memuat jadwal");
+      }
       setJadwal(await jadwalRes.json());
       setPelangganList(await pelangganRes.json());
     } catch {

@@ -13,6 +13,8 @@ import {
   formatTanggalIndo,
   BULAN_INDO,
 } from "@/lib/invoice-format";
+import { getBrandConfig } from "@/lib/brand";
+import { resolveTenantByHost } from "@/lib/tenant/config";
 import "./bayar-tagihan.css";
 
 type DetailTagihan = {
@@ -49,6 +51,15 @@ type DetailTagihan = {
     tahun: number;
     noInvoice: string | null;
   } | null;
+  duitkuAktif?: boolean;
+  paymentInfo?: {
+    qrisAdminFee: number;
+    bankName: string | null;
+    bankAccountNumber: string | null;
+    bankAccountHolder: string | null;
+    hasManualBank: boolean;
+    whatsappAdmin: string;
+  };
 };
 
 type PaymentChannel = {
@@ -129,6 +140,22 @@ function BayarTagihanContent() {
   const [pollingStatus, setPollingStatus] = useState<string | null>(null);
   const [downloadingCard, setDownloadingCard] = useState(false);
 
+  const defaultBrand = getBrandConfig();
+  const [brandName, setBrandName] = useState(defaultBrand.name);
+  const [brandCity, setBrandCity] = useState(defaultBrand.city);
+  const [brandLogo, setBrandLogo] = useState(defaultBrand.logoUrl);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const res = resolveTenantByHost(window.location.hostname);
+      if (res.isValid && !res.isCore) {
+        setBrandName(res.tenant.branding?.namaMitra || defaultBrand.name);
+        setBrandCity(res.tenant.branding?.kota || defaultBrand.city);
+        setBrandLogo(res.tenant.branding?.logoUrl || defaultBrand.logoUrl);
+      }
+    }
+  }, [defaultBrand.city, defaultBrand.logoUrl, defaultBrand.name]);
+
   const handleDownloadCard = async () => {
     if (!onPageQris) return;
     setDownloadingCard(true);
@@ -139,8 +166,8 @@ function BayarTagihanContent() {
         orderId: onPageQris.orderId,
         noInvoice: tagihan?.noInvoice || inputInvoice || invoiceParam,
         namaPelanggan: tagihan?.pelanggan.nama,
-        brandName: "UPS HERU",
-        city: "Kota Depok",
+        brandName,
+        city: brandCity,
       });
       showToast("Gambar voucher QRIS lengkap berhasil disimpan!");
     } catch (err) {
@@ -255,25 +282,43 @@ function BayarTagihanContent() {
     return () => clearInterval(interval);
   }, [onPageQris, pollingStatus, tagihan?.noInvoice, invoiceParam, loadTagihan]);
 
-  // Muat channel gateway (hanya SQ NusaPay & BCA Manual)
+  // Muat channel gateway secara dinamis dari konfigurasi payment tenant
   useEffect(() => {
     if (!tagihan) return;
-    setChannels([
-      {
+    const qrisFee = tagihan.paymentInfo?.qrisAdminFee ?? 1500;
+    const bankLabel = tagihan.paymentInfo?.bankName
+      ? `Transfer ${tagihan.paymentInfo.bankName} (Kode Unik)`
+      : "Transfer Bank Manual";
+
+    const list: PaymentChannel[] = [];
+    if (tagihan.duitkuAktif !== false) {
+      list.push({
         id: "SQ",
-        name: "QRIS NusaPay",
-        fee: "Tanpa biaya admin",
-        isFree: true,
+        name: "QRIS Instan (Semua Bank & E-Wallet)",
+        fee: qrisFee === 0 ? "Tanpa biaya admin" : `Biaya layanan Rp ${qrisFee.toLocaleString("id-ID")}`,
+        isFree: qrisFee === 0,
         logo: "/qris.svg",
-      },
-      {
+      });
+    }
+    if (tagihan.paymentInfo?.hasManualBank) {
+      list.push({
         id: "BCA_MANUAL",
-        name: "Transfer BCA (Kode Unik)",
+        name: bankLabel,
         fee: "Tanpa biaya admin",
         isFree: true,
         logo: "/bca.svg",
-      },
-    ]);
+      });
+    }
+    if (list.length === 0) {
+      list.push({
+        id: "BCA_MANUAL",
+        name: "Konfirmasi Pembayaran Manual",
+        fee: "Hubungi Admin Resmi",
+        isFree: true,
+        logo: "/bca.svg",
+      });
+    }
+    setChannels(list);
   }, [tagihan]);
 
   const handleSalinInvoice = () => {
@@ -320,11 +365,12 @@ function BayarTagihanContent() {
               margin: 2,
               color: { dark: "#0f172a", light: "#ffffff" },
             });
+            const qrisFee = tagihan.paymentInfo?.qrisAdminFee ?? 1500;
             setOnPageQris({
               qrDataUrl,
               paymentUrl: data.paymentUrl,
               orderId: data.orderId,
-              amount: tagihan.total,
+              amount: typeof data.totalBayar === "number" ? data.totalBayar : tagihan.total + qrisFee,
             });
             setPollingStatus("pending");
             setProcessingPayment(false);
@@ -353,18 +399,29 @@ function BayarTagihanContent() {
   // Rumus kode unik deterministik berdasarkan ID tagihan (misal: 100 - 999)
   const kodeUnik = tagihan ? ((tagihan.id % 900) + 100) : 278;
   const totalTransferBca = tagihan ? tagihan.total + kodeUnik : 0;
+  const bankName = tagihan?.paymentInfo?.bankName || "";
+  const bankAcc = tagihan?.paymentInfo?.bankAccountNumber || "";
+  const bankHolder = tagihan?.paymentInfo?.bankAccountHolder || "";
+  const hasManualBank = Boolean(bankName && bankAcc && bankHolder);
+  const waDigits =
+    tagihan?.paymentInfo?.whatsappAdmin ||
+    defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") ||
+    "";
 
-  const waUrlKonfirmasi = tagihan
-    ? `https://wa.me/6281400782617?text=${encodeURIComponent(
-        `Halo Admin UPS HERU, saya sudah melakukan pembayaran retribusi sampah via Transfer Bank BCA:\n\n` +
-        `• No. Invoice    : ${tagihan.noInvoice}\n` +
-        `• Nama Warga     : ${tagihan.pelanggan.nama}\n` +
-        `• Rekening Tujuan: BCA 7651211445 a.n SURYANI\n` +
-        `• Jumlah Pas     : ${formatRupiahSkylite(totalTransferBca)} (termasuk kode unik ${kodeUnik})\n` +
-        (namaPengirim.trim() ? `• Rekening Pengirim: a.n ${namaPengirim.trim()}\n` : "") +
-        `\nMohon bantu diverifikasi ya Admin. Bukti transfer saya lampirkan berikut ini. Terima kasih! 🙏`
-      )}`
-    : "#";
+  const waUrlKonfirmasi =
+    tagihan && waDigits
+      ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+          `Halo Admin ${brandName}, saya sudah melakukan pembayaran retribusi sampah` +
+            (hasManualBank ? ` via Transfer Bank ${bankName}` : "") +
+            `:\n\n` +
+            `• No. Invoice    : ${tagihan.noInvoice}\n` +
+            `• Nama Warga     : ${tagihan.pelanggan.nama}\n` +
+            (hasManualBank ? `• Rekening Tujuan: ${bankName} ${bankAcc} a.n ${bankHolder}\n` : "") +
+            `• Jumlah Pas     : ${formatRupiahSkylite(totalTransferBca)} (termasuk kode unik ${kodeUnik})\n` +
+            (namaPengirim.trim() ? `• Rekening Pengirim: a.n ${namaPengirim.trim()}\n` : "") +
+            `\nMohon bantu diverifikasi ya Admin. Bukti transfer saya lampirkan berikut ini. Terima kasih! 🙏`
+        )}`
+      : "#";
 
   const handleKirimBuktiTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -375,6 +432,7 @@ function BayarTagihanContent() {
     }
     setUploadingBukti(true);
     try {
+      const targetDesc = hasManualBank ? `${bankName} ${bankAcc} a.n ${bankHolder}` : brandName;
       const res = await fetch("/api/publik/bayar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -383,7 +441,7 @@ function BayarTagihanContent() {
           tagihanId: tagihan.id,
           metode: "transfer",
           buktiBayar: buktiBayarFile,
-          catatan: `Transfer BCA 7651211445 a.n SURYANI (Total Pas: ${formatRupiahSkylite(totalTransferBca)})` + (namaPengirim.trim() ? ` - Pengirim: ${namaPengirim.trim()}` : ""),
+          catatan: `Transfer ${targetDesc} (Total Pas: ${formatRupiahSkylite(totalTransferBca)})` + (namaPengirim.trim() ? ` - Pengirim: ${namaPengirim.trim()}` : ""),
         }),
       });
       const data = await res.json();
@@ -425,8 +483,7 @@ function BayarTagihanContent() {
           <section className="pp-card p-6 text-center">
             <div className="pp-logo mb-2">
               <span className="pp-shine">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/ups-heru-logo.jpg" alt="UPS HERU" />
+                <img src={brandLogo} alt={brandName} />
               </span>
             </div>
             <h2 className="text-lg font-extrabold text-slate-900 mb-1">Cek & Bayar Tagihan</h2>
@@ -465,7 +522,7 @@ function BayarTagihanContent() {
           <section className="pp-card p-10 text-center">
             <div className="w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
             <p className="text-sm font-bold text-slate-700">Memuat rincian tagihan...</p>
-            <p className="text-xs text-slate-400 mt-1">Mengambil data aman dari server resmi UPS HERU</p>
+            <p className="text-xs text-slate-400 mt-1">Mengambil data aman dari server resmi {brandName}</p>
           </section>
         )}
 
@@ -492,8 +549,7 @@ function BayarTagihanContent() {
               <div className="pp-tk-top">
                 <div className="pp-logo">
                   <span className="pp-shine">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/ups-heru-logo.jpg" alt="UPS HERU DEPOK" />
+                    <img src={brandLogo} alt={brandName} />
                   </span>
                 </div>
                 <div className="pp-hero">
@@ -544,7 +600,9 @@ function BayarTagihanContent() {
                   <div className="pp-row">
                     <span className="k">♻️ Paket</span>
                     <span className="v">
-                      {tagihan.pelanggan.kategori === "level_2" ? "Retribusi Usaha / Niaga" : "Retribusi Rumah Tangga"}
+                      {tagihan.pelanggan.kategori
+                        ? `Retribusi ${tagihan.pelanggan.kategori.replace(/_/g, " ").toUpperCase()}`
+                        : "Retribusi Kebersihan"}
                     </span>
                   </div>
                   <div className="pp-row">
@@ -561,16 +619,18 @@ function BayarTagihanContent() {
                   >
                     📄 Lihat Invoice
                   </Link>
-                  <a
-                    className="pp-btn ghost"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={`https://wa.me/6281400782617?text=${encodeURIComponent(
-                      `Halo Admin UPS HERU, saya ingin bertanya tentang tagihan ${tagihan.noInvoice} a.n ${tagihan.pelanggan.nama}.`
-                    )}`}
-                  >
-                    💬 Hubungi CS
-                  </a>
+                  {waDigits && (
+                    <a
+                      className="pp-btn ghost"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                        `Halo Admin ${brandName}, saya ingin bertanya tentang tagihan ${tagihan.noInvoice} a.n ${tagihan.pelanggan.nama}.`
+                      )}`}
+                    >
+                      💬 Hubungi CS
+                    </a>
+                  )}
                 </div>
               </div>
             </section>
@@ -583,8 +643,7 @@ function BayarTagihanContent() {
                   <div className="ring">✓</div>
                   <h2>Tagihan Sudah Lunas</h2>
                   <p>
-                    Terima kasih atas pembayaran retribusi kebersihan Anda. Iuran ini membantu mewujudkan
-                    lingkungan Kota Depok yang bersih, sehat, dan terkelola dengan baik.
+                    Terima kasih atas pembayaran retribusi kebersihan Anda bersama {brandName}. Iuran ini membantu mewujudkan lingkungan yang bersih, sehat, dan terkelola dengan baik.
                   </p>
                   <Link
                     href={`/invoice-tagihan?invoice=${encodeURIComponent(tagihan.noInvoice)}`}
@@ -631,7 +690,7 @@ function BayarTagihanContent() {
                         <span>Bukti Pembayaran Sedang Diverifikasi Kasir</span>
                       </div>
                       <p className="text-[11px] text-amber-700 leading-relaxed">
-                        Bukti transfer Anda telah diterima sistem dan sedang dalam antrean verifikasi kasir UPS HERU. Anda tidak perlu mentransfer ulang. Kuitansi resmi akan langsung diterbitkan begitu diverifikasi.
+                        Bukti transfer Anda telah diterima sistem dan sedang dalam antrean verifikasi kasir {brandName}. Anda tidak perlu mentransfer ulang. Kuitansi resmi akan langsung diterbitkan begitu diverifikasi.
                       </p>
                     </div>
                   )}
@@ -660,9 +719,14 @@ function BayarTagihanContent() {
                         role="button"
                         tabIndex={0}
                         onClick={() => handleBayar(ch.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleBayar(ch.id);
+                          }
+                        }}
                       >
                         <div className="logo">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={ch.logo} alt={ch.name} loading="lazy" />
                         </div>
                         <div className="nm">{ch.name}</div>
@@ -686,37 +750,49 @@ function BayarTagihanContent() {
                     </div>
                   )}
 
-                  {/* KARTU RINCIAN TRANSFER MANUAL BANK BCA */}
+                  {/* KARTU RINCIAN TRANSFER MANUAL (DINAMIS PER TENANT) */}
                   {selectedMethod === "BCA_MANUAL" && tagihan && (
                     <div className="pp-bca-box">
                       <div className="pp-bca-title">
                         <span>🏦</span>
-                        <span>Instruksi Transfer Manual Bank BCA</span>
+                        <span>
+                          {hasManualBank
+                            ? `Instruksi Transfer Manual Bank ${bankName}`
+                            : `Konfirmasi Pembayaran ${brandName}`}
+                        </span>
                       </div>
 
-                      <div className="pp-bca-row">
-                        <span className="text-slate-500 text-xs">Bank Tujuan</span>
-                        <span className="val text-xs">BCA (Bank Central Asia)</span>
-                      </div>
+                      {hasManualBank ? (
+                        <>
+                          <div className="pp-bca-row">
+                            <span className="text-slate-500 text-xs">Bank Tujuan</span>
+                            <span className="val text-xs">{bankName}</span>
+                          </div>
 
-                      <div className="pp-bca-row">
-                        <span className="text-slate-500 text-xs">Nomor Rekening</span>
-                        <div className="val">
-                          <span className="font-mono font-bold tracking-wider text-emerald-800 text-sm">7651211445</span>
-                          <button
-                            type="button"
-                            className="pp-copy-btn"
-                            onClick={() => handleSalinTeks("7651211445", "Nomor Rekening BCA")}
-                          >
-                            📋 Salin
-                          </button>
+                          <div className="pp-bca-row">
+                            <span className="text-slate-500 text-xs">Nomor Rekening</span>
+                            <div className="val">
+                              <span className="font-mono font-bold tracking-wider text-emerald-800 text-sm">{bankAcc}</span>
+                              <button
+                                type="button"
+                                className="pp-copy-btn"
+                                onClick={() => handleSalinTeks(bankAcc, `Nomor Rekening ${bankName}`)}
+                              >
+                                📋 Salin
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="pp-bca-row">
+                            <span className="text-slate-500 text-xs">Atas Nama</span>
+                            <span className="val text-emerald-950 font-bold text-xs uppercase">{bankHolder}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="pp-bca-alert">
+                          <strong>Info Pengelola:</strong> Rekening transfer manual belum dikonfigurasi pada pengaturan mitra. Gunakan QRIS instan (jika aktif) atau konfirmasi langsung ke WhatsApp resmi pengelola.
                         </div>
-                      </div>
-
-                      <div className="pp-bca-row">
-                        <span className="text-slate-500 text-xs">Atas Nama</span>
-                        <span className="val text-emerald-950 font-bold text-xs uppercase">SURYANI</span>
-                      </div>
+                      )}
 
                       <div className="pp-bca-row">
                         <span className="text-slate-500 text-xs">Tagihan Pokok</span>
@@ -795,7 +871,14 @@ function BayarTagihanContent() {
                               <div
                                 role="button"
                                 tabIndex={0}
+                                aria-label="Pilih atau ambil foto bukti transfer"
                                 onClick={() => fileInputRef.current?.click()}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    fileInputRef.current?.click();
+                                  }
+                                }}
                                 className="pp-dropzone"
                               >
                                 <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl mb-1.5 shadow-sm">
@@ -811,7 +894,6 @@ function BayarTagihanContent() {
                             ) : (
                               <div className="pp-preview-wrap">
                                 <div className="relative w-full h-44 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
                                     src={buktiBayarFile}
                                     alt="Preview Bukti Transfer"
@@ -839,10 +921,11 @@ function BayarTagihanContent() {
 
                             {/* Nama Pengirim */}
                             <div className="mt-3.5 space-y-1 text-left">
-                              <label className="block text-xs font-bold text-slate-700">
+                              <label htmlFor="nama-pengirim-input" className="block text-xs font-bold text-slate-700">
                                 Nama Pemilik Rekening Pengirim (opsional):
                               </label>
                               <input
+                                id="nama-pengirim-input"
                                 type="text"
                                 placeholder="Contoh: a.n. Budi Santoso"
                                 value={namaPengirim}
@@ -882,7 +965,7 @@ function BayarTagihanContent() {
 
                   <div className="pp-safe">
                     <span>🛡️</span>
-                    <div>Pembayaran aman & diverifikasi langsung oleh pengelola resmi UPS HERU Kota Depok.</div>
+                    <div>Pembayaran aman &amp; diverifikasi langsung oleh pengelola resmi {brandName}.</div>
                   </div>
                 </div>
               )}
@@ -892,7 +975,7 @@ function BayarTagihanContent() {
 
         {/* FOOTER */}
         <footer className="pp-foot">
-          <p>© {new Date().getFullYear()} UPS HERU Kota Depok · All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {brandName} · All rights reserved.</p>
           <p>Layanan Pengelolaan Sampah Terpadu & Retribusi TPS 3R</p>
         </footer>
 
@@ -901,18 +984,23 @@ function BayarTagihanContent() {
 
         {/* MODAL QRIS ON-PAGE */}
         {onPageQris && (
-          <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scan QRIS Pembayaran"
+            className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in"
+          >
             <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 sm:p-8 max-w-sm w-full space-y-4 text-center">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/qris.svg" alt="QRIS" className="h-4 w-auto object-contain" />
-                  <h3 className="text-sm font-extrabold text-slate-900">Scan QRIS NusaPay</h3>
+                  <h3 className="text-sm font-extrabold text-slate-900">Scan QRIS Pembayaran</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOnPageQris(null)}
+                  aria-label="Tutup modal QRIS"
                   className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold"
                 >
                   ✕
@@ -920,10 +1008,9 @@ function BayarTagihanContent() {
               </div>
 
               <div className="bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-inner inline-block mx-auto">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={onPageQris.qrDataUrl}
-                  alt="QRIS Tagihan UPS HERU"
+                  alt={`QRIS Tagihan ${brandName}`}
                   className="w-64 h-64 mx-auto object-contain"
                 />
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { getBrandConfig } from "@/lib/brand";
 import MarkdownReportView from "@/components/admin/MarkdownReportView";
 import VirtualCommandRoom, {
   AgentId,
@@ -199,7 +200,7 @@ export default function AiCommandHubPage() {
       ],
       prompts: [
         "Analisis potensi penyesuaian tarif bagi segmen niaga kecil",
-        "Di mana potensi klaster perumahan baru untuk ekspansi UPS HERU?",
+        "Di mana potensi klaster perumahan baru untuk ekspansi layanan?",
         "Tampilkan tren pertumbuhan KK aktif dalam 3 bulan terakhir",
       ],
       greeting:
@@ -759,7 +760,7 @@ export default function AiCommandHubPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            Pusat analitik operasional terpadu UPS HERU dengan 5 Meja Kerja Agen Virtual dan Pusat Review & Arsip Laporan manajemen.
+            Pusat analitik operasional terpadu {getBrandConfig().name} dengan 5 Meja Kerja Agen Virtual dan Pusat Review & Arsip Laporan manajemen.
           </p>
         </div>
 

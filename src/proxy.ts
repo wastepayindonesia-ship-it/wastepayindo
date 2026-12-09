@@ -32,16 +32,22 @@ const PAGE_ROLES: Record<string, number> = {
   "/sticker": 20, // kasir+: cetak sticker nomor pelanggan
   "/pelanggan": 20, // kasir+
   "/tagihan": 10, // semua role
+  "/tagihan-cetak": 10, // semua role (petugas di-scope kelurahan)
+  "/rekap-rt-cetak": 20, // kasir+: rekap penagihan RT
+  "/kwitansi": 10, // semua role: cetak kwitansi pembayaran
   "/petugas": 50, // admin+
   "/rute": 50, // admin+
   "/jadwal": 10, // semua role
   "/pengangkutan": 10, // semua role
+  "/surat-jalan": 10, // semua role: manifest pengangkutan harian
   "/komplain": 10, // semua role
   "/absensi": 10, // petugas: absen masuk/selesai
   "/klaim": 10, // petugas: klaim tunjangan
+  "/klaim-cetak": 10, // petugas+: slip klaim dana lapangan
   "/manajemen-tarif": 50, // admin+: kelola tarif & paket
   "/transit": 50, // admin+: kelola titik transit (petugas melihat via peta, bukan halaman ini)
   "/pengeluaran": 50, // admin+
+  "/pengeluaran-cetak": 50, // admin+: slip pengeluaran operasional
   "/laporan": 20, // kasir+
   "/laporan-cetak": 20,
   "/laporan-pembayaran-cetak": 20,
@@ -51,6 +57,7 @@ const PAGE_ROLES: Record<string, number> = {
   "/pengaturan": 50, // admin+
   "/notifikasi": 20, // kasir+
   "/rekonsiliasi": 50, // admin+
+  "/rekonsiliasi-cetak": 50, // admin+: berita acara rekonsiliasi kas
   "/tpa": 50, // admin+
   "/chat": 50, // admin+: chat petugas ↔ admin
   "/users": 100, // superadmin only
@@ -107,6 +114,8 @@ const API_ROLE_MAP: Record<string, number> = {
   "PATCH:/api/core/crm": 100,
   "GET:/api/core/mitra/register": 100,
   "PATCH:/api/core/mitra/register": 100,
+  "GET:/api/core/kecamatan-quota": 100,
+  "PATCH:/api/core/kecamatan-quota": 100,
 
   // Data Kontrol Kontak WA & Blast Calon Pelanggan (admin+)
   "GET:/api/data-kontrol": 50,
@@ -564,6 +573,14 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     lowerPath.startsWith("/pengaduan/") ||
     lowerPath === "/lacak" ||
     lowerPath.startsWith("/lacak/") ||
+    lowerPath === "/coverage" ||
+    lowerPath.startsWith("/coverage/") ||
+    lowerPath === "/privasi" ||
+    lowerPath.startsWith("/privasi/") ||
+    lowerPath === "/syarat-ketentuan" ||
+    lowerPath.startsWith("/syarat-ketentuan/") ||
+    lowerPath === "/hapus-akun" ||
+    lowerPath.startsWith("/hapus-akun/") ||
     lowerPath === "/pickup" ||
     lowerPath.startsWith("/pickup/") ||
     lowerPath === "/marketplace" ||
@@ -610,6 +627,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   // karena dipanggil dari service native Android yang tidak membawa cookie + Origin header.
   if (
     pathname === "/api/health" ||
+    pathname.startsWith("/api/cron") ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/api/publik") ||
     pathname.startsWith("/api/public") ||
@@ -772,15 +790,17 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Isolasi Tenant Boundary untuk API
+    // Isolasi Tenant Boundary untuk API (Single Unified WastePay Platform)
     if (user.role !== "superadmin") {
       if (tenantCtx.isCore) {
-        return NextResponse.json(
-          { error: "Forbidden: Akun operasional mitra tidak diizinkan mengakses API Core SaaS." },
-          { status: 403 }
-        );
-      }
-      if (!user.tenantId || user.tenantId !== tenantCtx.tenant.id) {
+        // Mitra di platform utama WastePay wajib terikat ke tenant mitra valid (bukan core)
+        if (!user.tenantId || user.tenantId === "tenant-core-o2w") {
+          return NextResponse.json(
+            { error: "Forbidden: Akun mitra harus terikat ke mitra aktif WastePay." },
+            { status: 403 }
+          );
+        }
+      } else if (!user.tenantId || user.tenantId !== tenantCtx.tenant.id) {
         return NextResponse.json(
           { error: "Forbidden: Akun Anda tidak memiliki izin pada tenant ini." },
           { status: 403 }
@@ -788,8 +808,8 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       }
     }
 
-    // Khusus Domain Core SaaS (o2whero.com): Tolak akses API operasional lokal tenant mikro
-    if (tenantCtx.isCore) {
+    // Khusus Superadmin di portal Control Hub WastePay: pisahkan dari endpoint operasional lokal
+    if (tenantCtx.isCore && user.role === "superadmin") {
       const isAllowedCoreApi =
         pathname.startsWith("/api/auth") ||
         pathname.startsWith("/api/core") ||
@@ -800,7 +820,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
 
       if (!isAllowedCoreApi) {
         return NextResponse.json(
-          { error: "Forbidden: Endpoint operasional lokal hanya tersedia melalui portal masing-masing tenant mitra." },
+          { error: "Forbidden: Endpoint operasional lokal hanya untuk akun operasional mitra." },
           { status: 403 }
         );
       }
@@ -865,24 +885,26 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     return NextResponse.redirect(url);
   }
 
-  // Isolasi Tenant Boundary untuk Halaman
+  // Isolasi Tenant Boundary untuk Halaman (Single Unified WastePay Platform)
   if (pageUser.role !== "superadmin") {
     if (tenantCtx.isCore) {
-      const url = new URL("/login", request.url);
-      url.searchParams.set("error", "core_restricted");
-      return NextResponse.redirect(url);
-    }
-    if (!pageUser.tenantId || pageUser.tenantId !== tenantCtx.tenant.id) {
+      if (!pageUser.tenantId || pageUser.tenantId === "tenant-core-o2w") {
+        const url = new URL("/login", request.url);
+        url.searchParams.set("error", "tenant_mismatch");
+        return NextResponse.redirect(url);
+      }
+    } else if (!pageUser.tenantId || pageUser.tenantId !== tenantCtx.tenant.id) {
       const url = new URL("/login", request.url);
       url.searchParams.set("error", "tenant_mismatch");
       return NextResponse.redirect(url);
     }
   }
 
-  // Khusus Domain Core SaaS Hub (o2whero.com):
-  // Blokir semua halaman operasional lokal mikro (pelanggan, tagihan, pengeluaran, laporan, absensi, peta, dll).
-  // Bahkan untuk Superadmin sekalipun, domain Core hanya melayani Control Plane.
-  if (tenantCtx.isCore) {
+  const isSuperadminControlMode = tenantCtx.isCore && pageUser.role === "superadmin";
+
+  // Khusus Mode Control Tower WastePay (Superadmin di host utama):
+  // Hanya izinkan halaman kontrol & AI Hub, bukan data operasional mikro satu mitra.
+  if (isSuperadminControlMode) {
     const isAllowedCorePage =
       pathname === "/" ||
       pathname === "/login" ||
@@ -925,10 +947,8 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     }
   }
 
-  // Khusus Domain Tenant Mitra (upsheru.com dll):
-  // Blokir modul SaaS Control Plane platform pusat (tenants, subscriptions, saas-billing, revenue, tenant-roi, crm-prospek, environmental-impact, platform-settings, ecosystem-map, notifikasi-saas).
-  // Halaman-halaman tersebut hanya milik platform Core O2W HERO.
-  if (!tenantCtx.isCore) {
+  // Khusus Mitra Operasional: blokir modul Kontrol Pusat WastePay (tenants, revenue, crm-prospek, dll).
+  if (!isSuperadminControlMode) {
     const isCoreOnlyPage =
       pathname === "/tenants" ||
       pathname.startsWith("/tenants/") ||

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
+import { requireTenantContext, buildTenantFilter } from "@/lib/tenant";
 import { kirimWhatsApp, isWaEnabled, sleep } from "@/lib/wa";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +12,10 @@ export const dynamic = "force-dynamic";
  * atau batch gagal ({ retryAllFailed: true, limit: 20 }).
  */
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
 
   try {
     const body = await request.json();
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
     } else if (retryAllFailed) {
       const maxLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
       const failed = await prisma.notifikasi.findMany({
-        where: { status: "gagal" },
+        where: { ...tenantFilter, status: "gagal" },
         select: { id: true },
         orderBy: { createdAt: "desc" },
         take: maxLimit,
@@ -47,7 +46,7 @@ export async function POST(request: Request) {
     }
 
     const items = await prisma.notifikasi.findMany({
-      where: { id: { in: targetIds } },
+      where: { ...tenantFilter, id: { in: targetIds } },
     });
 
     if (items.length === 0) {

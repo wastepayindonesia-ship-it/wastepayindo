@@ -65,6 +65,10 @@ describe("Tenant Domain Isolation & Misdirection Guard", () => {
 
   it("permits official domains with isValid = true", () => {
     expect(resolveTenantByHost("o2whero.com").isValid).toBe(true);
+    expect(resolveTenantByHost("bersihinid.vercel.app").isValid).toBe(true);
+    expect(resolveTenantByHost("bersihinid.vercel.app").isCore).toBe(true);
+    expect(resolveTenantByHost("bersihinid.vercel.app").isPilot).toBe(false);
+    expect(resolveTenantByHost("bersihinid.vercel.app").tenant.namaMitra).toBe("Bersihin");
     expect(resolveTenantByHost("upsheru.com").isValid).toBe(true);
     expect(resolveTenantByHost("mitra-test.vercel.app").isValid).toBe(true);
     expect(resolveTenantByHost("potonglink.com").isValid).toBe(true);

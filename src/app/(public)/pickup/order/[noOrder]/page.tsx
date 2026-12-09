@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
+import { getBrandConfig } from "@/lib/brand";
 import {
   Truck,
   CheckCircle2,
@@ -19,6 +21,9 @@ import {
   PackageCheck,
   QrCode,
   Upload,
+  Zap,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 const STATUS_STEPS = [
@@ -43,34 +48,100 @@ export default function PickupOrderDetailPage({
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Payment upload states
+  // Payment upload & Duitku instant QRIS states
   const [payMethod, setPayMethod] = useState<"qris" | "transfer">("qris");
   const [proofPreview, setProofPreview] = useState<string>("");
   const [uploadingProof, setUploadingProof] = useState(false);
   const [proofMsg, setProofMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [qrisImgBroken, setQrisImgBroken] = useState(false);
+  const [duitkuLoading, setDuitkuLoading] = useState(false);
+  const [duitkuChecking, setDuitkuChecking] = useState(false);
+  const [duitkuError, setDuitkuError] = useState("");
+  const [duitkuData, setDuitkuData] = useState<{
+    orderId: string;
+    paymentUrl?: string;
+    qrDataUrl?: string;
+    tagihanPokok: number;
+    biayaAdmin: number;
+    totalBayar: number;
+  } | null>(null);
+
+  const fetchOrder = useCallback(async (overrideDuitkuOrderId?: string) => {
+    try {
+      const qs =
+        overrideDuitkuOrderId ||
+        (typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("duitkuOrderId")
+          : null);
+      const url = `/api/pickup/order/${encodeURIComponent(noOrder)}${
+        qs ? `?duitkuOrderId=${encodeURIComponent(qs)}` : ""
+      }`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.ok && json.data) {
+        setOrder(json.data);
+        if (json.paymentInfo) setPaymentInfo(json.paymentInfo);
+        if (json.data.metodeBayar === "transfer") setPayMethod("transfer");
+      } else {
+        setError(json.error || "Pesanan tidak ditemukan");
+      }
+    } catch (err) {
+      console.error("Fetch order error:", err);
+      setError("Gagal memuat status pesanan");
+    } finally {
+      setLoading(false);
+    }
+  }, [noOrder]);
 
   useEffect(() => {
-    async function fetchOrder() {
-      try {
-        const res = await fetch(`/api/pickup/order/${encodeURIComponent(noOrder)}`);
-        const json = await res.json();
-        if (json.ok && json.data) {
-          setOrder(json.data);
-          if (json.paymentInfo) setPaymentInfo(json.paymentInfo);
-          if (json.data.metodeBayar === "transfer") setPayMethod("transfer");
-        } else {
-          setError(json.error || "Pesanan tidak ditemukan");
-        }
-      } catch (err) {
-        console.error("Fetch order error:", err);
-        setError("Gagal memuat status pesanan");
-      } finally {
-        setLoading(false);
-      }
-    }
     fetchOrder();
-  }, [noOrder]);
+  }, [fetchOrder]);
+
+  const handleCreateInstantQris = async () => {
+    setDuitkuLoading(true);
+    setDuitkuError("");
+    try {
+      const res = await fetch(`/api/pickup/order/${encodeURIComponent(noOrder)}/duitku`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethod: "SQ" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setDuitkuError(json.error || "Gagal membuat QRIS otomatis.");
+        return;
+      }
+      let qrDataUrl: string | undefined;
+      if (json.qrString) {
+        try {
+          qrDataUrl = await QRCode.toDataURL(String(json.qrString), { width: 260, margin: 2 });
+        } catch {}
+      }
+      setDuitkuData({
+        orderId: json.orderId,
+        paymentUrl: json.paymentUrl,
+        qrDataUrl,
+        tagihanPokok: json.tagihanPokok,
+        biayaAdmin: json.biayaAdmin,
+        totalBayar: json.totalBayar,
+      });
+    } catch {
+      setDuitkuError("Koneksi gagal saat menghubungi gateway pembayaran.");
+    } finally {
+      setDuitkuLoading(false);
+    }
+  };
+
+  const handleCheckDuitkuStatus = async () => {
+    if (!duitkuData?.orderId) return;
+    setDuitkuChecking(true);
+    setDuitkuError("");
+    try {
+      await fetchOrder(duitkuData.orderId);
+    } finally {
+      setDuitkuChecking(false);
+    }
+  };
 
   const handleSelectProofFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -410,7 +481,7 @@ export default function PickupOrderDetailPage({
                 </p>
                 {order.kelurahan && (
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Kel. {order.kelurahan}, Kec. {order.kecamatan || "Kota Depok"}
+                    Kel. {order.kelurahan}{order.kecamatan ? `, Kec. ${order.kecamatan}` : ""}
                   </p>
                 )}
                 {order.patokan && (
@@ -444,13 +515,13 @@ export default function PickupOrderDetailPage({
                 Tim operasional kami siap membantu koordinasi armada Anda melalui WhatsApp resmi.
               </p>
               <a
-                href={`https://wa.me/${(paymentInfo?.whatsappKontak || "6285353286062").replace(/[^\d]/g, "").replace(/^0/, "62")}?text=Halo%20Admin,%20saya%20ingin%20menanyakan%20status%20order%20pickup%20nomor%20${encodeURIComponent(order.noOrder)}`}
+                href={`https://wa.me/${(paymentInfo?.whatsappKontak || getBrandConfig().whatsapp).replace(/[^\d]/g, "").replace(/^0/, "62")}?text=Halo%20Admin,%20saya%20ingin%20menanyakan%20status%20order%20pickup%20nomor%20${encodeURIComponent(order.noOrder)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800"
               >
                 <Phone className="w-3.5 h-3.5" />
-                Hubungi Admin {paymentInfo?.namaMitra || "UPS HERU"}
+                Hubungi Admin {paymentInfo?.namaMitra || getBrandConfig().name}
               </a>
             </div>
           </div>
@@ -480,6 +551,101 @@ export default function PickupOrderDetailPage({
                 </span>
               </div>
             </div>
+
+            {paymentInfo?.duitkuAktif && (
+              <div className="p-4 rounded-xl bg-gradient-to-br from-slate-950 via-zinc-900 to-slate-900 text-white border border-zinc-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 rounded-lg bg-[#ff5b1f]/20 text-[#ff5b1f]">
+                      <Zap className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs sm:text-sm font-bold text-white">
+                        Bayar Instan QRIS Otomatis
+                      </p>
+                      <p className="text-[11px] text-zinc-300">
+                        Terverifikasi detik itu juga tanpa perlu kirim bukti transfer.
+                        {Number(paymentInfo?.qrisAdminFee || 0) > 0
+                          ? ` Biaya QRIS: Rp ${Number(paymentInfo.qrisAdminFee).toLocaleString("id-ID")}.`
+                          : " Bebas biaya admin QRIS."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {!duitkuData && (
+                    <button
+                      type="button"
+                      disabled={duitkuLoading}
+                      onClick={handleCreateInstantQris}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#ff5b1f] hover:bg-[#e54e17] text-white font-bold text-xs shadow-sm disabled:opacity-60 transition-all"
+                    >
+                      {duitkuLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <QrCode className="w-3.5 h-3.5" />
+                      )}
+                      {duitkuLoading ? "Membuat QRIS..." : "Buat Kode QRIS Instan"}
+                    </button>
+                  )}
+                </div>
+
+                {duitkuError && (
+                  <p className="text-[11px] text-rose-300 bg-rose-950/60 border border-rose-800/70 rounded-lg px-3 py-2">
+                    {duitkuError}
+                  </p>
+                )}
+
+                {duitkuData && (
+                  <div className="pt-2 border-t border-zinc-800 flex flex-col sm:flex-row items-center gap-4">
+                    {duitkuData.qrDataUrl && (
+                      <img
+                        src={duitkuData.qrDataUrl}
+                        alt="QRIS Instan Duitku"
+                        className="w-40 h-40 rounded-xl bg-white p-2 object-contain shrink-0"
+                      />
+                    )}
+                    <div className="flex-1 space-y-2 text-xs text-zinc-200 w-full">
+                      <div className="flex justify-between">
+                        <span className="text-zinc-400">Nominal Pickup</span>
+                        <span>Rp {duitkuData.tagihanPokok.toLocaleString("id-ID")}</span>
+                      </div>
+                      {duitkuData.biayaAdmin > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-zinc-400">Biaya Layanan QRIS</span>
+                          <span>Rp {duitkuData.biayaAdmin.toLocaleString("id-ID")}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-bold text-sm text-white pt-1 border-t border-zinc-800">
+                        <span>Total Bayar</span>
+                        <span>Rp {duitkuData.totalBayar.toLocaleString("id-ID")}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {duitkuData.paymentUrl && (
+                          <a
+                            href={duitkuData.paymentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#ff5b1f] hover:bg-[#e54e17] text-white font-bold text-xs"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            Buka Halaman Pembayaran
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          disabled={duitkuChecking}
+                          onClick={handleCheckDuitkuStatus}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-semibold text-xs border border-zinc-700"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${duitkuChecking ? "animate-spin" : ""}`} />
+                          {duitkuChecking ? "Mengecek..." : "Cek Status Lunas"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {order.buktiBayar && (
               <div className="p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2">
@@ -536,7 +702,7 @@ export default function PickupOrderDetailPage({
                   </div>
                 ) : (
                   <div className="space-y-1.5 text-slate-700 dark:text-zinc-300">
-                    <p className="font-bold">Informasi Rekening Resmi {paymentInfo?.namaMitra || "UPS HERU"}:</p>
+                    <p className="font-bold">Informasi Rekening Resmi {paymentInfo?.namaMitra || getBrandConfig().name}:</p>
                     {paymentInfo?.bankAccount ? (
                       <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 font-mono text-xs">
                         <div>{paymentInfo.bankName || "Bank"}</div>

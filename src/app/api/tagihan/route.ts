@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import { updateTunggakan, hitungJatuhTempoKonsumen } from "@/lib/tagihan";
 import { generateNoInvoice } from "@/lib/invoice";
-import { resolveTenantByHost } from "@/lib/tenant";
+import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
 import {
   buildTagihanWa,
   isWaEnabled,
@@ -19,17 +19,30 @@ export async function GET(request: Request) {
   await updateTunggakan();
 
   const { searchParams } = new URL(request.url);
+  const session = await getSession();
 
-  // Isolasi Core Hub vs Tenant: o2whero.com adalah platform SaaS Control Plane, bukan TPS3R operasional
+  // Isolasi Mitra pada Platform Tunggal WastePay
   const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
   const tenantCtx = resolveTenantByHost(rawHost);
-  if (tenantCtx.isCore) {
-    const tenantIdParam = searchParams.get("tenantId") || searchParams.get("tenantSlug");
-    if (!tenantIdParam) {
-      return NextResponse.json([], {
-        headers: { "X-Total-Count": "0" },
-      });
+  const tenantIdParam = searchParams.get("tenantId") || searchParams.get("tenantSlug");
+  let activeTenantWhere: Record<string, any> = {};
+
+  if (!tenantCtx.isCore) {
+    activeTenantWhere = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
+  } else if (session && session.role !== "superadmin") {
+    if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+      return NextResponse.json([], { headers: { "X-Total-Count": "0" } });
     }
+    activeTenantWhere = buildTenantFilter(
+      session.tenantId,
+      session.tenantId === "tenant-pilot-upsheru"
+    );
+  } else if (tenantIdParam) {
+    activeTenantWhere = { tenantId: tenantIdParam };
+  } else {
+    return NextResponse.json([], {
+      headers: { "X-Total-Count": "0" },
+    });
   }
 
   const bulan = searchParams.get("bulan");
@@ -49,7 +62,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Status tidak valid" }, { status: 400 });
   }
 
-  const where: Prisma.TagihanWhereInput = { deletedAt: null };
+  const where: Prisma.TagihanWhereInput = {
+    deletedAt: null,
+    ...("tenantId" in activeTenantWhere
+      ? { tenantId: activeTenantWhere.tenantId }
+      : "OR" in activeTenantWhere
+      ? { AND: [activeTenantWhere] }
+      : {}),
+  };
 
   // Tagihan yang belum lunas milik pelanggan yang sudah dihapus tidak dimunculkan di antrean tagihan aktif.
   // Tagihan yang sudah LUNAS tetap ditampilkan demi rekonsiliasi kas pembukuan.

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { withTenantWhere, type TenantScope } from "./tenant";
 
 /**
  * Modul invoice — meniru pola tagihan ISP (contoh: skylite.id).
@@ -85,13 +86,20 @@ export async function getTagihanByNoInvoice(
  * massal (/tagihan-cetak). Diurutkan per wilayah lalu kode pelanggan agar
  * petugas mudah mendistribusikan tagihan per blok.
  */
-export async function getTagihanMassal(bulan: number, tahun: number) {
+export async function getTagihanMassal(
+  bulan: number,
+  tahun: number,
+  tenantScope?: TenantScope
+) {
   return prisma.tagihan.findMany({
-    where: {
-      bulan,
-      tahun,
-      deletedAt: null,
-    },
+    where: withTenantWhere(
+      {
+        bulan,
+        tahun,
+        deletedAt: null,
+      },
+      tenantScope
+    ),
     include: {
       pelanggan: {
         select: {

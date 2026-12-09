@@ -1,4 +1,5 @@
 import { TenantConfig, TenantContext } from "./types";
+import { getBrandConfig } from "@/lib/brand";
 
 /**
  * Fallback objek untuk tenant yang gagal di-resolve (TIDAK pernah memakai PILOT_TENANT sebagai fallback diam-diam).
@@ -12,7 +13,7 @@ export const UNRESOLVED_TENANT: TenantConfig = {
   primaryDomain: "",
   branding: {
     namaMitra: "Domain Tidak Terdaftar",
-    tagline: "Domain tidak terdaftar dalam platform O2W HERO.",
+    tagline: "Domain tidak terdaftar dalam platform WastePay.",
   },
   dbConfig: {
     isDedicated: false,
@@ -29,27 +30,33 @@ export const UNRESOLVED_TENANT: TenantConfig = {
 };
 
 /**
- * Tenant Inti / Core Hub (o2whero.com)
- * Bertindak sebagai SaaS Control Plane sebelum domain baru dipasang.
+ * Platform Inti Tunggal WastePay
+ * Bertindak sebagai hub terpadu (Control Tower Superadmin + Portal Mitra Terisolasi).
  */
 export const CORE_TENANT: TenantConfig = {
   id: "tenant-core-o2w",
   slug: "o2w-core",
-  namaMitra: "O2W Hero",
+  namaMitra: "Bersihin",
   tipe: "core",
   domains: [
+    "wastepay.id",
+    "www.wastepay.id",
+    "bersihinid.vercel.app",
+    "bersihin.id",
+    "www.bersihin.id",
+    "core.bersihin.id",
     "o2whero.com",
     "www.o2whero.com",
     "core.o2whero.com",
   ],
-  primaryDomain: "o2whero.com",
+  primaryDomain: "wastepay.id",
   branding: {
-    namaMitra: "O2W Hero Platform",
-    tagline: "Ekosistem & Solusi Terpadu Pengelolaan Sampah Multi-Mitra",
-    logoUrl: "/images/o2w-logo.svg",
-    warnaTema: "#0369a1", // Accessible Sky/Blue for Core SaaS
-    kota: "Indonesia",
-    emailKontak: "kontak@o2whero.com",
+    namaMitra: "WastePay",
+    tagline: "Platform Operasional & Retribusi Sampah Kota Depok",
+    logoUrl: "/images/wastepay-indonesia-logo.svg",
+    warnaTema: "#047857",
+    kota: "Kota Depok",
+    emailKontak: "kontak@wastepayindonesia.com",
     whatsappKontak: "+62 815-3284-3224",
   },
   dbConfig: {
@@ -209,6 +216,74 @@ export const ALLOWED_INTERNAL_HOSTS = new Set(
     : ["localhost", "127.0.0.1", "0.0.0.0", "103.126.117.220", "capacitor://localhost"]
 );
 
+export function getEnvCoreHosts(): Set<string> {
+  const hosts = new Set<string>();
+  const rawList = [process.env.CORE_HOSTS, process.env.NEXT_PUBLIC_CORE_HOSTS]
+    .filter(Boolean)
+    .join(",");
+
+  for (const item of rawList.split(",")) {
+    const clean = normalizeHost(item);
+    if (clean) hosts.add(clean);
+  }
+  return hosts;
+}
+
+/**
+ * Mengambil daftar hostname eksplisit yang diizinkan melalui env (untuk deployment Vercel / domain baru)
+ * tanpa membuka wildcard ke domain sembarang.
+ */
+export function getEnvConfiguredHosts(): Set<string> {
+  const hosts = new Set<string>();
+  const rawList = [
+    process.env.PRIMARY_TENANT_HOST,
+    process.env.NEXT_PUBLIC_PRIMARY_TENANT_HOST,
+    process.env.APP_HOSTS,
+    process.env.ALLOW_VERCEL_APP_URL === "true" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : undefined,
+    process.env.ALLOW_VERCEL_APP_URL === "true" ? process.env.VERCEL_URL : undefined,
+  ]
+    .filter(Boolean)
+    .join(",");
+
+  for (const item of rawList.split(",")) {
+    const clean = normalizeHost(item);
+    if (clean) hosts.add(clean);
+  }
+  return hosts;
+}
+
+/**
+ * Mengembalikan konfigurasi tenant operasional utama untuk deployment white-label
+ * berdasarkan NEXT_PUBLIC_BRAND_*, tanpa mengubah PILOT_TENANT untuk upsheru.com.
+ */
+export function getPrimaryOperationalTenant(): TenantConfig {
+  const brand = getBrandConfig();
+  if (!brand.isCustomBrand) {
+    return PILOT_TENANT;
+  }
+  const primaryHost =
+    normalizeHost(
+      process.env.PRIMARY_TENANT_HOST || process.env.NEXT_PUBLIC_PRIMARY_TENANT_HOST
+    ) || PILOT_TENANT.primaryDomain;
+
+  return {
+    ...PILOT_TENANT,
+    namaMitra: brand.name,
+    primaryDomain: primaryHost,
+    domains: Array.from(new Set([primaryHost, ...PILOT_TENANT.domains])),
+    branding: {
+      ...PILOT_TENANT.branding,
+      namaMitra: brand.name,
+      tagline: brand.tagline,
+      logoUrl: brand.logoUrl,
+      alamat: brand.address,
+      kota: brand.city,
+      emailKontak: brand.email,
+      whatsappKontak: brand.whatsapp,
+    },
+  };
+}
+
 /**
  * Global In-Memory Dynamic Tenant Registry Cache
  */
@@ -308,8 +383,14 @@ export function resolveTenantByHost(rawHost?: string | null): TenantContext {
   const host = normalizeHost(rawHost);
 
   // 1. Cek Core Platform exact domains
+  const coreEnvHosts = getEnvCoreHosts();
   const isCoreDomain =
     CORE_TENANT.domains.includes(host) ||
+    coreEnvHosts.has(host) ||
+    host === "bersihinid.vercel.app" ||
+    host === "bersihin.id" ||
+    host === "www.bersihin.id" ||
+    host === "core.bersihin.id" ||
     host === "o2whero.com" ||
     host === "www.o2whero.com" ||
     host === "core.o2whero.com";
@@ -384,15 +465,36 @@ export function resolveTenantByHost(rawHost?: string | null): TenantContext {
 
   // 3. Akses internal / development / direct VPS IP / Capacitor local bridge
   if (ALLOWED_INTERNAL_HOSTS.has(host) || (!host && process.env.NODE_ENV !== "production")) {
+    const primaryTenant = getPrimaryOperationalTenant();
     const protocol = host.includes("localhost") || host === "127.0.0.1" ? "http" : "https";
-    const currentHost = host || PILOT_TENANT.primaryDomain;
+    const currentHost = host || primaryTenant.primaryDomain;
     return {
-      tenant: PILOT_TENANT,
+      tenant: primaryTenant,
       isCore: false,
       isPilot: true,
       isValid: true,
       currentHost,
       baseUrl: `${protocol}://${currentHost}`,
+    };
+  }
+
+  // 3b. Host yang didaftarkan eksplisit via env (PRIMARY_TENANT_HOST / APP_HOSTS / ALLOW_VERCEL_APP_URL)
+  const envHosts = getEnvConfiguredHosts();
+  const isAllowedVercelPreview =
+    process.env.ALLOW_VERCEL_PREVIEW === "true" &&
+    process.env.VERCEL === "1" &&
+    Boolean(host && host.endsWith(".vercel.app"));
+
+  if ((host && envHosts.has(host)) || isAllowedVercelPreview) {
+    const isCoreMode = process.env.PRIMARY_TENANT_MODE === "core";
+    const tenant = isCoreMode ? CORE_TENANT : getPrimaryOperationalTenant();
+    return {
+      tenant,
+      isCore: isCoreMode,
+      isPilot: !isCoreMode,
+      isValid: true,
+      currentHost: host,
+      baseUrl: `https://${host}`,
     };
   }
 

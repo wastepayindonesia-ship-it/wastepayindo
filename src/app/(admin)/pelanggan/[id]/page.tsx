@@ -531,7 +531,7 @@ export default function DetailPelangganPage() {
                 <div className="w-full h-52 rounded-2xl border-2 border-dashed border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20 flex flex-col items-center justify-center text-amber-700 dark:text-amber-400 p-4 text-center">
                   <AlertTriangle className="w-8 h-8 mb-2 text-amber-500" />
                   <span className="text-sm font-bold">Foto Tidak Dapat Dimuat</span>
-                  <span className="text-xs text-amber-600/80 dark:text-amber-400/80 mt-1">Berkas gambar rusak atau belum terunggah</span>
+                  <span className="text-xs text-amber-700/90 dark:text-amber-400/80 mt-1">Berkas gambar rusak atau belum terunggah</span>
                 </div>
               ) : (
                 <div className="w-full h-52 rounded-2xl border-2 border-dashed border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/30 flex flex-col items-center justify-center text-slate-400 dark:text-zinc-500">

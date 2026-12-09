@@ -85,6 +85,9 @@ export default function AdminSyncIndicator() {
       {modalOpen && (
         <ClientPortal onClose={() => setModalOpen(false)}>
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pengaturan Penyimpanan Data Offline"
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
             onClick={() => setModalOpen(false)}
           >
@@ -110,6 +113,7 @@ export default function AdminSyncIndicator() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
+                aria-label="Tutup dialog penyimpanan data offline"
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-zinc-800"
               >
                 <X className="w-5 h-5" />

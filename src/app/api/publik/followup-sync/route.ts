@@ -4,6 +4,7 @@ import path from 'path';
 import { prisma } from '@/lib/prisma';
 import { ensureKesehatanSchema } from '@/lib/db-patch';
 import { persistBase64Image } from '@/lib/server/media-storage';
+import { readJsonCache, writeJsonCacheAtomic } from '@/lib/server/ephemeral-json-cache';
 import {
   buildPhoneVariants,
   deriveLiveUpdateFromPelanggan,
@@ -123,21 +124,11 @@ function getMasterList(): any[] {
 }
 
 function readUpdateFile(): Record<string, any> {
-  if (!fs.existsSync(UPDATE_FILE)) return {};
-  try {
-    const parsed = JSON.parse(fs.readFileSync(UPDATE_FILE, 'utf8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readJsonCache(UPDATE_FILE, 'wastepay-followup-updates.json');
 }
 
 function writeUpdateFileAtomic(data: Record<string, any>) {
-  const dir = path.dirname(UPDATE_FILE);
-  fs.mkdirSync(dir, { recursive: true });
-  const tmpFile = `${UPDATE_FILE}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmpFile, UPDATE_FILE);
+  writeJsonCacheAtomic(UPDATE_FILE, 'wastepay-followup-updates.json', data);
 }
 
 function getCorsHeaders(request?: Request) {
@@ -148,7 +139,9 @@ function getCorsHeaders(request?: Request) {
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ]);
-  const allowOrigin = allowedOrigins.has(origin) ? origin : 'https://upsheru.com';
+  const envUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl) allowedOrigins.add(envUrl);
+  const allowOrigin = allowedOrigins.has(origin) ? origin : (envUrl || 'https://upsheru.com');
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -645,7 +638,7 @@ export async function POST(request: Request) {
             'pelanggan',
             dbCust.tenantId || 'tenant-pilot-upsheru'
           );
-          if (typeof saved !== 'string' || !saved.startsWith('/uploads/')) {
+          if (typeof saved !== 'string' || (!saved.startsWith('/uploads/') && !saved.startsWith('https://'))) {
             return NextResponse.json(
               { success: false, error: 'Gagal menyimpan berkas foto rumah ke server.' },
               { status: 500, headers: getCorsHeaders(request) }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { recordCommissionLedgerTx } from "@/lib/commission";
 import { hitungRincian } from "@/lib/invoice-format";
 import { persistBase64Image } from "@/lib/server/media-storage";
 
@@ -213,10 +214,13 @@ export async function POST(request: Request) {
         pelanggan: {
           select: {
             id: true,
+            tenantId: true,
             nama: true,
             noTelepon: true,
             kodePelanggan: true,
             alamat: true,
+            sumberAkuisisi: true,
+            komisiRate: true,
           },
         },
       },
@@ -264,6 +268,7 @@ export async function POST(request: Request) {
           data: {
             tagihanId: t.id,
             pelangganId: t.pelangganId,
+            tenantId: t.tenantId ?? t.pelanggan.tenantId ?? user.tenantId ?? null,
             jumlah: billTotal,
             metode,
             buktiBayar: savedBuktiBayar || null,
@@ -275,6 +280,19 @@ export async function POST(request: Request) {
             tanggal: now,
           },
         });
+
+        const effectiveTenantId = t.tenantId ?? t.pelanggan.tenantId ?? user.tenantId ?? null;
+        if (effectiveTenantId) {
+          await recordCommissionLedgerTx(tx, {
+            tenantId: effectiveTenantId,
+            pembayaranId: pb.id,
+            tarif: t.jumlah,
+            sumberAkuisisi: t.pelanggan.sumberAkuisisi,
+            komisiRateOverride: t.pelanggan.komisiRate,
+            isOnlinePoolPayment: false,
+            metodeLabel: `Kolektif (${metode})`,
+          });
+        }
 
         settledItems.push({
           tagihanId: t.id,

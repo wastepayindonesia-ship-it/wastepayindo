@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 import { resolveTenantByHost } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,11 @@ export const size = {
 export const contentType = "image/png";
 
 export default async function Image() {
+  const brand = getBrandConfig();
   let isCore = false;
-  let brandName = "UPS HERU";
-  let brandCity = "Kota Depok";
+  let brandName = brand.name;
+  let brandCity = brand.city;
+  let brandTagline = brand.tagline;
 
   try {
     const h = await headers();
@@ -24,6 +27,7 @@ export default async function Image() {
     if (!ctx.isCore && ctx.isValid) {
       brandName = ctx.tenant.branding?.namaMitra || ctx.tenant.namaMitra || brandName;
       brandCity = ctx.tenant.branding?.kota || brandCity;
+      brandTagline = ctx.tenant.branding?.tagline || brandTagline;
     }
   } catch {
     // static fallback
@@ -114,10 +118,10 @@ export default async function Image() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: "30px", fontWeight: "bold", letterSpacing: "-0.5px" }}>
-              {brandName} <span style={{ color: "#34d399" }}>{brandCity}</span>
+              {brandName} {brandCity && brandName.toLowerCase().includes(brandCity.toLowerCase()) ? null : <span style={{ color: "#34d399" }}>{brandCity}</span>}
             </span>
             <span style={{ fontSize: "14px", color: "rgba(255, 255, 255, 0.78)" }}>
-              Unit Pengelolaan & Retribusi Kebersihan • {brandCity}
+              {brandTagline} • {brandCity}
             </span>
           </div>
 

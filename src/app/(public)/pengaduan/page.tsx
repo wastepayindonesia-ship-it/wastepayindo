@@ -26,7 +26,7 @@ export default async function PengaduanPage() {
     const rawHost = h.get("x-forwarded-host") || h.get("host") || "";
     const ctx = await resolveTenantWithDbFallback(normalizeHost(rawHost));
     if (ctx.isCore) {
-      brandName = "O2W HERO";
+      brandName = "Bersihin";
     } else if (ctx.isValid) {
       brandName = ctx.tenant.branding?.namaMitra || ctx.tenant.namaMitra || PILOT_TENANT.branding.namaMitra;
     }

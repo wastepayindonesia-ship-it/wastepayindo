@@ -732,3 +732,837 @@ button.rounded-none {
 .animate-shimmer {
   animation: shimmerSweep 2.5s infinite;
 }
+
+@keyframes revealUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-reveal-up {
+  animation: revealUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ============================================================================
+   Embrix Design System Tokens & Responsive Rules (Desktop + Mobile)
+   ============================================================================ */
+:root {
+  --em-font: var(--font-urbanist), "Urbanist", var(--font-inter), system-ui, -apple-system, sans-serif;
+  --em-bg: #f2f0ed;
+  --em-card: #fcfbfb;
+  --em-card-2: #f5f4f3;
+  --em-card-3: rgba(27, 24, 19, 0.05);
+  --em-well: #ebeae7;
+  --em-ink: #1b1813;
+  --em-ink-2: #433e37;
+  --em-muted: #696259;
+  --em-line: rgba(27, 24, 19, 0.09);
+  --em-line-2: rgba(27, 24, 19, 0.16);
+  --em-track: rgba(27, 24, 19, 0.08);
+  --em-shadow: 0 1px 2px rgba(27, 24, 19, 0.05), 0 10px 26px -16px rgba(27, 24, 19, 0.22);
+  --em-shadow-lg: 0 2px 6px rgba(27, 24, 19, 0.08), 0 30px 70px -24px rgba(27, 24, 19, 0.40);
+  --em-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --em-side: #131211;
+  --em-side-2: #2a2825;
+  --em-side-3: #201f1d;
+  --em-side-ink: #f3f2f1;
+  --em-side-muted: #b7b3ae;
+  --em-side-line: #363430;
+  --em-accent: #ff5b1f;
+  --em-accent-hi: #eb5419;
+  --em-accent-ink: #1a0d06;
+  --em-accent-soft: #fce8e1;
+  --em-accent-text: #c74718;
+  --em-accent-2: #948c84;
+  --em-accent-2-ink: #141a24;
+  --em-good: #23703a;
+  --em-bad: #b0293d;
+  --em-warn: #7a5200;
+  --em-info: #1f5a96;
+  --em-live: #3fb46a;
+  --em-good-soft: rgba(52, 160, 90, 0.16);
+  --em-bad-soft: rgba(214, 64, 86, 0.14);
+  --em-warn-soft: rgba(226, 170, 40, 0.20);
+  --em-info-soft: rgba(52, 112, 182, 0.14);
+  --em-h-peach: #f8dfd0;
+  --em-h-clay: #f2d9d4;
+  --em-h-sand: #f4ead0;
+  --em-h-moss: #dcecd9;
+  --em-h-teal: #d4ece9;
+  --em-h-sky: #d9e7f4;
+  --em-tile-ink: #17140f;
+}
+
+.dark {
+  --em-bg: #141312;
+  --em-card: #1f1e1d;
+  --em-card-2: #292826;
+  --em-card-3: rgba(242, 240, 238, 0.05);
+  --em-well: #32312f;
+  --em-ink: #f2f0ee;
+  --em-ink-2: #d2cfcb;
+  --em-muted: #a9a49e;
+  --em-line: rgba(242, 240, 238, 0.075);
+  --em-line-2: rgba(242, 240, 238, 0.14);
+  --em-track: rgba(242, 240, 238, 0.07);
+  --em-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 14px 30px -18px rgba(0, 0, 0, 0.70);
+  --em-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.45), 0 40px 80px -28px rgba(0, 0, 0, 0.90);
+  --em-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --em-side: #0c0c0b;
+  --em-side-2: #23221f;
+  --em-side-3: #1a1917;
+  --em-side-line: #2f2d2b;
+  --em-accent-soft: #47291d;
+  --em-accent-text: #ff5b1f;
+  --em-accent-2: #c9bfb3;
+  --em-good: #6fd18d;
+  --em-bad: #ff8f9c;
+  --em-warn: #f2c062;
+  --em-info: #93bdf0;
+  --em-good-soft: rgba(111, 209, 141, 0.13);
+  --em-bad-soft: rgba(255, 143, 156, 0.13);
+  --em-warn-soft: rgba(242, 192, 98, 0.13);
+  --em-info-soft: rgba(147, 189, 240, 0.13);
+  --em-h-peach: #47362b;
+  --em-h-clay: #47322f;
+  --em-h-sand: #443e2b;
+  --em-h-moss: #30412f;
+  --em-h-teal: #2b413f;
+  --em-h-sky: #2f3b49;
+  --em-tile-ink: #f2f0ee;
+}
+
+/* Embrix Outer Shell & Rounded Stage */
+.em-app {
+  background: var(--em-side);
+  font-family: var(--em-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.em-stage {
+  background: var(--em-bg);
+  color: var(--em-ink);
+  box-shadow: inset 0 0 0 1px var(--em-side-line);
+  border-radius: 22px;
+}
+
+@media (max-width: 767px) {
+  .em-stage {
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+.em-page {
+  font-family: var(--em-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--em-ink);
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 22px 26px 36px;
+}
+
+@media (max-width: 760px) {
+  .em-page {
+    padding: 16px 12px calc(104px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Header & Actions */
+.em-phead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+}
+
+.em-phead-text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.em-phead h1 {
+  font-family: var(--em-font);
+  font-size: clamp(24px, 2.1vw, 30px);
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  line-height: 1.08;
+  color: var(--em-ink);
+}
+
+.em-phead p {
+  color: var(--em-muted);
+  font-size: 14px;
+  margin-top: 5px;
+}
+
+.em-phead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .em-phead {
+    align-items: flex-start;
+    margin: 2px 0 14px;
+  }
+  .em-phead-actions {
+    width: 100%;
+  }
+  .em-phead-actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* Embrix Buttons */
+.em-btn {
+  height: 40px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  background: var(--em-card-2);
+  color: var(--em-ink);
+  box-shadow: inset 0 0 0 1px var(--em-line-2);
+  border-radius: 11px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease, opacity 150ms ease;
+}
+
+.em-btn:hover:not(:disabled) {
+  background: var(--em-well);
+}
+
+.em-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.em-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.em-btn-primary {
+  background: var(--em-accent);
+  color: var(--em-accent-ink);
+  box-shadow: none;
+}
+
+.em-btn-primary:hover:not(:disabled) {
+  background: var(--em-accent-hi);
+}
+
+.em-btn-danger {
+  color: var(--em-bad);
+}
+
+.em-btn-sm {
+  height: 34px;
+  font-size: 12.5px;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+/* Embrix Underline Tabs */
+.em-tabs {
+  border-bottom: 1px solid var(--em-line-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.em-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.em-tab-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.em-tab {
+  height: 42px;
+  font-size: 13.5px;
+  color: var(--em-muted);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  font-weight: 600;
+  position: relative;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.em-tab:hover {
+  color: var(--em-ink);
+}
+
+.em-tab[aria-selected="true"] {
+  color: var(--em-ink);
+  border-bottom-color: var(--em-accent);
+}
+
+.em-badge {
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+  background: var(--em-card-3);
+  color: var(--em-ink-2);
+  border-radius: 99px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.em-tab[aria-selected="true"] .em-badge {
+  background: var(--em-accent);
+  color: var(--em-accent-ink);
+}
+
+/* Embrix Cards & Stat Row */
+.em-card {
+  background: var(--em-card);
+  border-radius: 14px;
+  min-width: 0;
+  box-shadow: inset 0 0 0 1px var(--em-line), var(--em-sheen), var(--em-shadow);
+  padding: 18px 20px 20px;
+  position: relative;
+}
+
+.em-card-flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.em-statrow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.em-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  text-align: left;
+  transition: box-shadow 150ms ease, transform 120ms ease;
+}
+
+.em-stat-btn:hover {
+  transform: translateY(-1px);
+}
+
+.em-stat-btn[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--em-accent-text), var(--em-sheen), var(--em-shadow);
+}
+
+.em-stat small {
+  color: var(--em-muted);
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.em-stat-v {
+  font-family: var(--em-font);
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.em-stat-sub {
+  font-size: 11.5px;
+  color: var(--em-muted);
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .em-statrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .em-stat {
+    padding: 13px 14px;
+  }
+  .em-stat-v {
+    font-size: 18px;
+  }
+}
+
+/* Embrix Toolbar, Filter Chips & Inputs */
+.em-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 14px 12px;
+}
+
+.em-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.em-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.em-chip {
+  height: 34px;
+  font-size: 12.5px;
+  color: var(--em-ink-2);
+  background: var(--em-card);
+  box-shadow: inset 0 0 0 1px var(--em-line-2);
+  white-space: nowrap;
+  border-radius: 10px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  font-weight: 600;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.em-chip:hover {
+  color: var(--em-ink);
+  background: var(--em-card-2);
+}
+
+.em-chip[aria-pressed="true"] {
+  color: var(--em-accent-2-ink);
+  background: var(--em-accent-2);
+  box-shadow: none;
+}
+
+.em-chip[aria-pressed="true"] .em-badge {
+  background: rgba(0, 0, 0, 0.14);
+  color: inherit;
+}
+
+.em-inwrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.em-inwrap svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--em-muted);
+  pointer-events: none;
+}
+
+.em-input,
+.em-select {
+  height: 38px;
+  background: var(--em-card-2);
+  color: var(--em-ink);
+  box-shadow: inset 0 0 0 1px var(--em-line-2);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 12px;
+  transition: box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.em-inwrap .em-input {
+  padding-left: 36px;
+  width: 100%;
+}
+
+.em-input:focus,
+.em-select:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--em-accent-text);
+  background: var(--em-card);
+}
+
+.em-inv-search {
+  flex: 0 1 260px;
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .em-inv-search {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  .em-input,
+  .em-select {
+    font-size: 15px;
+  }
+}
+
+/* Embrix Semantic Status Pills */
+.em-pill {
+  height: 26px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--em-card-2);
+  color: var(--em-ink-2);
+  box-shadow: inset 0 0 0 1px var(--em-line);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+
+.em-pill::before {
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+}
+
+.em-pill-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.em-pill-good {
+  color: var(--em-ink);
+}
+
+.em-pill-good::before {
+  background: var(--em-live);
+}
+
+.em-pill-warn {
+  background: var(--em-warn-soft);
+  color: var(--em-warn);
+  box-shadow: none;
+}
+
+.em-pill-bad {
+  background: var(--em-bad-soft);
+  color: var(--em-bad);
+  box-shadow: none;
+}
+
+.em-pill-info {
+  background: var(--em-info-soft);
+  color: var(--em-info);
+  box-shadow: none;
+}
+
+/* Embrix Avatar Monogram */
+.em-av {
+  width: 34px;
+  height: 34px;
+  font-size: 11.5px;
+  color: var(--em-tile-ink);
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+/* Embrix Desktop Table -> Mobile 2-Column Card Transformation */
+.em-table-wrap {
+  margin: 0 14px;
+  overflow-x: auto;
+}
+
+.em-inv-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13.5px;
+}
+
+.em-inv-table thead th {
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--em-muted);
+  white-space: nowrap;
+  background: var(--em-card-2);
+  padding: 11px 14px;
+  font-weight: 600;
+}
+
+.em-inv-table thead th:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+.em-inv-table thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+.em-inv-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--em-line);
+  vertical-align: middle;
+  font-weight: 500;
+}
+
+.em-inv-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.em-inv-table tbody tr.is-click {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.em-inv-table tbody tr.is-click:hover td {
+  background: var(--em-card-3);
+}
+
+.em-inv-table .r {
+  text-align: right;
+}
+
+@media (min-width: 761px) {
+  .em-inv-lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .em-table-wrap {
+    margin: 0 6px;
+  }
+  .em-inv-table thead {
+    display: none;
+  }
+  .em-inv-table,
+  .em-inv-table tbody {
+    display: block;
+  }
+  .em-inv-table tr {
+    border-bottom: 1px solid var(--em-line);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 8px;
+  }
+  .em-inv-table tr:last-child {
+    border-bottom: 0;
+  }
+  .em-inv-table td {
+    white-space: normal;
+    border: 0;
+    display: block;
+    padding: 0 !important;
+  }
+  .em-inv-table [data-col="ref"],
+  .em-inv-table [data-col="actions"] {
+    display: none;
+  }
+  .em-inv-cl {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .em-inv-amt {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .em-inv-meta-row {
+    grid-area: 2 / 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: var(--em-muted);
+  }
+  .em-inv-st {
+    grid-area: 2 / 2;
+    justify-self: end;
+  }
+}
+
+/* Embrix Clients Card Grid */
+.em-clients {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 18px;
+}
+
+@media (max-width: 760px) {
+  .em-clients {
+    gap: 12px;
+  }
+}
+
+.em-client-mark {
+  width: 44px;
+  height: 44px;
+  color: var(--em-tile-ink);
+  border-radius: 12px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* Embrix Invoice Paper Drawer (Desktop right panel -> Mobile bottom sheet) */
+.em-drawer {
+  z-index: 9998;
+  background: var(--em-card);
+  border-radius: 20px;
+  width: min(490px, 100vw - 24px);
+  box-shadow: var(--em-shadow-lg), inset 0 0 0 1px var(--em-line-2);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 12px;
+  bottom: 12px;
+  right: 12px;
+  overflow: hidden;
+  color: var(--em-ink);
+}
+
+.em-drawer-head {
+  border-bottom: 1px solid var(--em-line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 18px 14px 22px;
+}
+
+.em-drawer-body {
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+}
+
+.em-drawer-foot {
+  border-top: 1px solid var(--em-line);
+  padding: 14px 22px 18px;
+  background: var(--em-card);
+}
+
+.em-sheet-grip {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .em-drawer {
+    border-radius: 22px 22px 0 0;
+    width: 100%;
+    max-height: 90dvh;
+    inset: auto 0 0;
+  }
+  .em-sheet-grip {
+    display: grid;
+    place-items: center;
+    height: 18px;
+    padding-top: 6px;
+  }
+  .em-sheet-grip i {
+    background: var(--em-line-2);
+    border-radius: 4px;
+    width: 40px;
+    height: 4px;
+    display: block;
+  }
+  .em-drawer-head {
+    padding: 10px 16px 12px;
+  }
+  .em-drawer-body {
+    padding: 14px 16px 20px;
+  }
+  .em-drawer-foot {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+.em-paper {
+  background: var(--em-card-2);
+  box-shadow: inset 0 0 0 1px var(--em-line);
+  border-radius: 14px;
+  padding: 22px;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .em-paper {
+    padding: 16px;
+  }
+}
+
+.em-paper-stamp {
+  border: 3px solid var(--em-good);
+  color: var(--em-good);
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+  border-radius: 10px;
+  padding: 4px 14px;
+  font-weight: 700;
+  position: absolute;
+  top: 72px;
+  right: 20px;
+  transform: rotate(-12deg);
+}
+
+/* Embrix Floating Mobile Bottom Tabbar */
+.em-tabbar {
+  z-index: 45;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  background: rgba(19, 18, 17, 0.96);
+  box-shadow: var(--em-shadow-lg), inset 0 0 0 1px var(--em-side-line);
+  border-radius: 24px;
+  padding: 5px;
+  position: fixed;
+  backdrop-filter: blur(14px);
+}
+
+.dark .em-tabbar {
+  background: rgba(12, 12, 11, 0.96);
+}

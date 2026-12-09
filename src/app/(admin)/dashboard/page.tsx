@@ -3,8 +3,13 @@ import { formatRupiah, KATEGORI_PENGELUARAN } from "@/lib/utils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantByHost, resolveTenantByIdWithDbFallback, buildTenantFilter } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
+import { getSession } from "@/lib/auth";
+import { getAllowedMenus } from "@/lib/rbac";
 import { SAAS_TIER_RATES } from "@/lib/saas-plans";
+import { getMitraFeeSummary, getPlatformFeeSummary } from "@/lib/fee-dashboard";
+import { MitraFeeDashboardCard } from "@/components/dashboard/MitraFeeDashboardCard";
 import CoreSaaSDashboard, { type CoreStatsData } from "@/components/core/CoreSaaSDashboard";
 import {
   Users,
@@ -227,30 +232,32 @@ async function getStats(tenantId: string, isPilot: boolean) {
     const pengeluaranTrenArr = sumPerBulan(pengeluaranTren);
     const maxTren = Math.max(1, ...pemasukanTren, ...pengeluaranTrenArr);
 
-    const tunggakanRows = await prisma.tagihan.findMany({
-      where: { ...tenantWhere, deletedAt: null, status: { in: ["belum_bayar", "tunggakan"] } },
-      select: {
-        pelangganId: true, jumlah: true, denda: true,
-        pelanggan: { select: { nama: true, kodePelanggan: true, kelurahan: { select: { nama: true } } } },
-      },
-      take: 20,
-    });
-    
-    const tunggakanMap = new Map<number, { nama: string; kode: string; wilayah: string; total: number; jumlahTagihan: number }>();
-    for (const t of tunggakanRows) {
-      const ada = tunggakanMap.get(t.pelangganId);
-      const total = t.jumlah + (t.denda ?? 0);
-      if (ada) {
-        ada.total += total;
-        ada.jumlahTagihan += 1;
-      } else {
-        tunggakanMap.set(t.pelangganId, {
-          nama: t.pelanggan.nama, kode: t.pelanggan.kodePelanggan, wilayah: t.pelanggan.kelurahan?.nama ?? "—",
-          total, jumlahTagihan: 1,
-        });
-      }
-    }
-    const topTunggakan = [...tunggakanMap.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+    const topTunggakanRaw = await prisma.$queryRaw<any[]>`
+      SELECT
+        p.nama AS nama,
+        p."kodePelanggan" AS kode,
+        COALESCE(k.nama, '—') AS wilayah,
+        SUM(t.jumlah + COALESCE(t.denda, 0)) AS total,
+        COUNT(t.id) AS jumlah_tagihan
+      FROM "Tagihan" t
+      JOIN "Pelanggan" p ON t."pelangganId" = p.id
+      LEFT JOIN "Kelurahan" k ON p."kelurahanId" = k.id
+      WHERE t."deletedAt" IS NULL
+        AND p."deletedAt" IS NULL
+        AND t.status IN ('belum_bayar', 'tunggakan')
+        ${tenantSqlFilter}
+      GROUP BY p.id, p.nama, p."kodePelanggan", k.nama
+      ORDER BY total DESC
+      LIMIT 5
+    `;
+
+    const topTunggakan = topTunggakanRaw.map((row) => ({
+      nama: String(row.nama),
+      kode: String(row.kode),
+      wilayah: String(row.wilayah || "—"),
+      total: Number(row.total || 0),
+      jumlahTagihan: Number(row.jumlah_tagihan || 0),
+    }));
 
     return {
       totalPelanggan, pelangganAktif, tagihanBulanIni,
@@ -333,9 +340,10 @@ async function getCoreStats(): Promise<CoreStatsData> {
     let mrrEstimasi = 0;
     for (const t of allActiveTenants) {
       const p = (t.paketLangganan || "").toLowerCase();
-      mrrEstimasi += SAAS_TIER_RATES[p] ?? 349000;
+      mrrEstimasi += SAAS_TIER_RATES[p] ?? 0;
     }
 
+    const platformFee = await getPlatformFeeSummary();
     const estimasiWargaEkosistem = totalWargaDb;
     const grossVolumeBulan = pembayaranRealAgg._sum.jumlah || 0;
     const tonaseSampahBulan = (pengangkutanRealAgg._sum.berat || 0) > 0
@@ -354,6 +362,7 @@ async function getCoreStats(): Promise<CoreStatsData> {
       reduksiKarbonTon,
       tenantsList,
       recentRegistrations,
+      platformFee,
     };
   } catch (err) {
     console.error("getCoreStats dashboard error:", err);
@@ -365,18 +374,37 @@ export default async function DashboardPage() {
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
   const tenantCtx = resolveTenantByHost(host);
-  const isCore = tenantCtx.isCore;
+  const session = await getSession();
 
-  // JIKA DIAKSES DARI DOMAIN CORE SAAS (o2whero.com / o2w-*.vercel.app),
-  // TAMPILKAN EXECUTIVE SAAS DASHBOARD (ISOLASI KETAT DATA OPERASIONAL WARGA UPS HERU)
-  if (isCore) {
+  // Mode Platform Tunggal WastePay:
+  // Superadmin di portal pusat melihat Control Tower + Fee Agregat + Kuota 11 Kecamatan Depok.
+  // Mitra (admin/kasir/petugas) selalu diarahkan ke data tenant miliknya sendiri.
+  const isSuperadminControl = tenantCtx.isCore && session?.role === "superadmin";
+  if (isSuperadminControl) {
     const coreStats = await getCoreStats();
     return <CoreSaaSDashboard stats={coreStats} />;
   }
 
-  // JIKA DIAKSES DARI TENANT OPERASIONAL (upsheru.com / sub-tenant),
-  // JALANKAN DASHBOARD TENANT TERISOLASI PER `tenantCtx.tenant.id`
-  const stats = await getStats(tenantCtx.tenant.id, tenantCtx.isPilot);
+  let effectiveTenantId = tenantCtx.tenant.id;
+  let effectiveIsPilot = tenantCtx.isPilot;
+  let mitraBrandName = tenantCtx.tenant.branding?.namaMitra || getBrandConfig().name;
+
+  if (tenantCtx.isCore && session?.tenantId && session.tenantId !== "tenant-core-o2w") {
+    const mitraCfg = await resolveTenantByIdWithDbFallback(session.tenantId);
+    effectiveTenantId = session.tenantId;
+    effectiveIsPilot = mitraCfg?.slug === "upsheru";
+    mitraBrandName = mitraCfg?.branding?.namaMitra || "Mitra WastePay";
+  }
+
+  const allowedSet = new Set(session ? getAllowedMenus(session.role) : []);
+  const canAccess = (menuKey: string) => allowedSet.has(menuKey);
+  const showFeeCard = canAccess("laporan") || canAccess("tagihan");
+
+  const [stats, mitraFee] = await Promise.all([
+    getStats(effectiveTenantId, effectiveIsPilot),
+    showFeeCard ? getMitraFeeSummary(effectiveTenantId, effectiveIsPilot) : Promise.resolve(null),
+  ]);
+
   const { bulanLabels, pemasukanTren, pengeluaranTren, maxTren, topTunggakan } = stats;
   const now = new Date();
   const bulan = [
@@ -391,748 +419,523 @@ export default async function DashboardPage() {
   const persenTerkumpul = tagihanBulanIni > 0 ? Math.round((terkumpul / tagihanBulanIni) * 100) : 0;
 
   // Additional Calcs
-  const pickupPersen = stats.pickupTotal > 0 ? Math.round((stats.pickupSelesai / stats.pickupTotal) * 100) : 0;
   const saldoBersih = terkumpul - stats.pengeluaranBulanIni;
   const deliveryRate = stats.notifTotal > 0 ? Math.round((stats.notifSent / stats.notifTotal) * 100) : 100;
-  
-  let systemBadge = {
-    label: "Aktif Normal",
-    bg: "bg-emerald-50 dark:bg-emerald-950/40",
-    text: "text-emerald-700 dark:text-emerald-400",
-    border: "border-emerald-200 dark:border-emerald-800",
-    dot: "bg-emerald-500",
-  };
+
+  let systemStatusLabel = "Aktif Normal";
+  let systemStatusTone = "bg-[var(--em-good-soft)] text-[var(--em-good)]";
   if (stats.armadaTotal > 0 && stats.armadaAktif < stats.armadaTotal / 2) {
-    systemBadge = {
-      label: "Ada Gangguan",
-      bg: "bg-rose-50 dark:bg-rose-950/40",
-      text: "text-rose-700 dark:text-rose-400",
-      border: "border-rose-200 dark:border-rose-800",
-      dot: "bg-rose-500",
-    };
+    systemStatusLabel = "Ada Gangguan";
+    systemStatusTone = "bg-[var(--em-bad-soft)] text-[var(--em-bad)]";
   } else if (stats.gatewayPending > 0 || deliveryRate < 80) {
-    systemBadge = {
-      label: "Perlu Perhatian",
-      bg: "bg-amber-50 dark:bg-amber-950/40",
-      text: "text-amber-700 dark:text-amber-400",
-      border: "border-amber-200 dark:border-amber-800",
-      dot: "bg-amber-500",
-    };
+    systemStatusLabel = "Perlu Perhatian";
+    systemStatusTone = "bg-[var(--em-warn-soft)] text-[var(--em-warn)]";
   }
 
-  const cards = [
+  const stageActions = [
     {
-      no: "01",
-      label: "Total Pelanggan",
-      value: (stats.totalPelanggan || 0).toLocaleString("id-ID"),
-      sub: `${(stats.pelangganAktif || 0).toLocaleString("id-ID")} pelanggan aktif`,
-      iconBg: "bg-blue-50/80 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60",
-      badgeBg: "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300",
-      icon: <Users size={18} strokeWidth={1.75} />,
+      menuKey: "daftar",
+      stage: "Tahap 2 · Warga",
+      label: "Registrasi Warga",
+      desc: "Daftarkan pelanggan baru (5 langkah)",
+      href: "/registrasi",
+      icon: <UserPlus size={17} strokeWidth={1.85} />,
     },
     {
-      no: "02",
-      label: "Tagihan Bulan Ini",
-      value: formatRupiah(tagihanBulanIni),
-      sub: `${(stats.tagihanBulanIni || 0).toLocaleString("id-ID")} tagihan tertunda`,
-      iconBg: "bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60",
-      badgeBg: "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300",
-      icon: <FileText size={18} strokeWidth={1.75} />,
+      menuKey: "pelanggan",
+      stage: "Tahap 2 · Warga",
+      label: "Pelanggan & Survei",
+      desc: `${stats.pelangganAktif.toLocaleString("id-ID")} warga aktif terdaftar`,
+      href: "/pelanggan",
+      icon: <Users size={17} strokeWidth={1.85} />,
     },
     {
-      no: "03",
-      label: "Terkumpul Bulan Ini",
-      value: formatRupiah(terkumpul),
-      sub: `${persenTerkumpul}% dari target tagihan`,
-      iconBg: "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60",
-      badgeBg: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300",
-      icon: <CheckCircle2 size={18} strokeWidth={1.75} />,
+      menuKey: "peta",
+      stage: "Tahap 3 · Armada",
+      label: "Peta & Navigasi",
+      desc: `${stats.armadaAktif}/${stats.armadaTotal} armada siap rute`,
+      href: "/peta",
+      icon: <MapPin size={17} strokeWidth={1.85} />,
     },
     {
-      no: "04",
-      label: "Komplain Baru",
-      value: (stats.komplainBaru || 0).toLocaleString("id-ID"),
-      sub: stats.komplainBaru > 0 ? "Perlu segera ditindak" : "Semua terselesaikan",
-      iconBg: stats.komplainBaru > 0
-        ? "bg-rose-50/80 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/60"
-        : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border-slate-200/60 dark:border-zinc-700",
-      badgeBg: stats.komplainBaru > 0
-        ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-        : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400",
-      icon: <AlertCircle size={18} strokeWidth={1.75} />,
+      menuKey: "tagihan",
+      stage: "Tahap 4 · Tagihan",
+      label: "Verifikasi & Tagihan",
+      desc: stats.pembayaranPending > 0 ? `${stats.pembayaranPending} pembayaran menunggu` : `Kelola tagihan ${bulan}`,
+      href: "/tagihan",
+      icon: <CreditCard size={17} strokeWidth={1.85} />,
     },
     {
-      no: "05",
-      label: "Pengangkutan Hari Ini",
-      value: `${stats.pickupSelesai}/${stats.pickupTotal}`,
-      sub: stats.pickupTotal === 0 ? "Tidak ada jadwal hari ini" : `${stats.pickupVolume}m³ • ${stats.pickupBerat}kg`,
-      iconBg: "bg-teal-50/80 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 border-teal-200/60 dark:border-teal-800/60",
-      badgeBg: "bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300",
-      icon: <Truck size={18} strokeWidth={1.75} />,
-      progress: pickupPersen,
+      menuKey: "rekonsiliasi",
+      stage: "Tahap 4 · Kas",
+      label: "Rekonsiliasi Kas",
+      desc: stats.rekonHariIni ? "Audit kas hari ini selesai" : "Belum audit kas hari ini",
+      href: "/rekonsiliasi",
+      icon: <Scale size={17} strokeWidth={1.85} />,
     },
     {
-      no: "06",
-      label: "Petugas Lapangan",
-      value: `${stats.petugasHadir}`,
-      sub: `dari ${stats.totalPetugas} petugas terdaftar`,
-      iconBg: "bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border-indigo-200/60 dark:border-indigo-800/60",
-      badgeBg: "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300",
-      icon: <UserCheck size={18} strokeWidth={1.75} />,
-      badgeText: `${stats.petugasBertugas} bertugas`,
+      menuKey: "klaim",
+      stage: "Tahap 4 · Klaim",
+      label: "Klaim Petugas",
+      desc: stats.klaimMenunggu > 0 ? `${stats.klaimMenunggu} klaim menunggu` : "Tidak ada klaim pending",
+      href: "/klaim",
+      icon: <Coins size={17} strokeWidth={1.85} />,
     },
     {
-      no: "07",
-      label: "Saldo Bersih Bulan Ini",
-      value: (saldoBersih >= 0 ? "+" : "") + formatRupiah(saldoBersih),
-      sub: `Masuk ${formatRupiah(terkumpul)} • Keluar ${formatRupiah(stats.pengeluaranBulanIni)}`,
-      iconBg: saldoBersih >= 0
-        ? "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60"
-        : "bg-rose-50/80 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/60",
-      badgeBg: saldoBersih >= 0
-        ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-        : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300",
-      icon: <Wallet size={18} strokeWidth={1.75} />,
+      menuKey: "komplain",
+      stage: "Tahap 5 · Layanan",
+      label: "Tiket Komplain",
+      desc: stats.komplainBaru > 0 ? `${stats.komplainBaru} aduan baru` : "Semua aduan terselesaikan",
+      href: "/komplain",
+      icon: <MessageSquareWarning size={17} strokeWidth={1.85} />,
     },
     {
-      no: "08",
-      label: "Rekonsiliasi Kas", 
-      value: !stats.rekonHariIni ? "Belum" : (stats.rekonHariIni.selisih === 0 || !stats.rekonHariIni.selisih ? "Nihil Selisih" : formatRupiah(stats.rekonHariIni.selisih)),
-      sub: !stats.rekonHariIni
-        ? "Kas hari ini belum diaudit"
-        : (stats.rekonHariIni.selisih === 0 || !stats.rekonHariIni.selisih ? "Kas fisik = kas sistem" : `Sistem ${formatRupiah(stats.rekonHariIni.totalTunaiSistem)} • Fisik ${formatRupiah(stats.rekonHariIni.totalTunaiFisik || 0)}`),
-      iconBg: !stats.rekonHariIni
-        ? "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border-slate-200/60 dark:border-zinc-700"
-        : ((stats.rekonHariIni.selisih || 0) === 0 ? "bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60" : "bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60"),
-      badgeBg: !stats.rekonHariIni
-        ? "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400"
-        : ((stats.rekonHariIni.selisih || 0) === 0 ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"),
-      icon: <Scale size={18} strokeWidth={1.75} />,
-    }
-  ];
+      menuKey: "absensi",
+      stage: "Tahap 3 · Tim",
+      label: "Presensi GPS",
+      desc: `${stats.petugasHadir} dari ${stats.totalPetugas} petugas hadir`,
+      href: "/absensi",
+      icon: <CalendarCheck size={17} strokeWidth={1.85} />,
+    },
+  ].filter((a) => canAccess(a.menuKey));
 
-  const quickActions = [
-    { label: "Verifikasi Pembayaran", desc: stats.pembayaranPending > 0 ? `${stats.pembayaranPending} pembayaran review` : "Semua pembayaran terverifikasi", href: "/tagihan", icon: <CreditCard size={18} className="text-emerald-700 dark:text-emerald-400" strokeWidth={1.75} /> },
-    { label: "Generate Tagihan", desc: `Terbitkan tagihan ${bulan} ${tahun}`, href: "/tagihan", icon: <Receipt size={18} className="text-blue-600 dark:text-blue-400" strokeWidth={1.75} /> },
-    { label: "Rekonsiliasi Kas", desc: stats.rekonHariIni ? "Sudah dilakukan hari ini" : "Belum audit kas hari ini", href: "/rekonsiliasi", icon: <Building2 size={18} className="text-violet-600 dark:text-violet-400" strokeWidth={1.75} /> },
-    { label: "Setujui Klaim Petugas", desc: stats.klaimMenunggu > 0 ? `${stats.klaimMenunggu} klaim menunggu` : "Tidak ada klaim pending", href: "/klaim", icon: <Coins size={18} className="text-amber-700 dark:text-amber-400" strokeWidth={1.75} /> },
-    { label: "Registrasi Pelanggan", desc: "Daftarkan warga atau rute baru", href: "/pelanggan", icon: <UserPlus size={18} className="text-teal-600 dark:text-teal-400" strokeWidth={1.75} /> },
-    { label: "Peta Realtime", desc: "Pantau armada & koordinat warga", href: "/peta", icon: <MapPin size={18} className="text-indigo-600 dark:text-indigo-400" strokeWidth={1.75} /> },
-    { label: "Rekap Absensi", desc: `${stats.petugasHadir} petugas hadir hari ini`, href: "/absensi", icon: <CalendarCheck size={18} className="text-sky-600 dark:text-sky-400" strokeWidth={1.75} /> },
-    { label: "Kelola Komplain", desc: stats.komplainBaru > 0 ? `${stats.komplainBaru} aduan baru` : "Semua tiket terselesaikan", href: "/komplain", icon: <MessageSquareWarning size={18} className="text-rose-600 dark:text-rose-400" strokeWidth={1.75} /> },
-  ];
+  const actionQueue = [
+    canAccess("tagihan") && stats.pembayaranPending > 0
+      ? {
+          id: "bayar",
+          title: `${stats.pembayaranPending} Pembayaran Pending`,
+          desc: "Menunggu verifikasi bukti transfer",
+          href: "/tagihan",
+          cta: "Verifikasi",
+          tone: "text-[var(--em-warn)] bg-[var(--em-warn-soft)]",
+          icon: <Clock size={15} />,
+        }
+      : null,
+    canAccess("klaim") && stats.klaimMenunggu > 0
+      ? {
+          id: "klaim",
+          title: `${stats.klaimMenunggu} Klaim Petugas`,
+          desc: "Menunggu persetujuan dana",
+          href: "/klaim",
+          cta: "Review",
+          tone: "text-[var(--em-accent-text)] bg-[var(--em-accent-soft)]",
+          icon: <Receipt size={15} />,
+        }
+      : null,
+    canAccess("pengangkutan") && stats.tidakDiangkut > 0
+      ? {
+          id: "angkut",
+          title: `${stats.tidakDiangkut} Titik Terlewat`,
+          desc: "Belum terangkut hari ini",
+          href: "/pengangkutan?status=tidak_diangkut",
+          cta: "Cek Ritase",
+          tone: "text-[var(--em-bad)] bg-[var(--em-bad-soft)]",
+          icon: <AlertTriangle size={15} />,
+        }
+      : null,
+    canAccess("chat") && stats.chatBelumDibaca > 0
+      ? {
+          id: "chat",
+          title: `${stats.chatBelumDibaca} Pesan Petugas`,
+          desc: "Pesan lapangan belum dibaca",
+          href: "/chat",
+          cta: "Buka Chat",
+          tone: "text-[var(--em-info)] bg-[var(--em-info-soft)]",
+          icon: <MessageSquare size={15} />,
+        }
+      : null,
+    canAccess("notifikasi") && stats.notifGagal > 0
+      ? {
+          id: "notif",
+          title: `${stats.notifGagal} WA Gateway Gagal`,
+          desc: "Notifikasi perlu dikirim ulang",
+          href: "/notifikasi",
+          cta: "Periksa",
+          tone: "text-[var(--em-bad)] bg-[var(--em-bad-soft)]",
+          icon: <PhoneOff size={15} />,
+        }
+      : null,
+  ].filter(Boolean) as Array<{
+    id: string;
+    title: string;
+    desc: string;
+    href: string;
+    cta: string;
+    tone: string;
+    icon: React.ReactNode;
+  }>;
 
   const armadaMap = {
     dump_truck: { e: "🚛" },
     pickup: { e: "🛺" },
     gerobak: { e: "🛞" },
   };
-
-  const armadaStr = stats.armadaPerJenis.length > 0 ? stats.armadaPerJenis.map(a => `${(armadaMap as any)[a.jenis]?.e || "🚗"} ${a._count.id}`).join(" • ") : "Tidak ada armada aktif";
-
-  const infoRows = [
-    { k: "Armada Siap Operasi", v: `${stats.armadaAktif} / ${stats.armadaTotal} Kendaraan` },
-    { k: "Jenis Armada Beroperasi", v: armadaStr },
-    { k: "Gateway Pembayaran", v: stats.gatewayPending > 0 ? `⚠️ ${stats.gatewayPending} transaksi pending` : "OK (0 stalled)" },
-    { k: "Delivery WA (Bulan Ini)", v: `${deliveryRate}% terkirim` },
-  ];
+  const armadaStr =
+    stats.armadaPerJenis.length > 0
+      ? stats.armadaPerJenis.map((a) => `${(armadaMap as any)[a.jenis]?.e || "🚗"} ${a._count.id}`).join(" • ")
+      : "Belum ada armada aktif";
 
   return (
-    <div className="p-4 sm:p-6 pb-12 space-y-6 w-full text-slate-900 dark:text-zinc-100">
-      {/* Pengumuman Penting Banner */}
-      {stats.pengumumanPenting && (
-        <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl flex items-start sm:items-center justify-between gap-4 shadow-sm relative">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 border border-amber-200/60 dark:border-amber-800/60">
-              <Megaphone size={16} strokeWidth={2} />
-            </div>
-            <div>
-              <strong className="font-semibold text-slate-900 dark:text-zinc-100 text-sm">PENGUMUMAN PENTING: {stats.pengumumanPenting.judul}</strong>
-              <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 font-normal">{stats.pengumumanPenting.isi}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Action Inbox Alerts */}
-      {(stats.pembayaranPending > 0 || stats.klaimMenunggu > 0 || stats.chatBelumDibaca > 0 || stats.tidakDiangkut > 0 || stats.notifGagal > 0) && (
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between bg-slate-50/70 dark:bg-zinc-950/80">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Perlu Tindak Lanjut</h2>
-            </div>
-            <span className="text-xs font-mono text-slate-500 dark:text-zinc-400 font-medium">Realtime Queue</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-slate-100 dark:bg-zinc-800">
-            {stats.pembayaranPending > 0 && (
-              <div className="bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-zinc-800 transition-colors">
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 flex items-center justify-center shrink-0">
-                    <Clock size={16} strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs">{stats.pembayaranPending} Pembayaran Pending</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Menunggu verifikasi bukti transfer</p>
-                  </div>
-                </div>
-                <Link href="/tagihan" className="text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200/60 dark:border-amber-800/60 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 w-full">
-                  <span>Verifikasi Sekarang</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-            
-            {stats.klaimMenunggu > 0 && (
-              <div className="bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-zinc-800 transition-colors">
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-orange-50 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400 border border-orange-200/60 dark:border-orange-800/60 flex items-center justify-center shrink-0">
-                    <Receipt size={16} strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs">{stats.klaimMenunggu} Klaim Petugas</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Menunggu persetujuan klaim dana</p>
-                  </div>
-                </div>
-                <Link href="/klaim" className="text-orange-800 dark:text-orange-300 bg-orange-50/80 dark:bg-orange-950/40 hover:bg-orange-100 dark:hover:bg-orange-900/60 border border-orange-200/60 dark:border-orange-800/60 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 w-full">
-                  <span>Review Klaim</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-
-            {stats.chatBelumDibaca > 0 && (
-              <div className="bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-zinc-800 transition-colors">
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200/60 dark:border-blue-800/60 flex items-center justify-center shrink-0">
-                    <MessageSquare size={16} strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs">{stats.chatBelumDibaca} Pesan Petugas</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Laporan pesan lapangan masuk</p>
-                  </div>
-                </div>
-                <Link href="/chat" className="text-blue-800 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200/60 dark:border-blue-800/60 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 w-full">
-                  <span>Buka Chat</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-
-            {stats.tidakDiangkut > 0 && (
-              <div className="bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-zinc-800 transition-colors">
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60 flex items-center justify-center shrink-0">
-                    <AlertTriangle size={16} strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs">{stats.tidakDiangkut} Titik Terlewat</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Pengangkutan sampah terlewat hari ini</p>
-                  </div>
-                </div>
-                <Link href="/pengangkutan?status=tidak_diangkut" className="text-rose-800 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 border border-rose-200/60 dark:border-rose-800/60 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 w-full">
-                  <span>Lihat Detail</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-
-            {stats.notifGagal > 0 && (
-              <div className="bg-white dark:bg-zinc-900 p-4 flex flex-col justify-between hover:bg-slate-50/70 dark:hover:bg-zinc-800 transition-colors">
-                <div className="flex items-start gap-3 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-200/60 dark:border-red-800/60 flex items-center justify-center shrink-0">
-                    <PhoneOff size={16} strokeWidth={2} />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-xs">{stats.notifGagal} Notifikasi Gagal</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Pesan WhatsApp gateway terhambat</p>
-                  </div>
-                </div>
-                <Link href="/notifikasi" className="text-red-800 dark:text-red-300 bg-red-50/80 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200/60 dark:border-red-800/60 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5 w-full">
-                  <span>Cek Riwayat Gateway</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="em-page space-y-6">
+      {/* 1. Embrix Page Header */}
+      <div className="em-phead">
         <div>
-          <div
-            className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold mb-2 border ${
-              isCore
-                ? "bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200/60 dark:border-sky-800/60"
-                : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800/60"
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-                isCore ? "bg-sky-500" : "bg-emerald-500"
-              }`}
-            />
-            {isCore
-              ? "O2W HERO Core Platform • Tenant Percontohan: UPS HERU (Depok)"
-              : "Live Operation & Dispatch Center"}
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">
-            {isCore
-              ? `Monitoring Operasional Multi-Tenant — ${bulan} ${tahun}`
-              : `Ringkasan Operasional — ${bulan} ${tahun}`}
-          </h1>
-          <p className="text-slate-500 dark:text-zinc-400 text-xs sm:text-sm mt-1 font-normal">
-            {isCore
-              ? "Telemetri dan data operasional dari tenant aktif (UPS HERU TPS 3R Kota Depok)"
-              : "Pantauan retribusi, tren penagihan, dan status operasional armada UPS HERU Kota Depok"}
+          <span className="em-pill">
+            <span className="em-pill-dot" />
+            Tahap 01 · Ringkasan Operasional
+          </span>
+          <h1 className="mt-2">Ringkasan — {bulan} {tahun}</h1>
+          <p className="mt-1">
+            Alur pantauan retribusi, ritase armada, dan tindak lanjut {mitraBrandName}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-center">
-          {isCore && (
-            <Link
-              href="/tenants"
-              className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center gap-1.5 active:scale-[0.98]"
-            >
-              <Building2 size={14} strokeWidth={2} />
-              <span>Kelola Mitra & Database</span>
+        <div className="em-phead-actions">
+          {canAccess("laporan") && (
+            <Link href="/laporan" className="em-btn">
+              <Download size={14} />
+              <span>Laporan</span>
             </Link>
           )}
-          <Link
-            href="/tagihan"
-            className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-700 text-white text-xs font-medium shadow-sm transition-colors flex items-center gap-1.5 active:scale-[0.98]"
-          >
-            <Plus size={14} strokeWidth={2} />
-            <span>Kelola Tagihan</span>
-          </Link>
-          <Link
-            href="/laporan"
-            className="h-9 px-4 rounded-lg bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium border border-slate-200/80 dark:border-zinc-800 shadow-sm transition-colors flex items-center gap-1.5 active:scale-[0.98]"
-          >
-            <Download size={14} className="text-slate-500 dark:text-zinc-400" />
-            <span>Unduh Laporan</span>
-          </Link>
+          {canAccess("tagihan") && (
+            <Link href="/tagihan" className="em-btn em-btn-primary">
+              <Plus size={14} />
+              <span>Kelola Tagihan</span>
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* AI Agent Engine Banner Card - High Contrast WCAG AAA Compliant */}
-      <div className="bg-slate-900 dark:bg-zinc-900 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-md">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 flex-shrink-0">
-            <Bot size={22} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-white tracking-tight">UPSHERU AI Agent Engine &amp; Approval Gate</h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/25 text-emerald-300 border border-emerald-500/40">
-                Human-in-the-Loop Active
-              </span>
-            </div>
-            <p className="text-xs text-slate-200 dark:text-zinc-300 font-medium mt-1 leading-relaxed max-w-3xl">
-              Otomasi pelaporan harian eksekutif, draf penawaran kemitraan BUMDes/KSM, dan moderasi chat pengaduan warga sebelum dikirim ke WhatsApp.
-            </p>
+      {/* Pengumuman Penting */}
+      {stats.pengumumanPenting && (
+        <div className="rounded-2xl border border-[var(--em-line-2)] bg-[var(--em-warn-soft)] px-4 py-3 flex items-start gap-3">
+          <Megaphone size={16} className="text-[var(--em-warn)] shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <strong className="text-xs font-bold text-[var(--em-ink)]">
+              {stats.pengumumanPenting.judul}
+            </strong>
+            <p className="text-xs text-[var(--em-muted)] mt-0.5">{stats.pengumumanPenting.isi}</p>
           </div>
         </div>
-        <Link
-          href="/ai-command"
-          className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm whitespace-nowrap self-stretch sm:self-auto justify-center"
-        >
-          <span>Buka AI Hub &amp; Review Draf</span>
-          <ArrowRight size={14} />
-        </Link>
-      </div>
+      )}
 
-      {/* Stat Cards Grid (2 rows x 4 cols) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {cards.map((c) => (
-          <div key={c.no} className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-4.5 shadow-sm hover:border-slate-300 dark:hover:border-zinc-700 transition-all flex flex-col justify-between relative overflow-hidden">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-600 dark:text-zinc-400 uppercase tracking-wider">{c.label}</span>
-              <div className={`w-9 h-9 rounded-xl border flex items-center justify-center ${c.iconBg}`}>
-                {c.icon}
-              </div>
+      {/* Antrean Tindak Lanjut Prioritas */}
+      {actionQueue.length > 0 && (
+        <div className="rounded-2xl border border-[var(--em-line)] bg-[var(--em-card)] overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--em-line)] flex items-center justify-between bg-[var(--em-well)]">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#ff5b1f] animate-pulse" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--em-ink)]">
+                Antrean Tindak Lanjut ({actionQueue.length})
+              </h2>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight tabular-nums font-mono">
-                {c.value}
-              </p>
-              <div className="mt-2 pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-                <span className="text-xs text-slate-500 dark:text-zinc-400 font-normal">
-                  {c.badgeText ? <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" /> : null}
-                  {c.sub}
-                </span>
-                <span className={`text-xs font-mono font-medium px-1.5 py-0.5 rounded ${c.badgeBg}`}>
-                  {c.no}
-                </span>
-              </div>
-            </div>
-            {c.progress !== undefined && (
-              <div className="absolute bottom-0 left-0 h-1 bg-teal-500" style={{ width: `${c.progress}%` }} />
-            )}
+            <span className="text-[11px] font-mono text-[var(--em-muted)]">Prioritas Harian</span>
           </div>
-        ))}
-      </div>
-
-      {/* Collection Progress & Denda */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Realisasi Penagihan Retribusi Bulan Ini</h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Rasio perolehan kas pembayaran terhadap tagihan yang diterbitkan</p>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{persenTerkumpul}%</span>
-            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">terkumpul</span>
-          </div>
-        </div>
-
-        <div className="h-2.5 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-0.5">
-          <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, persenTerkumpul)}%` }} />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <div>
-              <span className="text-slate-600 dark:text-zinc-300 block text-xs font-normal">Dana Terkumpul</span>
-              <span className="font-semibold text-slate-900 dark:text-zinc-100 text-xs font-mono tabular-nums">{formatRupiah(terkumpul)}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-            <div>
-              <span className="text-slate-600 dark:text-zinc-300 block text-xs font-normal">Sisa Belum Terbayar</span>
-              <span className="font-semibold text-slate-900 dark:text-zinc-100 text-xs font-mono tabular-nums">{formatRupiah(sisa)}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-zinc-500 shrink-0" />
-            <div>
-              <span className="text-slate-600 dark:text-zinc-300 block text-xs font-normal">Target Tagihan Terbit</span>
-              <span className="font-semibold text-slate-900 dark:text-zinc-100 text-xs font-mono tabular-nums">{formatRupiah(tagihanBulanIni)}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 sm:justify-end">
-            <span className={`w-2 h-2 rounded-full shrink-0 ${stats.totalDendaBulanIni > 0 ? "bg-amber-500" : "bg-emerald-500"}`} />
-            <div>
-              <span className="text-slate-600 dark:text-zinc-300 block text-xs font-normal">Denda Terakumulasi</span>
-              <span className={`font-semibold text-xs font-mono tabular-nums ${stats.totalDendaBulanIni > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
-                {formatRupiah(stats.totalDendaBulanIni)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tren & Tunggakan & Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-6 gap-6">
-        {/* Trend Bar Chart */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 shadow-sm lg:col-span-3 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div>
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Tren Pemasukan vs Pengeluaran</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Historis arus kas 6 bulan terakhir</p>
-            </div>
-            <div className="flex items-center gap-3 text-xs font-normal text-slate-500 dark:text-zinc-400">
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Pemasukan</span>
-              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-rose-400" /> Pengeluaran</span>
-            </div>
-          </div>
-
-          {/* Chart with Y-Axis and Horizontal Gridlines */}
-          <div className="flex-1 flex gap-2">
-            {/* Y-Axis Labels */}
-            <div className="flex flex-col justify-between text-[10px] font-mono text-slate-400 dark:text-zinc-500 text-right pr-1 pb-3 select-none h-52 w-14 shrink-0">
-              <span>{formatNominalSingkat(maxTren)}</span>
-              <span>{formatNominalSingkat(Math.round(maxTren * 0.66))}</span>
-              <span>{formatNominalSingkat(Math.round(maxTren * 0.33))}</span>
-              <span>Rp 0</span>
-            </div>
-
-            {/* Bars & Gridlines Container */}
-            <div className="relative flex-1 h-52 border-b border-slate-200 dark:border-zinc-800 pb-3">
-              {/* Horizontal Gridlines */}
-              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none pb-3">
-                <div className="border-b border-dashed border-slate-200/80 dark:border-zinc-800 w-full" />
-                <div className="border-b border-dashed border-slate-200/80 dark:border-zinc-800 w-full" />
-                <div className="border-b border-dashed border-slate-200/80 dark:border-zinc-800 w-full" />
-                <div className="w-full" />
-              </div>
-
-              {/* Bars */}
-              <div className="relative z-10 flex items-end gap-2 sm:gap-4 h-full">
-                {bulanLabels.map((m, i) => {
-                  const masuk = pemasukanTren[i];
-                  const keluar = pengeluaranTren[i];
-                  const hMasuk = Math.max(4, Math.round((masuk / maxTren) * 100));
-                  const hKeluar = Math.max(4, Math.round((keluar / maxTren) * 100));
-                  return (
-                    <div key={m.label} className="flex-1 flex flex-col items-center h-full group">
-                      <div className="flex-1 w-full flex items-end justify-center gap-1 sm:gap-2" title={`${m.label} — Pemasukan ${formatRupiah(masuk)} · Pengeluaran ${formatRupiah(keluar)}`}>
-                        <div className="w-3.5 sm:w-5 bg-emerald-500 rounded-t-md transition-all group-hover:bg-emerald-600 shadow-sm" style={{ height: `${hMasuk}%` }} />
-                        <div className="w-3.5 sm:w-5 bg-rose-400 rounded-t-md transition-all group-hover:bg-rose-500 shadow-sm" style={{ height: `${hKeluar}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4 mt-2 pl-16">
-            {bulanLabels.map((m) => (
-              <span key={m.label} className="flex-1 text-center text-xs font-mono text-slate-500 dark:text-zinc-400 pt-1">
-                {m.label}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Breakdown Pengeluaran */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 shadow-sm lg:col-span-3 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div>
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Breakdown Pengeluaran Bulan Ini</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Proporsi biaya operasional per kategori</p>
-            </div>
-            <span className="text-xs font-mono text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700 px-2.5 py-0.5 rounded-lg">Bulan Ini</span>
-          </div>
-
-          <div className="flex-1 space-y-4">
-            {stats.pengeluaranPerKategori.length === 0 ? (
-               <div className="text-center py-10 text-slate-500 dark:text-zinc-400 text-xs font-normal">
-                 <p className="mb-2">Belum ada data pengeluaran bulan ini</p>
-                 <Link href="/laporan" className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium">+ Catat Pengeluaran Baru</Link>
-               </div>
-            ) : stats.pengeluaranPerKategori.map((k) => {
-               const catMap: Record<string, { label: string, color: string }> = {
-                 bbm: { label: "BBM", color: "bg-amber-500" },
-                 gaji_petugas: { label: "Gaji Petugas", color: "bg-blue-500" },
-                 perawatan: { label: "Perawatan Armada", color: "bg-orange-500" },
-                 operasional: { label: "Operasional", color: "bg-slate-500" },
-                 lainnya: { label: "Lainnya", color: "bg-gray-400" },
-               };
-               const mapping = catMap[k.kategori] || { label: k.kategori, color: "bg-slate-400" };
-               const width = stats.pengeluaranBulanIni > 0 ? (k._sum.jumlah / stats.pengeluaranBulanIni) * 100 : 0;
-               return (
-                 <div key={k.kategori}>
-                   <div className="flex justify-between text-xs mb-1">
-                     <span className="font-medium text-slate-700 dark:text-zinc-300">{mapping.label}</span>
-                     <span className="text-slate-600 dark:text-zinc-400 font-mono tabular-nums">{formatRupiah(k._sum.jumlah || 0)}</span>
-                   </div>
-                   <div className="w-full bg-slate-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
-                     <div className={`h-full ${mapping.color} rounded-full`} style={{ width: `${width}%` }}></div>
-                   </div>
-                 </div>
-               )
-            })}
-          </div>
-          
-          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-zinc-400 font-normal">Total Pengeluaran</span>
-            <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 font-mono tabular-nums">{formatRupiah(stats.pengeluaranBulanIni)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-6 gap-6">
-        {/* Top Tunggakan */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden lg:col-span-3 flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-950/80">
-            <div>
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Tunggakan Terbesar</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Daftar pelanggan perlu tindak lanjut penagihan</p>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
-          </div>
-
-          <div className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
-            {topTunggakan.length === 0 ? (
-              <div className="text-center py-10">
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Nihil Tunggakan Kritis</p>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Semua pelanggan tertib bayar tepat waktu</p>
-              </div>
-            ) : (
-              topTunggakan.map((t, i) => (
-                <div key={t.kode} className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50/60 dark:bg-zinc-800/40 border border-slate-200/70 dark:border-zinc-700/60 hover:border-slate-300 dark:hover:border-zinc-600 hover:bg-white dark:hover:bg-zinc-800 transition-all">
-                  <span className="w-6 h-6 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-700 flex items-center justify-center text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 shrink-0">{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">{t.nama}</p>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 font-mono truncate mt-0.5">{t.kode} · {t.wilayah || "—"}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[var(--em-line)]">
+            {actionQueue.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="bg-[var(--em-card)] hover:bg-[var(--em-well)] p-3.5 flex items-center justify-between gap-3 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.tone}`}>
+                    {item.icon}
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono tabular-nums">{formatRupiah(t.total)}</p>
-                    <span className="text-xs text-slate-500 dark:text-zinc-400 block font-normal">{t.jumlahTagihan} bulan</span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[var(--em-ink)] truncate">{item.title}</p>
+                    <p className="text-[11px] text-[var(--em-muted)] truncate">{item.desc}</p>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Performa Kelurahan */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden lg:col-span-3 flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-950/80">
-            <div>
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Performa Penagihan per Kelurahan</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Rasio tagihan lunas bulan ini per wilayah</p>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-blue-500" />
-          </div>
-          <div className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
-            {stats.performaKelurahan.length === 0 ? (
-              <div className="text-center py-10 text-slate-500 dark:text-zinc-400 text-xs font-normal">
-                <p className="mb-2">Belum ada data performa kelurahan</p>
-                <Link href="/pelanggan" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">Kelola Pelanggan &amp; Wilayah</Link>
-              </div>
-            ) : stats.performaKelurahan.map((k, i) => (
-              <div key={k.kelurahan} className="flex items-center gap-3">
-                <div className="w-28 shrink-0 truncate text-xs font-medium text-slate-700 dark:text-zinc-300">{i+1}. {k.kelurahan}</div>
-                <div className="flex-1 bg-slate-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
-                  <div className="h-full bg-blue-500 rounded-full" style={{ width: `${k.persen_lunas}%` }}></div>
-                </div>
-                <div className="w-12 text-right text-xs font-mono tabular-nums font-semibold text-slate-800 dark:text-zinc-200">{k.persen_lunas}%</div>
-                <div className="w-14 shrink-0 text-right">
-                  {k.persen_lunas < 70 ? (
-                    <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200/60 dark:border-amber-800/60 px-1.5 py-0.5 rounded">Rendah</span>
-                  ) : k.persen_lunas >= 90 ? (
-                    <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/60 dark:border-emerald-800/60 px-1.5 py-0.5 rounded">Optimal</span>
-                  ) : (
-                    <span className="text-xs font-semibold text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">Sedang</span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-6 gap-6">
-        {/* Referral Leaderboard */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden lg:col-span-2 flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-950/80">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <Trophy size={14} className="text-amber-500" />
-                <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Top Referral</h2>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Petugas akuisisi warga terbanyak</p>
-            </div>
-          </div>
-          <div className="p-4 flex-1 flex flex-col space-y-3">
-            {stats.topReferral.length === 0 ? (
-              <div className="text-center py-6 text-slate-500 dark:text-zinc-400 text-xs font-normal">
-                 <p className="mb-2">Belum ada data referral</p>
-                 <Link href="/petugas" className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium">Lihat Petugas</Link>
-              </div>
-            ) : stats.topReferral.map((r, i) => (
-              <div key={r.referal} className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  {i === 0 ? (
-                    <span className="w-5 h-5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 flex items-center justify-center text-xs font-bold">1</span>
-                  ) : i === 1 ? (
-                    <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-zinc-700 text-slate-700 dark:text-zinc-200 border border-slate-300 dark:border-zinc-600 flex items-center justify-center text-xs font-bold">2</span>
-                  ) : i === 2 ? (
-                    <span className="w-5 h-5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-400 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-xs font-bold">3</span>
-                  ) : (
-                    <span className="w-5 h-5 text-center text-slate-500 dark:text-zinc-400 font-mono text-xs">{i+1}</span>
-                  )}
-                  <span className="font-medium text-slate-800 dark:text-zinc-200">{r.referal}</span>
-                </div>
-                <span className="text-slate-500 dark:text-zinc-400 font-mono text-xs font-medium">{r._count.id} pelanggan</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Komposisi Sampah */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden lg:col-span-4 flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center bg-slate-50/70 dark:bg-zinc-950/80">
-            <div>
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Komposisi Sampah Bulan Ini</h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Breakdown jenis sampah yang diangkut armada</p>
-            </div>
-          </div>
-          <div className="p-4 flex-1 flex flex-col space-y-3.5 justify-center">
-            {stats.komposisiSampah.length === 0 ? (
-              <div className="text-center py-6 text-slate-500 dark:text-zinc-400 text-xs font-normal">
-                 <p className="mb-2">Belum ada data pengangkutan sampah</p>
-                 <Link href="/jadwal" className="text-emerald-700 dark:text-emerald-400 hover:underline font-medium">Jadwalkan Pengangkutan</Link>
-              </div>
-            ) : stats.komposisiSampah.map(k => {
-              const catMap: Record<string, { label: string, color: string, dot: string }> = {
-                campuran: { label: "Campuran", color: "bg-stone-500", dot: "bg-stone-500" },
-                organik: { label: "Organik", color: "bg-emerald-500", dot: "bg-emerald-500" },
-                anorganik: { label: "Anorganik", color: "bg-blue-500", dot: "bg-blue-500" },
-                b3: { label: "B3 (Limbah Berbahaya)", color: "bg-rose-500", dot: "bg-rose-500" },
-              };
-              const map = catMap[k.jenisSampah] || { label: k.jenisSampah, color: "bg-slate-400", dot: "bg-slate-400" };
-              const pct = stats.pickupVolume > 0 ? ((k._sum.volume || 0) / stats.pickupVolume) * 100 : 0;
-              return (
-                <div key={k.jenisSampah} className="flex items-center gap-3">
-                  <div className="w-32 shrink-0 text-xs font-medium text-slate-700 dark:text-zinc-300 flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${map.dot}`} />
-                    <span>{map.label}</span>
-                  </div>
-                  <div className="flex-1 bg-slate-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
-                    <div className={`h-full ${map.color} rounded-full`} style={{ width: `${pct}%` }}></div>
-                  </div>
-                  <div className="w-28 text-right text-xs text-slate-600 dark:text-zinc-400 font-mono tabular-nums">
-                    {k._sum.volume || 0} m³ ({Math.round(pct)}%)
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Actions & System Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Quick Actions */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 shadow-sm">
-          <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider mb-0.5">Menu Akses Cepat</h2>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mb-4 font-normal">Pintasan operasional harian dinas</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {quickActions.map((a) => (
-              <Link key={a.href + a.label} href={a.href} className="group p-3 rounded-xl border border-slate-200/70 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50/70 dark:hover:bg-zinc-800/60 hover:border-slate-300 dark:hover:border-zinc-700 hover:shadow-sm transition-all flex items-start gap-3">
-                <span className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">{a.icon}</span>
-                <span className="flex-1 min-w-0">
-                  <span className="block text-xs font-medium text-slate-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{a.label}</span>
-                  <span className="block text-xs text-slate-500 dark:text-zinc-400 mt-0.5 truncate font-normal">{a.desc}</span>
+                <span className="text-xs font-bold text-[var(--em-accent-text)] shrink-0 flex items-center gap-1">
+                  {item.cta} <ArrowRight size={12} />
                 </span>
               </Link>
             ))}
           </div>
         </div>
+      )}
 
-        {/* System Status */}
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 shadow-sm flex flex-col justify-between">
+      {/* 2. 4 KPI Utama Operasional */}
+      <div className="em-statrow">
+        <div className="em-card em-stat">
+          <small>Warga Aktif</small>
+          <div className="em-stat-v">{(stats.pelangganAktif || 0).toLocaleString("id-ID")}</div>
+          <div className="em-stat-sub">
+            dari {(stats.totalPelanggan || 0).toLocaleString("id-ID")} pelanggan terdaftar
+          </div>
+        </div>
+        <div className="em-card em-stat">
+          <small>Realisasi Tagihan</small>
+          <div className="em-stat-v">{persenTerkumpul}%</div>
+          <div className="em-stat-sub">
+            {formatRupiah(terkumpul)} · {(stats.tagihanBulanIni || 0).toLocaleString("id-ID")} belum lunas
+          </div>
+        </div>
+        <div className="em-card em-stat">
+          <small>Pengangkutan Hari Ini</small>
+          <div className="em-stat-v">
+            {stats.pickupSelesai}/{stats.pickupTotal}
+          </div>
+          <div className="em-stat-sub">
+            {stats.pickupTotal === 0
+              ? `${stats.petugasHadir}/${stats.totalPetugas} petugas hadir`
+              : `${stats.pickupVolume}m³ · ${stats.petugasHadir} petugas hadir`}
+          </div>
+        </div>
+        <div className="em-card em-stat">
+          <small>Saldo Bersih Bulan Ini</small>
+          <div className="em-stat-v">
+            {saldoBersih >= 0 ? "+" : ""}
+            {formatNominalSingkat(saldoBersih)}
+          </div>
+          <div className="em-stat-sub">
+            Keluar {formatRupiah(stats.pengeluaranBulanIni)} · Komplain baru {stats.komplainBaru}
+          </div>
+        </div>
+      </div>
+
+      {/* 2b. Perhitungan Fee Mitra (Rp 0/bln · 5% Mitra vs 10% WastePay) */}
+      {mitraFee && (
+        <MitraFeeDashboardCard fee={mitraFee} mitraName={mitraBrandName} />
+      )}
+
+      {/* 3. Akses Cepat per Tahapan Operasional (Filtered by Role) */}
+      {stageActions.length > 0 && (
+        <div className="rounded-2xl border border-[var(--em-line)] bg-[var(--em-card)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--em-ink)]">
+                Alur Kerja Operasional
+              </h2>
+              <p className="text-xs text-[var(--em-muted)] mt-0.5">
+                Pintasan cepat sesuai tahap kerja harian &amp; hak akses Anda
+              </p>
+            </div>
+            {canAccess("ai-command") && (
+              <Link
+                href="/ai-command"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--em-accent-soft)] text-[var(--em-accent-text)] text-xs font-bold hover:opacity-90 transition"
+              >
+                <Bot size={13} />
+                <span>AI Hub &amp; Approval</span>
+                <ArrowRight size={12} />
+              </Link>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {stageActions.map((a) => (
+              <Link
+                key={a.menuKey}
+                href={a.href}
+                className="group p-3 rounded-xl border border-[var(--em-line)] bg-[var(--em-card-2)] hover:border-[var(--em-accent-text)]/40 hover:bg-[var(--em-well)] transition-all flex items-start gap-3"
+              >
+                <span className="w-8 h-8 rounded-lg bg-[var(--em-card)] border border-[var(--em-line)] text-[var(--em-accent-text)] flex items-center justify-center shrink-0">
+                  {a.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--em-muted)]">
+                    {a.stage}
+                  </span>
+                  <span className="block text-xs font-bold text-[var(--em-ink)] truncate mt-0.5">
+                    {a.label}
+                  </span>
+                  <span className="block text-[11px] text-[var(--em-muted)] truncate mt-0.5">
+                    {a.desc}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Analitik Inti (Penagihan, Arus Kas, Tunggakan & Wilayah) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Progress Penagihan + Cashflow 6 Bulan */}
+        <div className="rounded-2xl border border-[var(--em-line)] bg-[var(--em-card)] p-5 flex flex-col justify-between gap-5">
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
               <div>
-                <h2 className="text-xs font-semibold text-slate-900 dark:text-zinc-100 uppercase tracking-wider">Status Operasional Sistem</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 font-normal">Kondisi gateway transaksi &amp; armada lapangan</p>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--em-ink)]">
+                  Realisasi &amp; Arus Kas 6 Bulan
+                </h2>
+                <p className="text-xs text-[var(--em-muted)] mt-0.5">
+                  Terkumpul {formatRupiah(terkumpul)} dari target {formatRupiah(tagihanBulanIni)}
+                </p>
               </div>
-              <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full ${systemBadge.bg} ${systemBadge.text} border ${systemBadge.border} text-xs font-medium`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${systemBadge.dot} animate-pulse`} />
-                {systemBadge.label}
+              <span className="text-lg font-extrabold font-mono tabular-nums text-[var(--em-accent-text)]">
+                {persenTerkumpul}%
+              </span>
+            </div>
+
+            <div className="h-2.5 w-full bg-[var(--em-well)] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#ff5b1f] rounded-full transition-all"
+                style={{ width: `${Math.min(100, persenTerkumpul)}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[var(--em-line)] text-xs">
+              <div>
+                <span className="text-[11px] text-[var(--em-muted)] block">Belum Terbayar</span>
+                <span className="font-bold font-mono tabular-nums text-[var(--em-ink)]">
+                  {formatRupiah(sisa)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] text-[var(--em-muted)] block">Pengeluaran</span>
+                <span className="font-bold font-mono tabular-nums text-[var(--em-ink)]">
+                  {formatRupiah(stats.pengeluaranBulanIni)}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-[11px] text-[var(--em-muted)] block">Denda Terhitung</span>
+                <span className="font-bold font-mono tabular-nums text-[var(--em-warn)]">
+                  {formatRupiah(stats.totalDendaBulanIni)}
+                </span>
               </div>
             </div>
-            <div className="space-y-3 divide-y divide-slate-100 dark:divide-zinc-800">
-              {infoRows.map((r) => (
-                <div key={r.k} className="flex items-center justify-between pt-2.5 first:pt-0">
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 font-normal">{r.k}</span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-zinc-200">{r.v}</span>
-                </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between text-[11px] text-[var(--em-muted)] mb-2">
+              <span>Tren Kas 6 Bulan</span>
+              <span className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#3fb46a]" /> Masuk
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#ff5b1f]" /> Keluar
+                </span>
+              </span>
+            </div>
+            <div className="flex items-end gap-2 h-32 border-b border-[var(--em-line)] pb-2">
+              {bulanLabels.map((m, i) => {
+                const masuk = pemasukanTren[i];
+                const keluar = pengeluaranTren[i];
+                const hMasuk = Math.max(5, Math.round((masuk / maxTren) * 100));
+                const hKeluar = Math.max(5, Math.round((keluar / maxTren) * 100));
+                return (
+                  <div
+                    key={m.label}
+                    className="flex-1 h-full flex items-end justify-center gap-1"
+                    title={`${m.label} — Masuk ${formatRupiah(masuk)} · Keluar ${formatRupiah(keluar)}`}
+                  >
+                    <div className="w-3 sm:w-4 bg-[#3fb46a] rounded-t" style={{ height: `${hMasuk}%` }} />
+                    <div className="w-3 sm:w-4 bg-[#ff5b1f] rounded-t" style={{ height: `${hKeluar}%` }} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2 mt-1.5">
+              {bulanLabels.map((m) => (
+                <span key={m.label} className="flex-1 text-center text-[10px] font-mono text-[var(--em-muted)]">
+                  {m.label}
+                </span>
               ))}
             </div>
           </div>
-          <div className="mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800">
-            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/70 dark:bg-zinc-950/80 border border-slate-200/80 dark:border-zinc-800">
-              <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">Piutang Retribusi Belum Masuk</span>
-              <span className={`text-sm font-bold font-mono tabular-nums ${sisa > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"}`}>{formatRupiah(sisa)}</span>
+        </div>
+
+        {/* Tunggakan Prioritas & Kinerja Kelurahan */}
+        <div className="rounded-2xl border border-[var(--em-line)] bg-[var(--em-card)] p-5 flex flex-col justify-between gap-5">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--em-ink)]">
+                  Tunggakan Perlu Follow-up
+                </h2>
+                <p className="text-xs text-[var(--em-muted)] mt-0.5">
+                  Pelanggan dengan akumulasi tagihan terbesar
+                </p>
+              </div>
+              {canAccess("tagihan") && (
+                <Link href="/tagihan" className="text-xs font-bold text-[var(--em-accent-text)] hover:underline">
+                  Lihat Semua →
+                </Link>
+              )}
+            </div>
+            {topTunggakan.length === 0 ? (
+              <div className="py-5 text-center rounded-xl bg-[var(--em-well)] text-xs text-[var(--em-muted)]">
+                Nihil tunggakan kritis bulan ini.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {topTunggakan.slice(0, 4).map((t, i) => (
+                  <div
+                    key={t.kode}
+                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--em-card-2)] border border-[var(--em-line)]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-5 h-5 rounded-md bg-[var(--em-card)] border border-[var(--em-line)] flex items-center justify-center text-[11px] font-mono font-bold text-[var(--em-muted)] shrink-0">
+                        {i + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[var(--em-ink)] truncate">{t.nama}</p>
+                        <p className="text-[11px] text-[var(--em-muted)] font-mono truncate">
+                          {t.kode} · {t.wilayah || "—"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-xs font-bold text-[var(--em-bad)] font-mono tabular-nums">
+                        {formatRupiah(t.total)}
+                      </p>
+                      <span className="text-[11px] text-[var(--em-muted)]">{t.jumlahTagihan} bln</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-[var(--em-line)]">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--em-ink)]">
+                Status Operasional &amp; Wilayah
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${systemStatusTone}`}>
+                {systemStatusLabel}
+              </span>
+            </div>
+
+            {stats.performaKelurahan.length > 0 ? (
+              <div className="space-y-2 mb-3">
+                {stats.performaKelurahan.slice(0, 4).map((k) => (
+                  <div key={k.kelurahan} className="flex items-center gap-3 text-xs">
+                    <span className="w-28 shrink-0 truncate font-medium text-[var(--em-ink)]">
+                      {k.kelurahan}
+                    </span>
+                    <div className="flex-1 bg-[var(--em-well)] h-1.5 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#3fb46a] rounded-full" style={{ width: `${k.persen_lunas}%` }} />
+                    </div>
+                    <span className="w-10 text-right font-mono font-bold text-[var(--em-ink)]">
+                      {k.persen_lunas}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--em-muted)] mb-3">
+                Armada: {stats.armadaAktif}/{stats.armadaTotal} unit ({armadaStr}) · Delivery WA {deliveryRate}%
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--em-muted)] pt-2 border-t border-[var(--em-line)]">
+              <span>Armada: {armadaStr}</span>
+              <div className="flex items-center gap-3">
+                {canAccess("pengeluaran") && (
+                  <Link href="/pengeluaran" className="font-semibold text-[var(--em-accent-text)] hover:underline">
+                    + Catat Biaya
+                  </Link>
+                )}
+                {canAccess("rute") && (
+                  <Link href="/rute?tab=jadwal" className="font-semibold text-[var(--em-accent-text)] hover:underline">
+                    Jadwal Rute →
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </div>

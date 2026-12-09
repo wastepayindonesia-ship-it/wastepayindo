@@ -8,6 +8,7 @@ import { useToast } from "@/components/Toast";
 import { kompresGambar } from "@/lib/foto";
 import { getArticleCoverImage } from "@/lib/default-articles";
 import ArticleImage from "@/components/ArticleImage";
+import { getBrandConfig } from "@/lib/brand";
 
 type Artikel = {
   id: number;
@@ -201,7 +202,7 @@ export default function ArtikelPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mb-1">Artikel & Edukasi</h1>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">Kelola informasi publik dan berita UPS HERU</p>
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">Kelola informasi publik dan berita {getBrandConfig().name}</p>
         </div>
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
           <button
@@ -440,9 +441,9 @@ export default function ArtikelPage() {
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300">
                         {form.kategori}
                       </span>
-                      <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">
+                      <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight">
                         {form.judul || "Judul Artikel (Pratinjau)"}
-                      </h1>
+                      </h2>
                       <p className="text-xs text-slate-400 dark:text-zinc-500">
                         Status: {form.diterbitkan ? "Diterbitkan (Publik)" : "Draft"} · Pratinjau Tampilan
                       </p>
@@ -615,7 +616,7 @@ export default function ArtikelPage() {
                           if (url) {
                             setForm(prev => ({
                               ...prev,
-                              isi: (prev.isi ? prev.isi + "\n\n" : "") + `![Foto Kegiatan UPS HERU](${url})\n\n`
+                              isi: (prev.isi ? prev.isi + "\n\n" : "") + `![Foto Kegiatan ${getBrandConfig().name}](${url})\n\n`
                             }));
                           }
                         }}

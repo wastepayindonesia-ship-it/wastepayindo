@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
-import { requirePageRole } from "@/lib/server-rbac";
+import { requirePageTenantRole } from "@/lib/server-rbac";
+import { withTenantWhere } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
 import TombolCetak from "@/components/TombolCetak";
 import { formatRupiah, formatDate } from "@/lib/utils";
@@ -17,7 +18,7 @@ export default async function LaporanPembayaranCetakPage({
 }: {
   searchParams: Promise<{ bulan?: string; tahun?: string; status?: string }>;
 }) {
-  const session = await requirePageRole("kasir");
+  const { session, host, tenantScope } = await requirePageTenantRole("kasir");
 
   const params = await searchParams;
   const now = new Date();
@@ -48,7 +49,7 @@ export default async function LaporanPembayaranCetakPage({
   }
 
   const tagihanList = await prisma.tagihan.findMany({
-    where: whereClause,
+    where: withTenantWhere(whereClause, tenantScope),
     include: {
       pelanggan: {
         select: {
@@ -74,7 +75,7 @@ export default async function LaporanPembayaranCetakPage({
     ],
   });
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
   const periode = filterBulan === null 
     ? `Tahun ${tahun}` 
     : `${NAMA_BULAN[filterBulan - 1]} ${tahun}`;

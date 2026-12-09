@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
 
 const isCapacitorBuild = process.env.CAPACITOR_BUILD === "true";
+const isVercelBuild = process.env.VERCEL === "1";
 
 const nextConfig: NextConfig = {
-  // Aktifkan static export hanya saat mem-build bundle untuk APK Android, atau standalone untuk Docker/VPS
-  output: isCapacitorBuild ? "export" : "standalone",
+  // Aktifkan static export hanya saat mem-build bundle APK Android,
+  // biarkan default Next.js saat di Vercel, atau standalone untuk Docker/VPS.
+  output: isCapacitorBuild ? "export" : isVercelBuild ? undefined : "standalone",
   distDir: isCapacitorBuild ? "out" : undefined,
   trailingSlash: isCapacitorBuild,
 
@@ -85,14 +87,6 @@ const nextConfig: NextConfig = {
 
   async rewrites() {
     return [
-      {
-        source: "/komplain-petugas",
-        destination: "/komplain-petugas.html",
-      },
-      {
-        source: "/alat-kerja-komplain",
-        destination: "/komplain-petugas.html",
-      },
       {
         source: "/followup",
         destination: "/followup.html",

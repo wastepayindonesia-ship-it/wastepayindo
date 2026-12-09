@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Building2,
@@ -63,15 +63,30 @@ function TenantsContent() {
     email: "",
     alamat: "",
     kota: "Kota Depok",
+    kecamatanUtama: "Cilodong",
     tipePengelola: "tps3r",
-    paketLangganan: "pro",
-    domainSetupFee: 2000000,
-    setupFeePaid: false,
-    platformFeeNominal: 1000,
-    platformFeeRate: 0,
+    paketLangganan: "kemitraan_depok",
+    domainSetupFee: 0,
+    setupFeePaid: true,
+    platformFeeNominal: 0,
+    platformFeeRate: 10,
     customDomain: "",
     dbConnectionString: "",
   });
+
+  const [kecamatanSlots, setKecamatanSlots] = useState<
+    Array<{
+      kecamatan: string;
+      occupiedSlots: number;
+      maxMitra: number;
+      remainingSlots: number;
+      waitlistCount: number;
+      status: string;
+      mitras: Array<{ id: string; namaMitra: string; status: string }>;
+    }>
+  >([]);
+  const [allocatingSlot, setAllocatingSlot] = useState(false);
+  const [slotForm, setSlotForm] = useState({ tenantId: "", kecamatan: "Cilodong", kelurahanFokus: "" });
 
   // State Pengaturan WhatsApp (2 Nomor Mitra) & Payment Gateway / Komisi / Fitur
   const [selectedTenantForConfig, setSelectedTenantForConfig] = useState<TenantItem | null>(null);
@@ -112,8 +127,8 @@ function TenantsContent() {
     adminFeeQris: 1500,
     adminFeeVa: 3500,
     adminFeeEwallet: 2000,
-    platformFeeNominal: 1000,
-    platformFeeRate: 0,
+    platformFeeNominal: 0,
+    platformFeeRate: 10,
     bankName: "BCA",
     bankAccountNumber: "",
     bankAccountHolder: "",
@@ -271,10 +286,23 @@ function TenantsContent() {
   const fetchTenants = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/core/tenants");
+      const [res, qRes] = await Promise.all([
+        fetch("/api/core/tenants"),
+        fetch("/api/core/kecamatan-quota").catch(() => null),
+      ]);
       const data = await res.json();
       if (data.success && Array.isArray(data.tenants)) {
         setTenants(data.tenants);
+        const firstMitra = data.tenants.find((t: TenantItem) => t.slug !== "o2w-core");
+        if (firstMitra && !slotForm.tenantId) {
+          setSlotForm((prev) => ({ ...prev, tenantId: firstMitra.id }));
+        }
+      }
+      if (qRes && qRes.ok) {
+        const qData = await qRes.json();
+        if (qData.success && Array.isArray(qData.summaries)) {
+          setKecamatanSlots(qData.summaries);
+        }
       }
     } catch (err) {
       console.error("Gagal memuat tenant:", err);
@@ -283,18 +311,56 @@ function TenantsContent() {
     }
   };
 
+  const handleAssignKecamatan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slotForm.tenantId || !slotForm.kecamatan) return;
+    setAllocatingSlot(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/core/kecamatan-quota", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(slotForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menetapkan slot kecamatan.");
+      setMsg({
+        type: "success",
+        text:
+          data.allocation?.status === "WAITLIST"
+            ? `Slot Kec. ${slotForm.kecamatan} penuh (5/5) — mitra ditempatkan di antrean WAITLIST.`
+            : `Berhasil mengalokasikan mitra ke Kec. ${slotForm.kecamatan} (${data.allocation?.occupied}/${data.allocation?.maxMitra} slot terisi).`,
+      });
+      fetchTenants();
+    } catch (err: any) {
+      setMsg({ type: "error", text: err.message || "Gagal mengalokasikan slot." });
+    } finally {
+      setAllocatingSlot(false);
+    }
+  };
+
   useEffect(() => {
     fetchTenants();
   }, []);
 
-  // Tangkap query param dari Core Dashboard jika admin mengklik "Buat Tenant Otomatis" dari calon mitra
+  const handledQueryRef = useRef<string | null>(null);
+
+  // Tangkap query param dari Core Dashboard / Subscriptions / CRM Prospek
   useEffect(() => {
-    if (searchParams && searchParams.get("action") === "create") {
-      const namaMitra = searchParams.get("namaMitra") || "";
+    if (!searchParams) return;
+    const action = searchParams.get("action");
+    const onboardId = searchParams.get("onboard");
+    const editId = searchParams.get("edit");
+    const queryKey = `${action || ""}:${onboardId || ""}:${editId || ""}:${tenants.length}`;
+    if (handledQueryRef.current === queryKey) return;
+
+    if (action === "create" || onboardId) {
+      handledQueryRef.current = queryKey;
+      const namaMitra = searchParams.get("namaMitra") || searchParams.get("name") || "";
       const penanggungJawab = searchParams.get("penanggungJawab") || "";
       const noTelepon = searchParams.get("noTelepon") || "";
       const email = searchParams.get("email") || "";
-      const kota = searchParams.get("kota") || "Kota Depok";
+      const kota = searchParams.get("kota") || "";
       const slugAuto = namaMitra
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "-")
@@ -311,8 +377,17 @@ function TenantsContent() {
         slug: slugAuto,
       }));
       setShowModal(true);
+      return;
     }
-  }, [searchParams]);
+
+    if (editId && tenants.length > 0) {
+      const target = tenants.find((t) => t.id === editId || t.slug === editId);
+      if (target) {
+        handledQueryRef.current = queryKey;
+        handleOpenSettings(target);
+      }
+    }
+  }, [searchParams, tenants]);
 
   const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,12 +416,13 @@ function TenantsContent() {
         email: "",
         alamat: "",
         kota: "Kota Depok",
+        kecamatanUtama: "Cilodong",
         tipePengelola: "tps3r",
-        paketLangganan: "pro",
-        domainSetupFee: 2000000,
-        setupFeePaid: false,
-        platformFeeNominal: 1000,
-        platformFeeRate: 0,
+        paketLangganan: "kemitraan_depok",
+        domainSetupFee: 0,
+        setupFeePaid: true,
+        platformFeeNominal: 0,
+        platformFeeRate: 10,
         customDomain: "",
         dbConnectionString: "",
       });
@@ -366,19 +442,19 @@ function TenantsContent() {
   );
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-400 text-xs font-semibold mb-2 border border-sky-500/20">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-semibold mb-2 border border-emerald-500/20">
             <Sparkles className="w-3.5 h-3.5" />
-            O2W Hero Core Control Plane
+            WastePay Platform Pusat Depok
           </div>
           <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
-            Manajemen Mitra & Database Pengelola Sampah
+            Manajemen Mitra &amp; Kuota Kecamatan Depok
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Kelola konfigurasi multi-tenant, pemetaan custom domain, dan isolasi database-per-tenant.
+            Kelola mitra pengelola sampah Depok (min 1 – maks 5 mitra/kecamatan · Rp 0/bln · 10% WastePay / 5% Mitra).
           </p>
         </div>
 
@@ -457,6 +533,94 @@ function TenantsContent() {
           </div>
         </div>
       </div>
+
+      {/* Kuota 11 Kecamatan Kota Depok (Min 1 - Maks 5 Mitra/Kecamatan) */}
+      {kecamatanSlots.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Alokasi Kuota 11 Kecamatan Kota Depok (Min 1 – Maks 5 Mitra)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Blank Spot = belum ada mitra (prioritas isi) · Terbuka = 1–4 slot · Penuh = 5/5 (antre Waitlist)
+              </p>
+            </div>
+            <form onSubmit={handleAssignKecamatan} className="flex flex-wrap items-center gap-2">
+              <select
+                value={slotForm.tenantId}
+                onChange={(e) => setSlotForm({ ...slotForm, tenantId: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-800 dark:text-white"
+              >
+                <option value="">-- Pilih Mitra --</option>
+                {tenants
+                  .filter((t) => t.slug !== "o2w-core")
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.namaMitra}
+                    </option>
+                  ))}
+              </select>
+              <select
+                value={slotForm.kecamatan}
+                onChange={(e) => setSlotForm({ ...slotForm, kecamatan: e.target.value })}
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-800 dark:text-white"
+              >
+                {kecamatanSlots.map((k) => (
+                  <option key={k.kecamatan} value={k.kecamatan}>
+                    Kec. {k.kecamatan} ({k.occupiedSlots}/{k.maxMitra})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={slotForm.kelurahanFokus}
+                onChange={(e) => setSlotForm({ ...slotForm, kelurahanFokus: e.target.value })}
+                placeholder="Fokus kelurahan (opsional)"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-white w-44"
+              />
+              <button
+                type="submit"
+                disabled={allocatingSlot || !slotForm.tenantId}
+                className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {allocatingSlot ? "Menyimpan..." : "Tetapkan Slot"}
+              </button>
+            </form>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+            {kecamatanSlots.map((k) => (
+              <div
+                key={k.kecamatan}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    Kec. {k.kecamatan}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                      k.status === "BLANK_SPOT"
+                        ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                        : k.status === "PENUH"
+                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    }`}
+                  >
+                    {k.occupiedSlots}/{k.maxMitra}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {k.mitras.length > 0
+                    ? k.mitras.map((m) => m.namaMitra).join(", ")
+                    : "Belum ada mitra (butuh min. 1)"}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter / Search */}
       <div className="relative">
@@ -750,15 +914,17 @@ function TenantsContent() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Kota / Wilayah
+                      Kecamatan Operasional Depok
                     </label>
-                    <input
-                      type="text"
-                      value={form.kota}
-                      onChange={(e) => setForm({ ...form, kota: e.target.value })}
-                      placeholder="Kota Depok"
+                    <select
+                      value={form.kecamatanUtama}
+                      onChange={(e) => setForm({ ...form, kecamatanUtama: e.target.value, kota: "Kota Depok" })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:border-sky-500"
-                    />
+                    >
+                      {["Beji", "Bojongsari", "Cilodong", "Cimanggis", "Cinere", "Cipayung", "Limo", "Pancoran Mas", "Sawangan", "Sukmajaya", "Tapos"].map((kec) => (
+                        <option key={kec} value={kec}>Kec. {kec}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -803,7 +969,7 @@ function TenantsContent() {
                           className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-bold text-sky-600 dark:text-sky-400"
                         />
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-1">Standar O2W HERO: Flat Rp 2.000.000</p>
+                      <p className="text-[10px] text-slate-500 mt-1">Skema WastePay Depok: Rp 0 (Gratis)</p>
                     </div>
 
                     <div className="flex flex-col justify-end">
@@ -1368,10 +1534,10 @@ function TenantsContent() {
                           />
                           <div>
                             <p className="text-xs font-bold text-sky-600 dark:text-sky-400">
-                              Centralized Pool O2W HERO (Default)
+                              Centralized Pool Bersihin (Default)
                             </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              Mitra langsung aktif instan 5 menit tanpa syarat legalitas PT. Uang masuk pool O2W dan dicairkan berkala.
+                              Mitra langsung aktif instan 5 menit tanpa syarat legalitas PT. Uang masuk pool Bersihin dan dicairkan berkala.
                             </p>
                           </div>
                         </label>
@@ -1427,11 +1593,11 @@ function TenantsContent() {
                         </p>
                       </div>
 
-                      {/* Komisi Platform O2W HERO */}
+                      {/* Komisi Platform WastePay */}
                       <div className="p-4 rounded-2xl bg-sky-950/20 border border-sky-500/30 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <DollarSign className="w-3.5 h-3.5" /> Komisi Platform O2W HERO
+                            <DollarSign className="w-3.5 h-3.5" /> Komisi Platform WastePay
                           </span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold">
                             Pendapatan Bersih
@@ -1452,7 +1618,7 @@ function TenantsContent() {
                               />
                             </div>
                             <p className="text-[10px] text-slate-400 mt-1">
-                              Standar O2W HERO: Rp 1.000 per tagihan warga lunas
+                              Standar WastePay Depok: Rp 0 (pakai 5% Mitra / 10% WastePay)
                             </p>
                           </div>
 
@@ -1487,7 +1653,7 @@ function TenantsContent() {
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200 font-mono text-[10px]">
                             <span>• Flat: <strong>Rp {paymentConfig.platformFeeNominal?.toLocaleString("id-ID") || 0}</strong></span>
                             <span>• Persentase ({paymentConfig.platformFeeRate || 0}%): <strong>Rp {Math.round(50000 * ((paymentConfig.platformFeeRate || 0) / 100)).toLocaleString("id-ID")}</strong></span>
-                            <span className="text-sky-400 font-bold">• Total Komisi O2W: Rp {(paymentConfig.platformFeeNominal + Math.round(50000 * ((paymentConfig.platformFeeRate || 0) / 100))).toLocaleString("id-ID")}</span>
+                            <span className="text-sky-400 font-bold">• Total Komisi WastePay: Rp {(paymentConfig.platformFeeNominal + Math.round(50000 * ((paymentConfig.platformFeeRate || 0) / 100))).toLocaleString("id-ID")}</span>
                             <span className="text-emerald-400 font-bold">• Net Hak Mitra: Rp {(50000 - (paymentConfig.platformFeeNominal + Math.round(50000 * ((paymentConfig.platformFeeRate || 0) / 100)))).toLocaleString("id-ID")}</span>
                           </div>
                         </div>

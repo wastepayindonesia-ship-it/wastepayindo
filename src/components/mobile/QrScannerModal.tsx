@@ -59,9 +59,29 @@ export default function QrScannerModal({
 }: QrScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const onScanRef = useRef(onScan);
+  const onCloseRef = useRef(onClose);
   const [manualCode, setManualCode] = useState("");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [autoDetectSupported, setAutoDetectSupported] = useState(true);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -104,6 +124,7 @@ export default function QrScannerModal({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const BarcodeDetectorClass = (window as any).BarcodeDetector;
         if (BarcodeDetectorClass) {
+          setAutoDetectSupported(true);
           try {
             const detector = new BarcodeDetectorClass({
               formats: ["qr_code", "code_128", "code_39", "ean_13", "data_matrix"],
@@ -121,8 +142,8 @@ export default function QrScannerModal({
                       playSound("success");
                       vibrate("success");
                       active = false;
-                      onScan(cleanCode);
-                      onClose();
+                      onScanRef.current(cleanCode);
+                      onCloseRef.current();
                       return;
                     }
                   }
@@ -136,8 +157,10 @@ export default function QrScannerModal({
             };
             requestAnimationFrame(scanLoop);
           } catch {
-            // detector init fallback
+            setAutoDetectSupported(false);
           }
+        } else {
+          setAutoDetectSupported(false);
         }
       } catch (err: unknown) {
         if (!active) return;
@@ -155,7 +178,7 @@ export default function QrScannerModal({
         streamRef.current = null;
       }
     };
-  }, [isOpen, onScan, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -237,7 +260,11 @@ export default function QrScannerModal({
               {/* Status Hint */}
               <div className="absolute bottom-3 inset-x-4 text-center pointer-events-none">
                 <span className="inline-block px-3 py-1 rounded-full bg-slate-950/80 backdrop-blur-md text-[10px] font-bold text-emerald-300 border border-emerald-500/30 shadow-lg">
-                  {isScanning ? "⚡ Mengintai Barcode / QR..." : "Menyiapkan Kamera..."}
+                  {!isScanning
+                    ? "Menyiapkan Kamera..."
+                    : autoDetectSupported
+                    ? "⚡ Mengintai Barcode / QR..."
+                    : "Scan otomatis tidak didukung browser ini — ketik kode manual di bawah"}
                 </span>
               </div>
             </>

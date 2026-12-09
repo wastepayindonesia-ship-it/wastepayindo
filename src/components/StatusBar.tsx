@@ -28,11 +28,11 @@ export default function StatusBar() {
     : "";
 
   return (
-    <div className="flex items-center gap-3 text-xs font-medium text-slate-600 dark:text-zinc-400">
-      <span className="hidden lg:inline text-slate-500 dark:text-zinc-400 font-normal">{tanggal}</span>
-      <span className="flex items-center gap-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 px-2.5 py-1 rounded-full text-slate-700 dark:text-zinc-200 text-xs font-medium tabular-nums shadow-sm">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-        {waktu} <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-normal">WIB</span>
+    <div className="flex items-center gap-3 text-xs font-medium text-[var(--em-muted)]">
+      <span className="hidden lg:inline text-[var(--em-muted)] font-normal">{tanggal}</span>
+      <span className="flex items-center gap-2 bg-[var(--em-card-2)] border border-[var(--em-line-2)] px-3 py-1.5 rounded-full text-[var(--em-ink)] text-xs font-semibold tabular-nums">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#3fb46a] animate-pulse" />
+        {waktu} <span className="text-[10px] text-[var(--em-muted)] font-medium">WIB</span>
       </span>
     </div>
   );

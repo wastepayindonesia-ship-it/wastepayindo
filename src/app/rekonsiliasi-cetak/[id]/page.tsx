@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
+import { notFound } from "next/navigation";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getRekonsiliasiById, formatNoBeritaAcara } from "@/lib/rekonsiliasi";
 import TombolCetak from "@/components/TombolCetak";
 import { formatRupiah, formatDate } from "@/lib/utils";
@@ -17,16 +16,16 @@ export default async function RekonsiliasiCetakPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getSession();
-  if (!session || !hasRole(session, "admin")) redirect("/login");
+  const { host, tenantScope } = await requirePageTenantRole("admin");
 
   const id = parseInt((await params).id, 10);
   if (!Number.isInteger(id)) notFound();
 
-  const r = await getRekonsiliasiById(id);
+  const r = await getRekonsiliasiById(id, tenantScope);
   if (!r) notFound();
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
+  const initials = perusahaan.nama.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "O2W";
   const noBA = formatNoBeritaAcara(r.id);
   const selisih = r.selisih;
   const adaSelisih = selisih !== null && selisih !== 0;
@@ -56,7 +55,7 @@ export default async function RekonsiliasiCetakPage({
         {/* Lembar berita acara */}
         <div className="ba-sheet">
           <div className="ba-head">
-            <div className="ba-logo-box">UPS</div>
+            <div className="ba-logo-box">{initials}</div>
             <div>
               <h1>{perusahaan.nama}</h1>
               <p>{perusahaan.alamat}</p>

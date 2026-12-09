@@ -8,8 +8,8 @@ import {
   TenantRequestContext,
   TenantMembershipInfo,
 } from "./types";
-import { normalizeHost, CORE_TENANT } from "./config";
-import { resolveTenantWithDbFallback } from "./server-resolver";
+import { normalizeHost, CORE_TENANT, KNOWN_TENANTS, registerDynamicTenant } from "./config";
+import { resolveTenantWithDbFallback, dbTenantToConfig } from "./server-resolver";
 import { getTenantDb } from "./db-manager";
 
 export type TenantContextResult =
@@ -42,6 +42,31 @@ export async function getTenantFromRequest(request?: Request | null): Promise<Te
   const cleanHost = normalizeHost(rawHost);
 
   return resolveTenantWithDbFallback(cleanHost);
+}
+
+/**
+ * Resolusi konfigurasi Tenant berdasarkan `tenantId` dari sesi user (untuk mode platform tunggal WastePay).
+ */
+export async function resolveTenantByIdWithDbFallback(
+  tenantId?: string | null
+): Promise<TenantConfig | null> {
+  if (!tenantId || tenantId === CORE_TENANT.id) return null;
+  const known = KNOWN_TENANTS.find((t) => t.id === tenantId);
+  if (known) return known;
+  try {
+    const dbTenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { domains: true },
+    });
+    if (dbTenant) {
+      const cfg = dbTenantToConfig(dbTenant);
+      registerDynamicTenant(cfg);
+      return cfg;
+    }
+  } catch {
+    // Fallback
+  }
+  return null;
 }
 
 /**
@@ -160,21 +185,63 @@ export async function requireTenantContext(
     };
   }
 
-  // 3. Batasan Akses Domain Core Platform (o2whero.com)
-  if (tenantCtx.isCore && session.role !== "superadmin") {
-    return {
-      success: false,
-      status: 403,
-      error: "Forbidden",
-      response: NextResponse.json(
-        { error: "Forbidden: Portal Core SaaS hanya dapat diakses oleh Super Administrator platform." },
-        { status: 403 }
-      ),
-    };
-  }
+  // 3. & 4. Resolusi Batasan Platform Pusat vs Mitra pada Domain WastePay Terpadu
+  let activeTenant = tenantCtx.tenant;
+  let effectiveIsCore = tenantCtx.isCore;
+  let effectiveIsPilot = tenantCtx.isPilot;
 
-  // 4. Verifikasi Membership User pada Tenant Ter-resolusi
-  if (!tenantCtx.isCore) {
+  if (tenantCtx.isCore && session.role !== "superadmin") {
+    // Mode Platform Tunggal WastePay: Mitra dapat beroperasi di host utama WastePay,
+    // namun dibatasi ketat ke `session.tenantId` miliknya sendiri.
+    if (!session.tenantId || session.tenantId === CORE_TENANT.id) {
+      return {
+        success: false,
+        status: 403,
+        error: "Forbidden",
+        response: NextResponse.json(
+          { error: "Forbidden: Akun mitra harus terikat ke organisasi mitra aktif." },
+          { status: 403 }
+        ),
+      };
+    }
+
+    const mitraTenant = await resolveTenantByIdWithDbFallback(session.tenantId);
+    if (!mitraTenant || mitraTenant.status === "suspend") {
+      return {
+        success: false,
+        status: 403,
+        error: "Forbidden: Tenant Inactive",
+        response: NextResponse.json(
+          { error: "Forbidden: Akun organisasi mitra Anda sedang nonaktif atau ditangguhkan." },
+          { status: 403 }
+        ),
+      };
+    }
+
+    const membershipCheck = await verifyUserTenantMembership(
+      session.id,
+      mitraTenant.id,
+      session.role
+    );
+    if (!membershipCheck.isMember) {
+      return {
+        success: false,
+        status: 403,
+        error: "Forbidden: Tenant Mismatch",
+        response: NextResponse.json(
+          {
+            error: "Forbidden",
+            message: "Akun Anda tidak memiliki hak akses ke mitra ini.",
+          },
+          { status: 403 }
+        ),
+      };
+    }
+
+    activeTenant = mitraTenant;
+    effectiveIsCore = false;
+    effectiveIsPilot = mitraTenant.slug === "upsheru";
+  } else if (!tenantCtx.isCore) {
     const membershipCheck = await verifyUserTenantMembership(
       session.id,
       tenantCtx.tenant.id,
@@ -214,15 +281,15 @@ export async function requireTenantContext(
   }
 
   // 6. Dapatkan client database terisolasi (Dedicated DB jika Enterprise/Pilot, Shared DB jika Standard)
-  const db = getTenantDb(tenantCtx.tenant);
+  const db = getTenantDb(activeTenant);
 
   const context: TenantRequestContext = {
-    tenantId: tenantCtx.tenant.id,
-    tenantSlug: tenantCtx.tenant.slug,
-    tenant: tenantCtx.tenant,
-    isCore: tenantCtx.isCore,
-    isPilot: tenantCtx.isPilot,
-    isDedicatedDb: tenantCtx.tenant.dbConfig.isDedicated,
+    tenantId: activeTenant.id,
+    tenantSlug: activeTenant.slug,
+    tenant: activeTenant,
+    isCore: effectiveIsCore,
+    isPilot: effectiveIsPilot,
+    isDedicatedDb: activeTenant.dbConfig.isDedicated,
     user: session,
     role: session.role,
   };

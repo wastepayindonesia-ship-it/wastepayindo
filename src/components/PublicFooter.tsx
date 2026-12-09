@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NativeGuardedLink } from "@/components/mobile/LandingApkBanner";
+import { getBrandConfig } from "@/lib/brand";
 
 export interface PublicFooterProps {
   brandName?: string;
@@ -11,13 +12,20 @@ export interface PublicFooterProps {
 }
 
 export default function PublicFooter({
-  brandName = "UPS HERU",
-  city = "Kota Depok",
-  logoUrl = "/ups-heru-logo.jpg",
-  whatsappDigits = "6281400782617",
-  alamatKantor = "Jl. Kandang Ayam, Kel. Kalibaru, Kec. Cilodong, Kota Depok, Jawa Barat 16414",
-  email = "kontak@upsheru.com",
+  brandName,
+  city,
+  logoUrl,
+  whatsappDigits,
+  alamatKantor,
+  email,
 }: PublicFooterProps) {
+  const defaultBrand = getBrandConfig();
+  brandName = brandName ?? defaultBrand.name;
+  city = city ?? defaultBrand.city;
+  logoUrl = logoUrl ?? defaultBrand.logoUrl;
+  whatsappDigits = whatsappDigits ?? (defaultBrand.whatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6285353286062");
+  alamatKantor = alamatKantor ?? defaultBrand.address;
+  email = email ?? defaultBrand.email;
   const displayWa = whatsappDigits.startsWith("62")
     ? "0" + whatsappDigits.slice(2)
     : whatsappDigits;
@@ -30,14 +38,14 @@ export default function PublicFooter({
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2.5">
               <img
-                src={logoUrl || "/ups-heru-logo.jpg"}
+                src={logoUrl || defaultBrand.logoUrl}
                 alt={`${brandName} Logo`}
                 className="w-9 h-9 rounded-lg object-contain bg-white p-0.5"
               />
               <span className="font-extrabold text-base tracking-tight text-white">{brandName}</span>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
-              Unit Pengolahan Sampah ({brandName}) {city}. Melayani retribusi dan operasional kebersihan lingkungan terpadu berbasis digital.
+              {brandName} ({city}). Layanan pengelolaan sampah, penjemputan terjadwal, dan retribusi kebersihan terpadu berbasis digital.
             </p>
           </div>
 
@@ -73,6 +81,16 @@ export default function PublicFooter({
               <li>
                 <Link href="/pengaduan" className="hover:text-emerald-400 transition-colors">
                   Pusat Pengaduan Kebersihan
+                </Link>
+              </li>
+              <li>
+                <Link href="/lacak" className="hover:text-emerald-400 transition-colors">
+                  Lacak Armada Real-Time
+                </Link>
+              </li>
+              <li>
+                <Link href="/coverage" className="hover:text-emerald-400 transition-colors">
+                  Cek Wilayah & Jadwal Angkut
                 </Link>
               </li>
               <li>
@@ -112,18 +130,30 @@ export default function PublicFooter({
             </ul>
           </div>
 
-          {/* Col 4: Fasilitas Fisik */}
+          {/* Col 4: Fasilitas Operasional */}
           <div className="space-y-3">
-            <p className="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Kantor & Fasilitas TPS 3R</p>
+            <p className="font-bold text-slate-200 uppercase tracking-wider text-[11px]">Kantor & Lokasi Operasional</p>
             <p className="text-slate-400 text-xs leading-relaxed">
               {alamatKantor}
             </p>
           </div>
         </div>
 
-        <div className="pt-6 border-t border-slate-800 text-slate-500 text-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <span>© {new Date().getFullYear()} {brandName} {city}. Hak Cipta Dilindungi.</span>
+        <div className="pt-6 border-t border-slate-800 text-slate-400 text-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <span>
+            © {new Date().getFullYear()} {brandName}
+            {city && !brandName.toLowerCase().includes(city.toLowerCase()) ? ` ${city}` : ""}. Hak Cipta Dilindungi.
+          </span>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link href="/privasi" className="hover:text-white transition-colors">
+              Kebijakan Privasi
+            </Link>
+            <Link href="/syarat-ketentuan" className="hover:text-white transition-colors">
+              Syarat & Ketentuan
+            </Link>
+            <Link href="/hapus-akun" className="hover:text-white transition-colors">
+              Hapus Akun & Data
+            </Link>
             <Link href="/login" className="hover:text-white transition-colors">
               Portal Petugas
             </Link>

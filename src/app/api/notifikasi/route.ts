@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
+import { requireTenantContext, buildTenantFilter } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 import {
   isWaEnabled,
   kirimBlastWa,
@@ -17,10 +17,12 @@ import {
  * Jika tidak → simpan pending + kembalikan link wa.me untuk kirim manual.
  */
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const user = context.user;
+  const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
+  const brandSignature = context.tenant.branding?.namaMitra || getBrandConfig().name;
 
   try {
     const body = await request.json();
@@ -33,8 +35,8 @@ export async function POST(request: Request) {
     let targets: TargetWa[] = [];
 
     if (pelangganId) {
-      const p = await prisma.pelanggan.findUnique({
-        where: { id: parseInt(pelangganId) },
+      const p = await prisma.pelanggan.findFirst({
+        where: { id: parseInt(pelangganId), ...tenantFilter },
         select: { id: true, nama: true, noTelepon: true },
       });
       if (!p) {
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
       targets = [{ pelangganId: p.id, nama: p.nama, noTelepon: p.noTelepon }];
     } else {
       targets = (await prisma.pelanggan.findMany({
-        where: { status: "aktif", deletedAt: null },
+        where: { ...tenantFilter, status: "aktif", deletedAt: null },
         select: { id: true, nama: true, noTelepon: true },
       })).map((p) => ({ pelangganId: p.id, nama: p.nama, noTelepon: p.noTelepon }));
     }
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
     const hasil = await kirimBlastWa(
       targets,
       tipe || "pengumuman",
-      async () => ({ judul, pesan: `*${judul}*\n\n${pesan}\n\n— UPS HERU DEPOK` }),
+      async () => ({ judul, pesan: `*${judul}*\n\n${pesan}\n\n— ${brandSignature}` }),
       { createdById: user.id }
     );
 
@@ -74,17 +76,17 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
 
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status");
   const limitParam = parseInt(searchParams.get("limit") || "50", 10);
   const limit = Math.min(Math.max(limitParam, 1), 100);
 
-  const where: any = {};
+  const where: any = { ...tenantFilter };
   if (statusParam && statusParam !== "semua") {
     where.status = statusParam;
   }

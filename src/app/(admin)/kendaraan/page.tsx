@@ -576,7 +576,8 @@ function ArmadaFasilitasContent() {
       {activeTab === "tpa" && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
                   <th className="text-left px-4 py-3">Nama TPA</th>
@@ -620,7 +621,8 @@ function ArmadaFasilitasContent() {
                   ))
                 )}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </div>
       )}

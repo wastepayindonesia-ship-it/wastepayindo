@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { getBrandConfig } from "@/lib/brand";
 
 interface PetaTokenGateProps {
   tokenInvalid?: boolean;
@@ -17,8 +18,9 @@ export default function PetaTokenGate({ tokenInvalid = false, tenant }: PetaToke
   const [inputToken, setInputToken] = useState("");
   const router = useRouter();
 
-  const mitraName = (tenant?.namaMitra || "UPS HERU").toUpperCase();
-  const cityName = (tenant?.kota || "KOTA DEPOK").toUpperCase();
+  const defaultBrand = getBrandConfig();
+  const mitraName = (tenant?.namaMitra || defaultBrand.name).toUpperCase();
+  const cityName = (tenant?.kota || defaultBrand.city).toUpperCase();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +106,7 @@ export default function PetaTokenGate({ tokenInvalid = false, tenant }: PetaToke
         {/* Alternative Links */}
         <div className="space-y-2">
           <Link
-            href="/login?redirect=/peta"
+            href="/login?next=/peta"
             className="w-full py-2.5 px-4 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 border border-slate-700/60 transition"
           >
             <span>👤</span>

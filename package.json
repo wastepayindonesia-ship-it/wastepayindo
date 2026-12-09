@@ -17,6 +17,7 @@
     "apk:release": "cd android && ./gradlew assembleRelease",
     "apk:admin:build": "APP_TARGET=admin npx cap sync android && cd android && ./gradlew assembleRelease",
     "db:push": "npx prisma db push",
+    "db:supabase:bootstrap": "node scripts/supabase-bootstrap.mjs",
     "start": "next start",
     "lint": "eslint",
     "check:classes": "node scripts/check-tailwind-classes.mjs",

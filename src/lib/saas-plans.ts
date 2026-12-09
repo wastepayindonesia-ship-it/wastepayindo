@@ -4,7 +4,7 @@
  */
 
 export interface SaasPlanDefinition {
-  id: "starter" | "pro" | "enterprise" | "government" | "percontohan";
+  id: "kemitraan_depok" | "starter" | "pro" | "enterprise" | "government" | "percontohan";
   name: string;
   marketingLabel: string;
   target: string;
@@ -20,6 +20,28 @@ export interface SaasPlanDefinition {
 }
 
 export const SAAS_PLANS: SaasPlanDefinition[] = [
+  {
+    id: "kemitraan_depok",
+    name: "Mitra Resmi WastePay Depok",
+    marketingLabel: "Kemitraan Rp 0 / Bulan",
+    target: "Jasa Angkut, TPS 3R & Pengelola Kebersihan Depok (1–5 Mitra/Kecamatan)",
+    priceMonthly: 0,
+    priceFormatted: "Rp 0 / bln (Gratis)",
+    commissionRate: 0.1,
+    commissionLabel: "10% Lead WastePay · 5% Konsumen Mitra",
+    waQuota: 5000,
+    wargaMax: "Sesuai kapasitas kecamatan",
+    dbType: "WastePay Unified Shared Platform (Isolasi Tenant)",
+    recommended: true,
+    features: [
+      "Biaya langganan & setup platform Rp 0 / bulan",
+      "Komisi 10% untuk pelanggan baru dari portal WastePay",
+      "Komisi ringan 5% untuk konsumen bawaan mitra sendiri",
+      "Dashboard terisolasi per mitra + perhitungan fee real-time",
+      "Penagihan digital QRIS, penjadwalan armada & aplikasi driver",
+      "Alokasi kuota eksklusif 1–5 mitra per kecamatan Kota Depok",
+    ],
+  },
   {
     id: "starter",
     name: "Starter",
@@ -107,6 +129,8 @@ export const SAAS_PLANS: SaasPlanDefinition[] = [
 ];
 
 export const SAAS_TIER_RATES: Record<string, number> = {
+  kemitraan_depok: 0,
+  gratis: 0,
   starter: 349000,
   basic: 349000,
   pro: 2000000,
@@ -117,5 +141,5 @@ export const SAAS_TIER_RATES: Record<string, number> = {
 
 export function getSaasPlanMonthlyPrice(planId?: string | null): number {
   if (!planId) return 0;
-  return SAAS_TIER_RATES[planId.trim().toLowerCase()] ?? 349000;
+  return SAAS_TIER_RATES[planId.trim().toLowerCase()] ?? 0;
 }

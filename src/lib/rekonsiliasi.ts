@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { matchesTenantScope, type TenantScope } from "./tenant";
 
 /**
  * Modul berita acara rekonsiliasi — server-only (import prisma).
@@ -10,12 +11,15 @@ export function formatNoBeritaAcara(id: number): string {
   return `BA-RKL-${String(id).padStart(6, "0")}`;
 }
 
-/** Ambil rekonsiliasi lengkap + nama pembuat untuk berita acara. */
-export async function getRekonsiliasiById(id: number) {
-  return prisma.rekonsiliasi.findUnique({
+/** Ambil rekonsiliasi lengkap + nama pembuat untuk berita acara (opsional terikat tenant). */
+export async function getRekonsiliasiById(id: number, tenantScope?: TenantScope) {
+  const row = await prisma.rekonsiliasi.findUnique({
     where: { id },
     include: {
-      user: { select: { id: true, nama: true } },
+      user: { select: { id: true, tenantId: true, nama: true } },
     },
   });
+  if (!row) return null;
+  const recordTenantId = row.tenantId ?? row.user?.tenantId ?? null;
+  return matchesTenantScope(recordTenantId, tenantScope) ? row : null;
 }

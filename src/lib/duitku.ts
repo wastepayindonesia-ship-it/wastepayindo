@@ -54,8 +54,10 @@ export function apiKey(): string {
   return process.env.DUITKU_API_KEY?.trim() || "";
 }
 
-export function isDuitkuEnabled(): boolean {
-  return Boolean(merchantCode() && apiKey());
+export function isDuitkuEnabled(override?: { merchantCode?: string; apiKey?: string } | null): boolean {
+  const mc = override?.merchantCode?.trim() || merchantCode();
+  const key = override?.apiKey?.trim() || apiKey();
+  return Boolean(mc && key);
 }
 
 export function isDuitkuProduction(): boolean {
@@ -77,7 +79,8 @@ export function getAppBaseUrl(host?: string): string {
   }
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim();
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
-    if (!envUrl.includes("vercel.app") && !envUrl.includes("localhost")) {
+    const allowVercel = process.env.ALLOW_VERCEL_APP_URL === "true";
+    if ((!envUrl.includes("vercel.app") || allowVercel) && !envUrl.includes("localhost")) {
       return envUrl.replace(/\/+$/, "");
     }
   }
@@ -85,14 +88,14 @@ export function getAppBaseUrl(host?: string): string {
 }
 
 /** URL callback (webhook) — WAJIB publik HTTPS saat production. */
-export function duitkuCallbackUrl(): string {
-  const base = getAppBaseUrl();
+export function duitkuCallbackUrl(host?: string): string {
+  const base = getAppBaseUrl(host);
   return `${base}/api/publik/duitku/notification`;
 }
 
 /** URL return (redirect setelah pembayaran selesai di Duitku). */
-export function duitkuReturnUrl(): string {
-  const base = getAppBaseUrl();
+export function duitkuReturnUrl(host?: string): string {
+  const base = getAppBaseUrl(host);
   return `${base}/bayar`;
 }
 
@@ -133,6 +136,8 @@ export type CreatePaymentParams = {
   expiryPeriod?: number;
   returnUrl?: string;
   callbackUrl?: string;
+  merchantCodeOverride?: string;
+  apiKeyOverride?: string;
 };
 
 export type DuitkuCreateResponse = {
@@ -154,9 +159,9 @@ export type DuitkuCreateResponse = {
  * Body JSON — API key TIDAK dikirim (hanya dipakai untuk signature).
  */
 export async function createPayment(params: CreatePaymentParams): Promise<DuitkuCreateResponse> {
-  const mc = merchantCode();
-  const key = apiKey();
-  if (!isDuitkuEnabled()) {
+  const mc = params.merchantCodeOverride?.trim() || merchantCode();
+  const key = params.apiKeyOverride?.trim() || apiKey();
+  if (!mc || !key) {
     throw new Error("Pembayaran online (Duitku) belum dikonfigurasi");
   }
 
@@ -224,10 +229,13 @@ export type DuitkuStatusResponse = {
  * Cek status transaksi langsung ke Duitku (fallback saat webhook tidak terjangkau).
  * PERHATIAN: endpoint ini punya hit-rate limit — jangan panggil berulang (cron).
  */
-export async function getDuitkuTransactionStatus(orderId: string): Promise<DuitkuStatusResponse | null> {
-  const mc = merchantCode();
-  const key = apiKey();
-  if (!isDuitkuEnabled()) return null;
+export async function getDuitkuTransactionStatus(
+  orderId: string,
+  override?: { merchantCode?: string; apiKey?: string } | null
+): Promise<DuitkuStatusResponse | null> {
+  const mc = override?.merchantCode?.trim() || merchantCode();
+  const key = override?.apiKey?.trim() || apiKey();
+  if (!mc || !key) return null;
 
   const signature = signatureStatus(mc, orderId, key);
   const body = {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requirePageRole } from "@/lib/server-rbac";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import {
   getLaporan,
   labelKategoriPengeluaran,
@@ -24,7 +24,7 @@ export default async function LaporanCetakPage({
 }: {
   searchParams: Promise<{ bulan?: string; tahun?: string }>;
 }) {
-  const session = await requirePageRole("kasir");
+  const { session, host, tenantScope } = await requirePageTenantRole("kasir");
 
   const params = await searchParams;
   const now = new Date();
@@ -34,8 +34,8 @@ export default async function LaporanCetakPage({
   );
   const tahun = parseInt(params.tahun || String(now.getFullYear())) || now.getFullYear();
 
-  const data = await getLaporan(bulan, tahun);
-  const perusahaan = companyInfo();
+  const data = await getLaporan(bulan, tahun, tenantScope);
+  const perusahaan = companyInfo(host);
   const periode = `${NAMA_BULAN[bulan - 1]} ${tahun}`;
 
   return (
@@ -64,7 +64,7 @@ export default async function LaporanCetakPage({
               <h1>{perusahaan.nama}</h1>
               <p>{perusahaan.alamat} · WhatsApp: {perusahaan.whatsapp} · Email: {perusahaan.email}</p>
               <p style={{ marginTop: "3px", fontSize: "8.5px", color: "#a5a9a0" }}>
-                Izin Operasional Pengelolaan Sampah Mandiri &amp; TPS 3R Kota Depok
+                Pengelolaan Sampah Mandiri &amp; TPS 3R — {perusahaan.kota}
               </p>
             </div>
             <div className="lp-head-title">
@@ -364,14 +364,14 @@ export default async function LaporanCetakPage({
                 <p>Disetujui Oleh,</p>
                 <div className="lp-sign-space" />
                 <p className="lp-sign-name">( Heru Pratama )</p>
-                <p style={{ fontSize: "8.5px", color: "#6b6e66" }}>Direktur Utama UPS HERU Depok</p>
+                <p style={{ fontSize: "8.5px", color: "#6b6e66" }}>Pimpinan {perusahaan.nama}</p>
               </div>
             </div>
           </div>
 
           {/* Footer Dokumen */}
           <div className="lp-foot">
-            Dokumen resmi ini di-generate pada {formatDate(new Date())} melalui Sistem Billing WastePay · Sah sebagai Laporan Pertanggungjawaban RUPS &amp; Dinas Lingkungan Hidup Kota Depok
+            Dokumen resmi ini di-generate pada {formatDate(new Date())} melalui Sistem Billing {perusahaan.nama} · Sah sebagai Laporan Pertanggungjawaban Operasional &amp; Lingkungan
           </div>
         </div>
       </div>

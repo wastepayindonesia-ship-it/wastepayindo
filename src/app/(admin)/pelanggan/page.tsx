@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatDate, formatRupiah } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
+import { getBrandConfig } from "@/lib/brand";
 import GeotagPhoto from "@/components/GeotagPhoto";
 import ModalApprovalPelanggan from "@/components/ModalApprovalPelanggan";
 import ModalStatusPelanggan from "@/components/ModalStatusPelanggan";
@@ -39,7 +40,8 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   ExternalLink,
-  Check
+  Check,
+  ChevronDown,
 } from "lucide-react";
 import { getAllCached, getOfflineDB } from "@/lib/offline-storage";
 import {
@@ -80,6 +82,8 @@ type Pelanggan = {
   kategori: string;
   penanggungjawab?: string;
   referal?: string;
+  sumberAkuisisi?: string;
+  komisiRate?: number;
   alamat: string;
   rtRw?: string;
   patokanLokasi?: string;
@@ -189,7 +193,7 @@ function StickerBarcodeItem({ p, idx }: { p: Pelanggan; idx: number }) {
       style={{ breakInside: "avoid", backgroundColor: "#ffffff", color: "#000000" }}
     >
       <div className="flex items-center justify-between border-b-2 border-black pb-1">
-        <span className="font-extrabold uppercase text-[9px] tracking-wider">UPS HERU DEPOK</span>
+        <span className="font-extrabold uppercase text-[9px] tracking-wider">{getBrandConfig().name.toUpperCase()}</span>
         <span className="font-mono font-bold text-[8px] border border-black px-1">
           {(p.kategori || "level_1").replace("level_", "LVL ")}
         </span>
@@ -263,11 +267,22 @@ function PelangganContent() {
 
   const { showToast } = useToast();
   const [mainTab, setMainTab] = useState<"data" | "approval" | "sticker">(initialMainTab);
+
+  useEffect(() => {
+    const nextTab =
+      tabParam === "sticker"
+        ? "sticker"
+        : statusParam === "calon" || tabParam === "approval"
+        ? "approval"
+        : "data";
+    setMainTab(nextTab);
+  }, [tabParam, statusParam]);
   const [selectedStickers, setSelectedStickers] = useState<Set<number>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [filterGps, setFilterGps] = useState<"" | "ada" | "belum">("");
 
   // Bulk action states
+  const [showPelangganMenu, setShowPelangganMenu] = useState(false);
   const [bulkModal, setBulkModal] = useState<"status" | "zona" | null>(null);
   const [bulkStatus, setBulkStatus] = useState<"aktif" | "calon" | "nonaktif" | "libur">("aktif");
   const [bulkZonaId, setBulkZonaId] = useState<string>("");
@@ -1183,8 +1198,8 @@ function PelangganContent() {
       if (Capacitor.isNativePlatform()) {
         const { Share } = await import("@capacitor/share");
         await Share.share({
-          title: "Ekspor Data Pelanggan UPS HERU",
-          text: `Data ${pelanggan.length} pelanggan UPS HERU Kota Depok`,
+          title: `Ekspor Data Pelanggan ${getBrandConfig().name}`,
+          text: `Data ${pelanggan.length} pelanggan ${getBrandConfig().name}`,
           url: window.location.origin + exportUrl,
           dialogTitle: "Bagikan atau Simpan File Data Pelanggan",
         });
@@ -1198,7 +1213,7 @@ function PelangganContent() {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: "Ekspor Data Pelanggan UPS HERU",
+          title: `Ekspor Data Pelanggan ${getBrandConfig().name}`,
           url: window.location.origin + exportUrl,
         });
         showToast("Tautan ekspor dibagikan", "success");
@@ -1213,139 +1228,154 @@ function PelangganContent() {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 border-b border-slate-200/80 dark:border-zinc-800 pb-4">
+    <div className="em-page space-y-5">
+      <div className="em-phead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-zinc-100 leading-none mb-1">
-            Pusat Pengelolaan Pelanggan
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 font-normal">
-            Kelola data pelanggan aktif, verifikasi survei calon pendaftar, dan cetak stiker barcode
+          <span className="em-pill">
+            <span className="em-pill-dot" />
+            Tahap 02 · Warga &amp; Wilayah
+          </span>
+          <h1 className="mt-2">Pelanggan, Survei &amp; Stiker</h1>
+          <p className="mt-1">
+            Kelola data warga aktif, verifikasi calon pendaftar, dan cetak stiker QR dalam satu layar
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <button
-            type="button"
-            onClick={() => {
-              setRefreshing(true);
-              fetchData(true);
-            }}
-            disabled={refreshing}
-            className="h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98] disabled:opacity-50"
-            title="Muat ulang data pelanggan terbaru dari server"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 ${refreshing ? "animate-spin" : ""}`} />
-            <span>{refreshing ? "Memuat..." : "Muat Ulang"}</span>
-          </button>
-          <Link
-            href="/registrasi"
-            className="h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
-          >
-            <FileText size={14} className="text-slate-500 dark:text-zinc-400" />
-            <span>Formulir</span>
+
+        <div className="em-phead-actions">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowPelangganMenu((v) => !v)}
+              aria-expanded={showPelangganMenu}
+              className="em-btn"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Aksi &amp; Data</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {showPelangganMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => setShowPelangganMenu(false)}
+                />
+                <div className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--em-line-2)] bg-[var(--em-card)] shadow-xl z-40 p-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPelangganMenu(false);
+                      setRefreshing(true);
+                      fetchData(true);
+                    }}
+                    disabled={refreshing}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--em-well)] text-[var(--em-ink)] font-semibold flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    <span>{refreshing ? "Memuat..." : "Muat Ulang Data"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPelangganMenu(false);
+                      handleCekWaBatch(aktifBelumDicekList.length > 0 ? "aktif_belum_dicek" : "aktif");
+                    }}
+                    disabled={batchWaLoading || aktifList.length === 0}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--em-well)] text-[var(--em-ink)] font-semibold flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <MessageCircle className={`w-3.5 h-3.5 ${batchWaLoading ? "animate-spin" : ""}`} />
+                    <span>
+                      {aktifBelumDicekList.length > 0
+                        ? `Cek WA Aktif (${aktifBelumDicekList.length})`
+                        : `Cek WA Aktif (${aktifList.length})`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPelangganMenu(false);
+                      setShowImportModal(true);
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--em-well)] text-[var(--em-ink)] font-semibold flex items-center gap-2"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Import CSV Pelanggan</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPelangganMenu(false);
+                      handleExportExcel();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--em-well)] text-[var(--em-ink)] font-semibold flex items-center gap-2"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Ekspor Excel / CSV</span>
+                  </button>
+                  <Link
+                    href={`/pelanggan-cetak?${new URLSearchParams({
+                      ...(filterStatus ? { status: filterStatus } : {}),
+                      ...(filterKategori ? { kategori: filterKategori } : {}),
+                      ...(filterKelurahan ? { kelurahanId: filterKelurahan } : {}),
+                    }).toString()}`}
+                    onClick={() => setShowPelangganMenu(false)}
+                    className="w-full text-left px-3 py-2 rounded-xl hover:bg-[var(--em-well)] text-[var(--em-ink)] font-semibold flex items-center gap-2"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Cetak Daftar Pelanggan</span>
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+
+          <Link href="/registrasi" className="em-btn">
+            <FileText size={14} />
+            <span>Wizard Daftar</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => handleCekWaBatch(aktifBelumDicekList.length > 0 ? "aktif_belum_dicek" : "aktif")}
-            disabled={batchWaLoading || aktifList.length === 0}
-            className="h-9 px-3 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/80 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98] disabled:opacity-50"
-            title="Cek keaktifan nomor WhatsApp pelanggan aktif via API"
-          >
-            <MessageCircle size={14} className={batchWaLoading ? "animate-spin" : ""} />
-            <span>
-              {aktifBelumDicekList.length > 0
-                ? `Cek WA Aktif (${aktifBelumDicekList.length})`
-                : `Cek WA Aktif (${aktifList.length})`}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="h-9 px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
-            title="Ekspor ke Excel / CSV"
-          >
-            <Download size={14} className="text-emerald-700 dark:text-emerald-400" />
-            <span>Ekspor Excel</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            className="h-9 px-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 hover:bg-sky-100/70 dark:hover:bg-sky-950/70 text-sky-800 dark:text-sky-300 text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
-            title="Import data pelanggan dari berkas CSV"
-          >
-            <Upload size={14} className="text-sky-700 dark:text-sky-400" />
-            <span>Import CSV</span>
-          </button>
-          <Link
-            href={`/pelanggan-cetak?${new URLSearchParams({
-              ...(filterStatus ? { status: filterStatus } : {}),
-              ...(filterKategori ? { kategori: filterKategori } : {}),
-              ...(filterKelurahan ? { kelurahanId: filterKelurahan } : {}),
-            }).toString()}`}
-            className="h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm active:scale-[0.98]"
-          >
-            <Printer size={14} className="text-slate-500 dark:text-zinc-400" />
-            <span>Cetak</span>
-          </Link>
-          <button
-            onClick={openCreate}
-            className="h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-700 text-white text-xs font-medium shadow-sm transition-colors flex items-center gap-1.5 active:scale-[0.98]"
-          >
-            <Plus size={14} strokeWidth={2} />
+
+          <button type="button" onClick={openCreate} className="em-btn em-btn-primary">
+            <Plus size={14} strokeWidth={2.2} />
             <span>Tambah Pelanggan</span>
           </button>
         </div>
       </div>
 
-      {/* Main Module Tabs */}
-      <div className="flex items-center gap-2 mb-6 border-b border-slate-200/80 dark:border-zinc-800 pb-2 overflow-x-auto">
+      {/* Embrix Underline Module Tabs */}
+      <div className="em-tabs mb-4" role="tablist" aria-label="Tab Pengelolaan Pelanggan">
         <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "data"}
           onClick={() => { setMainTab("data"); setFilterStatus(""); setPage(1); }}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 ${
-            mainTab === "data"
-              ? "bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-              : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100/70 dark:hover:bg-zinc-800/70"
-          }`}
+          className="em-tab"
         >
           <Users size={15} strokeWidth={1.75} />
           <span>Data Pelanggan</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono tabular-nums ${
-            mainTab === "data" ? "bg-slate-800 dark:bg-zinc-300 text-slate-200 dark:text-zinc-800" : "bg-slate-200/80 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
-          }`}>
-            {pelanggan.length}
-          </span>
+          <span className="em-badge">{pelanggan.length}</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "approval"}
           onClick={() => { setMainTab("approval"); setFilterStatus("calon"); setPage(1); }}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 ${
-            mainTab === "approval"
-              ? "bg-amber-600 text-white shadow-sm"
-              : "text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 border border-amber-200/80 dark:border-amber-800/50"
-          }`}
+          className="em-tab"
         >
           <ClipboardCheck size={15} strokeWidth={1.75} />
-          <span>Survei & Approval</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono tabular-nums ${
-            mainTab === "approval" ? "bg-amber-700 text-amber-100" : "bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300"
-          }`}>
-            {calonList.length}
-          </span>
+          <span>Survei &amp; Approval</span>
+          <span className="em-badge">{calonList.length}</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === "sticker"}
           onClick={() => { setMainTab("sticker"); setPage(1); }}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shrink-0 ${
-            mainTab === "sticker"
-              ? "bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-              : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100/70 dark:hover:bg-zinc-800/70"
-          }`}
+          className="em-tab"
         >
           <Tag size={15} strokeWidth={1.75} />
           <span>Cetak Stiker Barcode</span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono tabular-nums ${
-            mainTab === "sticker" ? "bg-slate-800 dark:bg-zinc-300 text-slate-200 dark:text-zinc-800" : "bg-slate-200/80 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300"
-          }`}>
+          <span className="em-badge">
             {selectedStickers.size > 0 ? `${selectedStickers.size} dipilih` : "Cetak"}
           </span>
         </button>
@@ -2079,6 +2109,22 @@ function PelangganContent() {
                                 )}
                               </button>
                             )}
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                p.sumberAkuisisi === "WASTEPAY"
+                                  ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800"
+                                  : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                              }`}
+                              title={
+                                p.sumberAkuisisi === "WASTEPAY"
+                                  ? "Pelanggan dari WastePay (Komisi 10%, Hak Mitra 90%)"
+                                  : "Konsumen bawaan Mitra (Komisi 5%, Hak Mitra 95%)"
+                              }
+                            >
+                              {p.sumberAkuisisi === "WASTEPAY"
+                                ? `WastePay ${p.komisiRate ?? 10}%`
+                                : `Mitra ${p.komisiRate ?? 5}%`}
+                            </span>
                           </div>
                           {/* 4-Pill Health Matrix */}
                           <div className="mt-1">
@@ -2284,7 +2330,7 @@ function PelangganContent() {
                         </Link>
                         {/* Tombol Chat WA Cepat */}
                         <a
-                          href={`https://wa.me/${p.noTelepon.replace(/\D/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(`Halo Bapak/Ibu ${p.nama}, salam dari petugas UPS HERU terkait layanan kebersihan.`)}`}
+                          href={`https://wa.me/${p.noTelepon.replace(/\D/g, "").replace(/^0/, "62")}?text=${encodeURIComponent(`Halo Bapak/Ibu ${p.nama}, salam dari petugas ${getBrandConfig().name} terkait layanan kebersihan.`)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200/80 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-200 text-slate-500 dark:text-zinc-400 transition-colors shadow-sm"
@@ -2368,6 +2414,17 @@ function PelangganContent() {
                             Tinjau Rute
                           </span>
                         )}
+                        <span
+                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
+                            p.sumberAkuisisi === "WASTEPAY"
+                              ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                          }`}
+                        >
+                          {p.sumberAkuisisi === "WASTEPAY"
+                            ? `WastePay ${p.komisiRate ?? 10}%`
+                            : `Mitra ${p.komisiRate ?? 5}%`}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -3021,7 +3078,7 @@ function PelangganContent() {
 
       {/* Floating Action Bar Massal */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 dark:bg-zinc-900/95 text-white backdrop-blur-md px-4 sm:px-6 py-3 rounded-2xl shadow-2xl border border-slate-700/60 dark:border-zinc-700 flex items-center gap-3 sm:gap-4 max-w-[95vw] overflow-x-auto animate-in slide-in-from-bottom-5">
+        <div className="fixed bottom-[calc(86px+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-[46] bg-[#131211]/95 dark:bg-[#0c0c0b]/95 text-white backdrop-blur-md px-4 sm:px-6 py-3 rounded-2xl shadow-2xl border border-[#363430] flex items-center gap-3 sm:gap-4 max-w-[95vw] overflow-x-auto animate-in slide-in-from-bottom-5">
           <div className="flex items-center gap-2 whitespace-nowrap text-xs font-semibold">
             <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-900 flex items-center justify-center text-xs font-extrabold">
               {selectedIds.size}

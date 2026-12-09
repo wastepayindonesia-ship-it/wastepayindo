@@ -108,8 +108,8 @@ export default function MobileLapor() {
           <h1 className="text-sm font-bold text-slate-900 leading-tight">Lapor Pengangkutan</h1>
           <p className="text-[10px] text-slate-500">Pencatatan status jemputan cepat driver</p>
         </div>
-        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-          Cepat & Offline
+        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+          Lapor Cepat
         </span>
       </div>
 

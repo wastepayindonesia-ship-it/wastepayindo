@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/utils";
 import { useUser } from "@/hooks/useUser";
 import { useToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { getBrandConfig } from "@/lib/brand";
 
 type Pelanggan = { id: number; nama: string; noTelepon: string };
 type Notifikasi = {
@@ -385,7 +386,7 @@ function NotifikasiContent() {
                 setForm({
                   tipe: "tagihan_jatuh_tempo",
                   judul: "Pengingat Tagihan",
-                  pesan: "Yth. Pelanggan UPS HERU,\n\nTagihan bulan ini sudah tersedia. Mohon segera melakukan pembayaran sebelum tanggal 15.\n\nTerima kasih.",
+                  pesan: `Yth. Pelanggan ${getBrandConfig().name},\n\nTagihan bulan ini sudah tersedia. Mohon segera melakukan pembayaran sebelum tanggal 15.\n\nTerima kasih.`,
                   pelangganId: "",
                   semuaPelanggan: true,
                 });
@@ -402,7 +403,7 @@ function NotifikasiContent() {
                 setForm({
                   tipe: "jadwal_pengangkutan",
                   judul: "Jadwal Pengangkutan",
-                  pesan: "Yth. Pelanggan UPS HERU,\n\nPengangkutan sampah akan dilakukan besok sesuai jadwal. Mohon siapkan sampah di depan rumah.\n\nTerima kasih.",
+                  pesan: `Yth. Pelanggan ${getBrandConfig().name},\n\nPengangkutan sampah akan dilakukan besok sesuai jadwal. Mohon siapkan sampah di depan rumah.\n\nTerima kasih.`,
                   pelangganId: "",
                   semuaPelanggan: true,
                 });
@@ -419,7 +420,7 @@ function NotifikasiContent() {
                 setForm({
                   tipe: "pengumuman",
                   judul: "Pengumuman Libur",
-                  pesan: "Yth. Pelanggan UPS HERU,\n\nDiberitahukan bahwa layanan pengangkutan sampah libur pada hari besar nasional. Jadwal akan kembali normal pada hari berikutnya.\n\nTerima kasih.",
+                  pesan: `Yth. Pelanggan ${getBrandConfig().name},\n\nDiberitahukan bahwa layanan pengangkutan sampah libur pada hari besar nasional. Jadwal akan kembali normal pada hari berikutnya.\n\nTerima kasih.`,
                   pelangganId: "",
                   semuaPelanggan: true,
                 });
@@ -956,12 +957,21 @@ function TemplateSettingsForm({ showToast }: { showToast: (msg: string, type: 's
 
   useEffect(() => {
     fetch('/api/pengaturan/template-pesan')
-      .then(res => res.json())
-      .then(data => {
-        if (!data.error) setTemplates(data);
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || data.error) {
+          showToast(data.error || "Gagal memuat template pesan", "error");
+        } else {
+          setTemplates(data);
+        }
+      })
+      .catch(() => {
+        showToast("Gagal terhubung saat memuat template pesan", "error");
+      })
+      .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [showToast]);
 
   const handleChange = (key: string, val: string) => setTemplates(p => ({ ...p, [key]: val }));
 

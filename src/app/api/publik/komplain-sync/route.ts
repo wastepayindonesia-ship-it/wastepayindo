@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { readJsonCache, writeJsonCacheAtomic } from "@/lib/server/ephemeral-json-cache";
 import { kirimNotifUpdateKomplainPelanggan } from "@/lib/server/komplain-notif";
 
 export const dynamic = "force-dynamic";
@@ -187,14 +188,7 @@ export async function GET(request: Request) {
     }
 
     // Ambil local updates yang tersimpan di file
-    let updates: Record<string, any> = {};
-    if (fs.existsSync(UPDATE_FILE)) {
-      try {
-        updates = JSON.parse(fs.readFileSync(UPDATE_FILE, "utf8"));
-      } catch (e) {
-        updates = {};
-      }
-    }
+    const updates = readJsonCache(UPDATE_FILE, "wastepay-komplain-updates.json");
 
     // Gabungkan updates ke komplain (DB "selesai" tidak boleh diregresi oleh cache JSON lama)
     complaints = complaints.map((k) => {
@@ -254,14 +248,7 @@ export async function POST(request: Request) {
     }
 
     // 1. Simpan ke JSON file (offline-resilient cache)
-    let existingUpdates: Record<string, any> = {};
-    if (fs.existsSync(UPDATE_FILE)) {
-      try {
-        existingUpdates = JSON.parse(fs.readFileSync(UPDATE_FILE, "utf8"));
-      } catch (e) {
-        existingUpdates = {};
-      }
-    }
+    const existingUpdates = readJsonCache(UPDATE_FILE, "wastepay-komplain-updates.json");
 
     const merged = { ...existingUpdates, ...updatesPayload };
 
@@ -369,8 +356,7 @@ export async function POST(request: Request) {
       }
     }
 
-    fs.mkdirSync(path.dirname(UPDATE_FILE), { recursive: true });
-    fs.writeFileSync(UPDATE_FILE, JSON.stringify(merged, null, 2), "utf8");
+    writeJsonCacheAtomic(UPDATE_FILE, "wastepay-komplain-updates.json", merged);
 
     return NextResponse.json(
       {

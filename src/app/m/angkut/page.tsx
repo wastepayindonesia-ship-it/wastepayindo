@@ -1,12 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
 import CameraGps from "@/components/mobile/CameraGps";
 import ProximityPickupModal from "@/components/mobile/ProximityPickupModal";
-import GojekDriverCockpit, { formatTripDuration, type TripState } from "@/components/mobile/GojekDriverCockpit";
+import type { TripState } from "@/components/mobile/GojekDriverCockpit";
 import QrScannerModal from "@/components/mobile/QrScannerModal";
+
+const GojekDriverCockpit = dynamic(
+  () => import("@/components/mobile/GojekDriverCockpit"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex-1 flex items-center justify-center bg-slate-950 text-slate-300 text-xs font-semibold">
+        Memuat peta armada...
+      </div>
+    ),
+  }
+);
+
+function formatTripDuration(totalSec: number): string {
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 import { useProximityPickup, type ProximityTugas } from "@/hooks/useProximityPickup";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { playSound, speakText, vibrate } from "@/lib/mobile-feedback";
@@ -96,6 +120,7 @@ export default function MobileAngkut() {
   const [pendingQueueCount, setPendingQueueCount] = useState<number>(0);
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [isSyncingQueue, setIsSyncingQueue] = useState<boolean>(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   useEffect(() => {
     setHideEmptyScheduleAlert(false);
@@ -106,16 +131,28 @@ export default function MobileAngkut() {
 
   // Watch GPS driver untuk deteksi proximity real-time
   useEffect(() => {
-    if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGpsError("Perangkat tidak mendukung GPS lokasi.");
+      return;
+    }
     const id = navigator.geolocation.watchPosition(
       (pos) => {
+        setGpsError(null);
         setDriverPos({
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           akurasi: Math.round(pos.coords.accuracy),
         });
       },
-      () => {},
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError("Izin GPS ditolak — aktifkan lokasi di Pengaturan browser/HP agar jarak & proximity berfungsi.");
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          setGpsError("Sinyal GPS tidak tersedia — pastikan GPS perangkat aktif.");
+        } else {
+          setGpsError("GPS timeout — mencoba mendeteksi ulang posisi armada.");
+        }
+      },
       { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 }
     );
     return () => navigator.geolocation.clearWatch(id);
@@ -298,7 +335,14 @@ export default function MobileAngkut() {
         const daftar = milikSaya.length > 0 ? milikSaya : aktif;
         setKendaraanSaya(daftar);
         if (daftar.length > 0) {
-          setSelectedArmadaId((prev) => prev || String(daftar[0].id));
+          const queryArmada =
+            typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("kendaraanId")
+              : null;
+          const matchFromQuery = queryArmada
+            ? daftar.find((k) => String(k.id) === queryArmada)
+            : null;
+          setSelectedArmadaId((prev) => prev || (matchFromQuery ? String(matchFromQuery.id) : String(daftar[0].id)));
         }
       }
     })();
@@ -567,7 +611,7 @@ export default function MobileAngkut() {
   });
 
   return (
-    <div className="flex-1 w-full h-full flex flex-col overflow-hidden relative pb-[calc(58px+env(safe-area-inset-bottom,0px))]">
+    <div className="flex-1 w-full h-full flex flex-col overflow-hidden relative pb-[calc(72px+env(safe-area-inset-bottom,0px))]">
       {/* ── UNIFIED COMPACT DRIVER DASHBOARD (Persistent & Visible across Map & List) ── */}
       <div className="shrink-0 bg-slate-900 border-b border-slate-800 p-2 sm:p-2.5 space-y-2 shadow-md z-30">
         {/* Tier 1: System Date + Armada Selector + Operational Trip Controls + Options Toggle */}
@@ -707,6 +751,24 @@ export default function MobileAngkut() {
             </button>
           </div>
         </div>
+
+        {/* GPS Permission / Signal Warning Banner */}
+        {gpsError && (
+          <div
+            role="alert"
+            className="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-medium bg-rose-950/60 border-rose-800 text-rose-200"
+          >
+            <span>📍 {gpsError}</span>
+            <button
+              type="button"
+              onClick={() => setGpsError(null)}
+              aria-label="Tutup peringatan GPS"
+              className="px-2 py-1 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-100 text-[11px] font-bold shrink-0"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         {/* Offline Store-and-Forward Status Banner */}
         {(!isOnline || pendingQueueCount > 0) && (
@@ -1221,13 +1283,13 @@ export default function MobileAngkut() {
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-3 gap-2">
                         <button
                           onClick={() => {
                             bukaForm(t);
                             setForm((f) => ({ ...f, status: "kosong" }));
                           }}
-                          className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-sm font-bold active:scale-95 transition-all"
+                          className="py-3 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs sm:text-sm font-bold active:scale-95 transition-all"
                         >
                           Kosong
                         </button>
@@ -1236,10 +1298,18 @@ export default function MobileAngkut() {
                             bukaForm(t);
                             setForm((f) => ({ ...f, status: "tidak_diangkut" }));
                           }}
-                          className="py-3 px-4 bg-slate-100 hover:bg-rose-100 text-rose-700 rounded-2xl text-sm font-bold active:scale-95 transition-all"
+                          className="py-3 px-2 bg-slate-100 hover:bg-rose-100 text-rose-700 rounded-2xl text-xs sm:text-sm font-bold active:scale-95 transition-all"
                         >
                           Kendala
                         </button>
+                        <Link
+                          href={`/bayar-tagihan?kode=${encodeURIComponent(t.pelanggan.kodePelanggan)}`}
+                          className="py-3 px-2 bg-[#131211] hover:bg-zinc-800 text-white rounded-2xl text-xs sm:text-sm font-bold active:scale-95 transition-all flex items-center justify-center gap-1"
+                          title="Tampilkan halaman tagihan & QRIS warga di lokasi"
+                        >
+                          <span aria-hidden="true">💳</span>
+                          <span>Tagih QRIS</span>
+                        </Link>
                       </div>
                     </>
                   ) : (

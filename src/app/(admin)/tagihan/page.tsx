@@ -4,12 +4,15 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatRupiah, formatDate } from "@/lib/utils";
+import { getBrandConfig } from "@/lib/brand";
 import { useToast } from "@/components/Toast";
 import { duitkuChannelLabel } from "@/lib/duitku-channels";
 import { useUser } from "@/hooks/useUser";
 import { hitungRincian, buildDirectWaLinkTagihan } from "@/lib/invoice-format";
-import { X, Search, Check, AlertCircle, Sparkles, Send, Upload, ExternalLink, RefreshCw, Printer, ShieldCheck, FileText, ChevronDown } from "lucide-react";
+import { X, Search, Check, AlertCircle, Sparkles, Send, Upload, ExternalLink, RefreshCw, Printer, ShieldCheck, FileText, ChevronDown, Clock, Users, SlidersHorizontal, CreditCard, MessageCircle } from "lucide-react";
 import ModalBayarKolektif from "@/components/ModalBayarKolektif";
+import EmbrixInvoiceDrawer, { getStatusPillInfo } from "@/components/tagihan/EmbrixInvoiceDrawer";
+import EmbrixClientsGrid from "@/components/tagihan/EmbrixClientsGrid";
 import ClientPortal from "@/components/ui/ClientPortal";
 import { kompresGambar, formatMediaUrl } from "@/lib/foto";
 
@@ -197,6 +200,9 @@ export default function TagihanPage() {
   const [wilayahId, setWilayahId] = useState("");
   const [rtFilter, setRtFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"all" | "clients">("all");
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
+  const [showAreaFilters, setShowAreaFilters] = useState(false);
 
   // Bayar Kolektif Modal State
   const [showKolektifModal, setShowKolektifModal] = useState(false);
@@ -232,19 +238,26 @@ export default function TagihanPage() {
   const [blastSafeMode, setBlastSafeMode] = useState<boolean>(true);
   const [formBayar, setFormBayar] = useState({ metode: "transfer", catatan: "", buktiBayar: "" });
 
-  // Ringkasan Cashflow Real-time
+  // Ringkasan Cashflow Real-time (Embrix 4-stat KPI + chip counts)
   const summaryCashflow = useMemo(() => {
     let totalTagihan = 0;
     let digitalTotal = 0;
     let tunaiTotal = 0;
+    let waitingTotal = 0;
+    let waitingCount = 0;
     let tunggakanTotal = 0;
     let tunggakanCount = 0;
+    let belumBayarCount = 0;
+    let lunasTotal = 0;
+    let lunasCount = 0;
 
     tagihan.forEach((t) => {
       const nominal = t.jumlah + (t.denda || 0);
       totalTagihan += nominal;
 
       if (t.status === "lunas") {
+        lunasCount++;
+        lunasTotal += nominal;
         const verifiedPayments = t.pembayaran.filter((pb) => pb.status === "terverifikasi");
         if (verifiedPayments.length > 0) {
           verifiedPayments.forEach((pb) => {
@@ -257,14 +270,39 @@ export default function TagihanPage() {
         } else {
           tunaiTotal += nominal;
         }
-      } else {
+      } else if (t.status === "tunggakan") {
         tunggakanTotal += nominal;
         tunggakanCount++;
+        waitingTotal += nominal;
+        waitingCount++;
+      } else {
+        belumBayarCount++;
+        waitingTotal += nominal;
+        waitingCount++;
       }
     });
 
-    return { totalTagihan, digitalTotal, tunaiTotal, tunggakanTotal, tunggakanCount };
+    const clientCount = new Set(tagihan.map((t) => t.pelanggan.id)).size;
+
+    return {
+      totalTagihan,
+      digitalTotal,
+      tunaiTotal,
+      waitingTotal,
+      waitingCount,
+      tunggakanTotal,
+      tunggakanCount,
+      belumBayarCount,
+      lunasTotal,
+      lunasCount,
+      clientCount,
+    };
   }, [tagihan]);
+
+  const selectedInvoice = useMemo(
+    () => (selectedInvoiceId ? tagihan.find((t) => t.id === selectedInvoiceId) || null : null),
+    [tagihan, selectedInvoiceId]
+  );
 
   // Cek Status Gateway Duitku on-demand
   async function handleCheckGateway(tagihanId: number) {
@@ -309,8 +347,9 @@ export default function TagihanPage() {
     nominal?: number;
   } | null>(null);
   const [previewBuktiImgError, setPreviewBuktiImgError] = useState(false);
+  const [nowMs] = useState(() => Date.now());
 
-  const openBuktiModal = useCallback((data: {
+  const openBuktiModal = (data: {
     url: string;
     nama: string;
     kode?: string;
@@ -322,7 +361,7 @@ export default function TagihanPage() {
       ...data,
       url: formatMediaUrl(data.url),
     });
-  }, []);
+  };
 
   const filteredAndSortedPreview = useMemo(() => {
     if (!preview) return [];
@@ -394,7 +433,6 @@ export default function TagihanPage() {
       const params = new URLSearchParams();
       if (bulan) params.set("bulan", bulan);
       if (tahun) params.set("tahun", tahun);
-      if (status) params.set("status", status);
       if (kelurahanId) params.set("kelurahanId", kelurahanId);
       if (zonaId) params.set("zonaId", zonaId);
       if (wilayahId) params.set("wilayahId", wilayahId);
@@ -403,6 +441,9 @@ export default function TagihanPage() {
       if (isPetugas) params.set("saya", "1");
 
       const res = await fetch(`/api/tagihan?${params}`);
+      if (!res.ok) {
+        throw new Error("Gagal memuat data tagihan");
+      }
       const data = await res.json();
       setTagihan(Array.isArray(data) ? data : data.data || []);
       setCurrentPage(1);
@@ -411,13 +452,16 @@ export default function TagihanPage() {
       pendingParams.set("status", "pending");
       if (isPetugas) pendingParams.set("saya", "1");
       const pendingRes = await fetch(`/api/pembayaran?${pendingParams}`);
-      setPending(await pendingRes.json());
+      if (pendingRes.ok) {
+        setPending(await pendingRes.json());
+      }
     } catch (error) {
       console.error(error);
+      showToast("Gagal memuat daftar tagihan. Coba muat ulang.", "error");
     } finally {
       setLoading(false);
     }
-  }, [bulan, tahun, status, kelurahanId, zonaId, wilayahId, rtFilter, isPetugas]);
+  }, [bulan, tahun, kelurahanId, zonaId, wilayahId, rtFilter, isPetugas, showToast]);
 
   useEffect(() => {
     (async () => { await fetchTagihan(); })();
@@ -889,52 +933,101 @@ export default function TagihanPage() {
     { value: "11", label: "November" }, { value: "12", label: "Desember" },
   ];
 
+  const avatarHues = [
+    "var(--em-h-peach)",
+    "var(--em-h-moss)",
+    "var(--em-h-teal)",
+    "var(--em-h-sky)",
+    "var(--em-h-sand)",
+    "var(--em-h-clay)",
+  ];
+
+  const getInitials = (name: string) => {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
+
+  const openBayarFor = (t: Tagihan) => {
+    setDurasiBulan(1);
+    setFormBayar({
+      metode: isPetugas ? "tunai" : "transfer",
+      catatan: isPetugas ? "Bayar tunai via petugas tagih" : "",
+      buktiBayar: "",
+    });
+    setShowBayar({
+      tagihanId: t.id,
+      pelangganId: t.pelanggan.id,
+      jumlah: hitungRincian(t.jumlah, t.denda).total,
+    });
+  };
+
+  const openEditNominalFor = (t: Tagihan) => {
+    setEditNominalModal({
+      id: t.id,
+      nama: t.pelanggan.nama,
+      kodePelanggan: t.pelanggan.kodePelanggan,
+      noInvoice: t.noInvoice,
+      bulan: t.bulan,
+      tahun: t.tahun,
+      jumlah: t.jumlah,
+    });
+    setInputNominal(String(t.jumlah));
+  };
+
+  const hasAreaFilter = Boolean(kelurahanId || zonaId || rtFilter);
+
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-none mb-1">{isPetugas ? "Tagihan Saya" : "Tagihan"}</h1>
-          <p className="text-sm text-slate-500 font-medium">
+    <div className="em-page">
+      {/* ── EMBRIX PAGE HEADER ── */}
+      <div className="em-phead">
+        <div className="em-phead-text">
+          <h1>{isPetugas ? "Tagihan Saya" : "Tagihan & Invoice"}</h1>
+          <p>
             {isPetugas
-              ? "Tunggakan & tagihan warga di wilayah Anda — terima bayar tunai langsung"
-              : "Kelola tagihan iuran bulanan"}
+              ? "Tunggakan & tagihan warga di wilayah Anda — terima bayar tunai langsung."
+              : "Kelola tagihan iuran pelanggan, kirim pengingat WhatsApp, dan pantau pelunasan."}
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+
+        <div className="em-phead-actions">
           {!isPetugas && (
             <>
-              {/* Primary Action Button */}
               <button
                 type="button"
-                onClick={() => { setShowAutoGenerate(true); setAutoResult(null); }}
-                className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 active:scale-[0.98] text-white rounded-lg text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+                onClick={() => {
+                  setShowAutoGenerate(true);
+                  setAutoResult(null);
+                }}
+                className="em-btn em-btn-primary"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-4 h-4" />
                 <span>+ Auto-Generate</span>
               </button>
 
-              {/* Secondary Action Button */}
               <button
                 type="button"
                 onClick={() => setShowKolektifModal(true)}
-                className="px-3 py-2 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/60 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition-all flex items-center gap-1.5"
+                className="em-btn"
                 title="Pelunasan kolektif satu pintu untuk seluruh warga di bawah koordinator RT / pengelola"
               >
-                <span>👥</span>
+                <Users className="w-4 h-4" />
                 <span>Bayar Kolektif</span>
               </button>
             </>
           )}
 
-          {/* Unified Dropdown Action Menu */}
+          {/* Dropdown Aksi & Cetak */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setShowActionDropdown((prev) => !prev)}
-              className="px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition-all flex items-center gap-1.5"
+              className="em-btn w-full"
             >
+              <Printer className="w-4 h-4" />
               <span>Aksi &amp; Cetak</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
             </button>
 
             {showActionDropdown && (
@@ -943,7 +1036,14 @@ export default function TagihanPage() {
                   className="fixed inset-0 z-20"
                   onClick={() => setShowActionDropdown(false)}
                 />
-                <div className="absolute right-0 mt-1.5 w-60 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xl py-1.5 z-30 text-xs text-slate-700 dark:text-zinc-200 animate-in fade-in zoom-in-95 duration-100">
+                <div
+                  className="absolute right-0 mt-2 w-64 rounded-2xl py-1.5 z-30 text-xs animate-in fade-in zoom-in-95 duration-100"
+                  style={{
+                    background: "var(--em-card)",
+                    color: "var(--em-ink)",
+                    boxShadow: "var(--em-shadow-lg), inset 0 0 0 1px var(--em-line-2)",
+                  }}
+                >
                   {!isPetugas && (
                     <>
                       <button
@@ -952,7 +1052,7 @@ export default function TagihanPage() {
                           setShowActionDropdown(false);
                           handleOpenBlastModal();
                         }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center gap-2"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--em-card-2)] flex items-center gap-2.5 font-semibold rounded-lg"
                       >
                         <span>📢</span>
                         <span>Blast WA per RT</span>
@@ -963,37 +1063,37 @@ export default function TagihanPage() {
                           setShowActionDropdown(false);
                           setShowGenerate(true);
                         }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center gap-2"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--em-card-2)] flex items-center gap-2.5 font-semibold rounded-lg"
                       >
                         <span>⚡</span>
                         <span>Generate Manual</span>
                       </button>
-                      <div className="my-1 border-t border-slate-100 dark:border-zinc-800" />
+                      <div className="my-1 border-t border-[var(--em-line)]" />
+                      <Link
+                        href={`/laporan-pembayaran-cetak?bulan=${bulan || new Date().getMonth() + 1}&tahun=${tahun || new Date().getFullYear()}&status=${status || "all"}`}
+                        target="_blank"
+                        onClick={() => setShowActionDropdown(false)}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--em-card-2)] flex items-center gap-2.5 font-semibold rounded-lg"
+                      >
+                        <span>📊</span>
+                        <span>Rekap Laporan Pembayaran</span>
+                      </Link>
                     </>
                   )}
                   <Link
                     href={`/tagihan-cetak?bulan=${bulan || new Date().getMonth() + 1}&tahun=${tahun || new Date().getFullYear()}`}
                     target="_blank"
                     onClick={() => setShowActionDropdown(false)}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center gap-2 block"
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--em-card-2)] flex items-center gap-2.5 font-semibold rounded-lg"
                   >
                     <span>🖨️</span>
                     <span>Cetak Tagihan Massal</span>
                   </Link>
                   <Link
-                    href={`/laporan-pembayaran-cetak?bulan=${bulan || new Date().getMonth() + 1}&tahun=${tahun || new Date().getFullYear()}&status=${status || 'all'}`}
-                    target="_blank"
-                    onClick={() => setShowActionDropdown(false)}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center gap-2 block"
-                  >
-                    <span>📊</span>
-                    <span>Rekap Laporan Pembayaran</span>
-                  </Link>
-                  <Link
                     href={`/rekap-rt-cetak?bulan=${bulan || new Date().getMonth() + 1}&tahun=${tahun || new Date().getFullYear()}${kelurahanId ? `&kelurahanId=${kelurahanId}` : ""}${zonaId ? `&zonaId=${zonaId}` : ""}`}
                     target="_blank"
                     onClick={() => setShowActionDropdown(false)}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-zinc-800 flex items-center gap-2 block"
+                    className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--em-card-2)] flex items-center gap-2.5 font-semibold rounded-lg"
                   >
                     <span>✍️</span>
                     <span>Rekap Formulir TTD RT</span>
@@ -1005,120 +1105,185 @@ export default function TagihanPage() {
         </div>
       </div>
 
-      {/* Cashflow Summary Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wider">Total Tagihan (Filter Aktif)</div>
-          <div className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-zinc-100 mt-1 tabular-nums">
-            {formatRupiah(summaryCashflow.totalTagihan)}
-          </div>
-          <div className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-            {tagihan.length.toLocaleString('id-ID')} tagihan terfilter
-          </div>
+      {/* ── EMBRIX UNDERLINE TABS + PERIOD SELECTOR ── */}
+      <div className="em-tabs">
+        <div className="em-tab-list" role="tablist" aria-label="Tampilan Tagihan">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "all"}
+            onClick={() => setActiveTab("all")}
+            className="em-tab"
+          >
+            <span>Semua Tagihan</span>
+            <span className="em-badge">{tagihan.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "clients"}
+            onClick={() => setActiveTab("clients")}
+            className="em-tab"
+          >
+            <span>Per Pelanggan</span>
+            <span className="em-badge">{summaryCashflow.clientCount}</span>
+          </button>
         </div>
 
-        <div className="bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/50 rounded-2xl p-4 shadow-sm">
-          <div className="text-[11px] font-semibold text-sky-800 dark:text-sky-300 uppercase tracking-wider flex items-center gap-1">
-            <span>⚡</span> Penerimaan Digital
-          </div>
-          <div className="text-lg sm:text-xl font-extrabold text-sky-900 dark:text-sky-100 mt-1 tabular-nums">
-            {formatRupiah(summaryCashflow.digitalTotal)}
-          </div>
-          <div className="text-[10px] text-sky-700/80 dark:text-sky-300/80 mt-1">
-            QRIS / Duitku / Transfer
-          </div>
-        </div>
-
-        <div className="bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 rounded-2xl p-4 shadow-sm">
-          <div className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1">
-            <span>💵</span> Tunai Lapangan
-          </div>
-          <div className="text-lg sm:text-xl font-extrabold text-emerald-900 dark:text-emerald-100 mt-1 tabular-nums">
-            {formatRupiah(summaryCashflow.tunaiTotal)}
-          </div>
-          <div className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80 mt-1">
-            Diterima tunai oleh petugas
-          </div>
-        </div>
-
-        <div className="bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 rounded-2xl p-4 shadow-sm">
-          <div className="text-[11px] font-semibold text-rose-800 dark:text-rose-300 uppercase tracking-wider flex items-center gap-1">
-            <span>⚠️</span> Piutang Tertunggak
-          </div>
-          <div className="text-lg sm:text-xl font-extrabold text-rose-900 dark:text-rose-100 mt-1 tabular-nums">
-            {formatRupiah(summaryCashflow.tunggakanTotal)}
-          </div>
-          <div className="text-[10px] text-rose-700/80 dark:text-rose-300/80 mt-1">
-            {summaryCashflow.tunggakanCount} tagihan belum lunas
-          </div>
+        <div className="flex items-center gap-2 pb-2 shrink-0">
+          <select
+            aria-label="Filter Bulan"
+            value={bulan}
+            onChange={(e) => setBulan(e.target.value)}
+            className="em-select !h-[34px] text-xs"
+          >
+            <option value="">Semua Bulan</option>
+            {bulanList.map((b) => (
+              <option key={b.value} value={b.value}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter Tahun"
+            value={tahun}
+            onChange={(e) => setTahun(e.target.value)}
+            className="em-select !h-[34px] text-xs"
+          >
+            {[2024, 2025, 2026, 2027, 2028].map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* Pembayaran pending menunggu verifikasi */}
-      {pending.length > 0 && (
-        <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-5 mb-6">
-          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 className="font-bold text-amber-900 text-sm flex items-center gap-2">
-              <span>⏳</span> Pembayaran Menunggu Verifikasi ({pending.length})
-            </h3>
-            {pending.some((p) => isGateway(p.metode) && p.duitkuTransaction?.orderId) && (
-              <button
-                onClick={cekSemuaGateway}
-                disabled={cekSemuaLoading}
-                className="text-xs bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold px-3 py-1.5 rounded-xl transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <span>{cekSemuaLoading ? "⟳ Memeriksa Semua..." : "⟳ Cek Semua Status Live"}</span>
-              </button>
-            )}
+      {activeTab === "clients" ? (
+        <div className="space-y-4">
+          <div className="em-card em-card-flush">
+            <div className="em-toolbar">
+              <label className="em-inwrap em-inv-search !ml-0 !flex-1">
+                <Search />
+                <input
+                  className="em-input"
+                  type="search"
+                  placeholder="Cari nama pelanggan, kode, no. WA, atau kelurahan..."
+                  aria-label="Cari pelanggan"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </label>
+            </div>
           </div>
-          <div className="space-y-3">
-            {pending.map((p) => (
-              <div key={p.id} className="flex items-center justify-between bg-white rounded-xl border border-amber-200/60 p-4 shadow-sm flex-wrap gap-3">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">
-                    {p.pelanggan.nama}{" "}
-                    <span className="text-xs text-slate-500 font-mono font-normal">({p.pelanggan.kodePelanggan})</span>
-                  </div>
-                  <div className="text-xs text-slate-600 mt-0.5">
-                    <span className="font-semibold text-emerald-700">{formatRupiah(p.jumlah)}</span> • {labelMetode(p.metode)} •{" "}
-                    {bulanList.find((b) => b.value === p.tagihan.bulan.toString())?.label} {p.tagihan.tahun}
-                  </div>
-                  {p.buktiBayar && (
-                    <div className="mt-2.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openBuktiModal({
-                              url: p.buktiBayar!,
-                              nama: p.pelanggan.nama,
-                              kode: p.pelanggan.kodePelanggan,
-                              metode: p.metode,
-                              nominal: p.jumlah,
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-800 rounded-lg transition shadow-sm cursor-pointer"
-                        >
-                          <span>📷</span> Lihat Bukti Transfer
-                        </button>
-                        <a
-                          href={formatMediaUrl(p.buktiBayar)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 underline font-medium"
-                        >
-                          ↗ Buka Tab Baru
-                        </a>
+          <EmbrixClientsGrid
+            tagihan={tagihan}
+            searchQuery={searchQuery}
+            onFilterByClient={(kodeOrNama) => {
+              setSearchQuery(kodeOrNama);
+              setStatus("");
+              setActiveTab("all");
+            }}
+            onBayarTagihan={openBayarFor}
+          />
+        </div>
+      ) : (
+        <>
+          {/* ── EMBRIX 4-STAT KPI ROW (Ringkasan Metrik, filter status terpusat di toolbar chips) ── */}
+          <div className="em-statrow">
+            <div className="em-card em-stat">
+              <small>
+                <Clock className="w-3.5 h-3.5" />
+                <span>Menunggu Bayar</span>
+              </small>
+              <span className="em-stat-v">{formatRupiah(summaryCashflow.waitingTotal)}</span>
+              <span className="em-stat-sub">{summaryCashflow.waitingCount} tagihan belum lunas</span>
+            </div>
+
+            <div className="em-card em-stat">
+              <small>
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>Tunggakan</span>
+              </small>
+              <span className="em-stat-v" style={{ color: "var(--em-bad)" }}>
+                {formatRupiah(summaryCashflow.tunggakanTotal)}
+              </span>
+              <span className="em-stat-sub">{summaryCashflow.tunggakanCount} melewati jatuh tempo</span>
+            </div>
+
+            <div className="em-card em-stat">
+              <small>
+                <Check className="w-3.5 h-3.5" />
+                <span>Lunas Periode Ini</span>
+              </small>
+              <span className="em-stat-v" style={{ color: "var(--em-good)" }}>
+                {formatRupiah(summaryCashflow.lunasTotal)}
+              </span>
+              <span className="em-stat-sub truncate">
+                Digital {formatRupiah(summaryCashflow.digitalTotal)} · Tunai {formatRupiah(summaryCashflow.tunaiTotal)}
+              </span>
+            </div>
+
+            <div className="em-card em-stat">
+              <small>
+                <FileText className="w-3.5 h-3.5" />
+                <span>Total Tagihan</span>
+              </small>
+              <span className="em-stat-v">{formatRupiah(summaryCashflow.totalTagihan)}</span>
+              <span className="em-stat-sub">{tagihan.length.toLocaleString("id-ID")} invoice terfilter</span>
+            </div>
+          </div>
+
+          {/* ── PEMBAYARAN PENDING MENUNGGU VERIFIKASI ── */}
+          {pending.length > 0 && (
+            <div
+              className="em-card mb-4"
+              style={{
+                background: "var(--em-warn-soft)",
+                boxShadow: "inset 0 0 0 1px var(--em-line-2)",
+              }}
+            >
+              <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+                <h3 className="font-bold text-sm flex items-center gap-2" style={{ color: "var(--em-warn)" }}>
+                  <Clock className="w-4 h-4" />
+                  <span>Pembayaran Menunggu Verifikasi ({pending.length})</span>
+                </h3>
+                {pending.some((p) => isGateway(p.metode) && p.duitkuTransaction?.orderId) && (
+                  <button
+                    type="button"
+                    onClick={cekSemuaGateway}
+                    disabled={cekSemuaLoading}
+                    className="em-btn em-btn-sm em-btn-primary"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${cekSemuaLoading ? "animate-spin" : ""}`} />
+                    <span>{cekSemuaLoading ? "Memeriksa Semua..." : "Cek Semua Status Live"}</span>
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2.5">
+                {pending.map((p) => (
+                  <div
+                    key={p.id}
+                    className="em-card !p-3.5 flex items-center justify-between flex-wrap gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[var(--em-ink)]">
+                        {p.pelanggan.nama}{" "}
+                        <span className="text-xs text-[var(--em-muted)] font-mono font-normal">
+                          ({p.pelanggan.kodePelanggan})
+                        </span>
                       </div>
-                      <details className="text-xs mt-2">
-                        <summary className="cursor-pointer text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 font-medium text-[11px]">
-                          Pratinjau Thumbnail
-                        </summary>
-                        <div className="mt-2">
-                          <img
-                            src={formatMediaUrl(p.buktiBayar)}
-                            alt="Bukti pembayaran"
-                            className="max-h-48 max-w-xs rounded-xl border border-slate-200 dark:border-zinc-700 object-contain bg-slate-50 dark:bg-zinc-900 cursor-pointer shadow-sm hover:opacity-90 transition"
+                      <div className="text-xs text-[var(--em-muted)] mt-0.5">
+                        <span className="font-semibold" style={{ color: "var(--em-good)" }}>
+                          {formatRupiah(p.jumlah)}
+                        </span>{" "}
+                        · {labelMetode(p.metode)} ·{" "}
+                        {bulanList.find((b) => b.value === p.tagihan.bulan.toString())?.label} {p.tagihan.tahun}
+                      </div>
+                      {p.buktiBayar && (
+                        <div className="mt-2 flex items-center gap-2 flex-wrap">
+                          <button
+                            type="button"
                             onClick={() =>
                               openBuktiModal({
                                 url: p.buktiBayar!,
@@ -1128,712 +1293,482 @@ export default function TagihanPage() {
                                 nominal: p.jumlah,
                               })
                             }
-                          />
-                        </div>
-                      </details>
-                    </div>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  {isGateway(p.metode) ? (
-                    <>
-                      {p.duitkuTransaction?.orderId ? (
-                        <button
-                          onClick={() => cekStatusGateway(p.id, p.duitkuTransaction!.orderId!)}
-                          disabled={cekLoading === p.id}
-                          className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3.5 py-2 rounded-xl transition-all disabled:opacity-50 shadow-sm"
-                        >
-                          {cekLoading === p.id ? "Mengecek…" : "⟳ Cek Status Live"}
-                        </button>
-                      ) : (
-                        <span className="text-xs text-slate-600 font-medium italic">Transaksi gateway tanpa orderId</span>
-                      )}
-                      <button
-                        onClick={() => verifikasiPembayaran(p.id, "ditolak")}
-                        className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold px-3 py-2 rounded-xl transition-all"
-                        title="Batalkan transaksi checkout yang ditinggalkan/tidak dibayar"
-                      >
-                        Batalkan
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => verifikasiPembayaran(p.id, "terverifikasi")}
-                        className="text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-3.5 py-2 rounded-xl transition-all shadow-sm hover:shadow active:scale-[0.98]"
-                      >
-                        Verifikasi
-                      </button>
-                      <button
-                        onClick={() => verifikasiPembayaran(p.id, "ditolak")}
-                        className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold px-3.5 py-2 rounded-xl transition-all"
-                      >
-                        Tolak
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex gap-2.5 mb-4 flex-wrap items-center">
-        <input
-          type="text"
-          placeholder="Cari Kode / Nama..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm w-full sm:w-48"
-        />
-        <select
-          value={bulan}
-          onChange={(e) => setBulan(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm"
-        >
-          <option value="">Semua Bulan</option>
-          {bulanList.map((b) => (
-            <option key={b.value} value={b.value}>{b.label}</option>
-          ))}
-        </select>
-        <select
-          value={tahun}
-          onChange={(e) => setTahun(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm"
-        >
-          {[2024, 2025, 2026, 2027, 2028].map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm"
-        >
-          <option value="">Semua Status</option>
-          <option value="belum_bayar">Belum Bayar</option>
-          <option value="lunas">Lunas</option>
-          <option value="tunggakan">Tunggakan</option>
-        </select>
-
-        {/* Filter Kelurahan */}
-        <select
-          value={kelurahanId}
-          onChange={(e) => {
-            setKelurahanId(e.target.value);
-            setZonaId(""); // reset zona saat kelurahan berganti
-          }}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm"
-        >
-          <option value="">Semua Kelurahan</option>
-          {kelurahanList.map((k) => (
-            <option key={k.id} value={k.id.toString()}>
-              🏛️ {k.nama} {k.kecamatan ? `(${k.kecamatan})` : ""}
-            </option>
-          ))}
-        </select>
-
-        {/* Filter Zona Area Pickup */}
-        <select
-          value={zonaId}
-          onChange={(e) => setZonaId(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 shadow-sm"
-        >
-          <option value="">Semua Zona</option>
-          {availableZonas.map((z) => (
-            <option key={z.id} value={z.id.toString()}>
-              🏷️ {z.nama} {z.kelurahan?.nama ? `(${z.kelurahan.nama})` : ""}
-            </option>
-          ))}
-        </select>
-
-        {/* Filter RT Cepat */}
-        <div className="relative flex items-center">
-          <input
-            type="text"
-            placeholder="No. RT (misal: 01)..."
-            value={rtFilter}
-            onChange={(e) => setRtFilter(e.target.value)}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 w-44 shadow-sm placeholder:text-slate-400 placeholder:font-normal"
-          />
-          {rtFilter && (
-            <button
-              onClick={() => setRtFilter("")}
-              className="absolute right-2 text-xs font-bold text-slate-600 hover:text-slate-700"
-              title="Hapus filter RT"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {(kelurahanId || zonaId || rtFilter || status || bulan !== (new Date().getMonth() + 1).toString()) && (
-          <button
-            onClick={() => {
-              setKelurahanId("");
-              setZonaId("");
-              setWilayahId("");
-              setRtFilter("");
-              setStatus("");
-              setBulan((new Date().getMonth() + 1).toString());
-              setTahun(new Date().getFullYear().toString());
-            }}
-            className="px-3.5 py-2 text-xs font-semibold uppercase text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition"
-          >
-            Reset Filter
-          </button>
-        )}
-
-        {(kelurahanId || zonaId || rtFilter) && (
-          <div className="flex items-center gap-2 text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 rounded-xl px-3.5 py-2 flex-wrap">
-            <span className="font-bold">🔍 Filter Aktif:</span>
-            {kelurahanId && (
-              <span className="bg-white rounded-lg px-2 py-0.5 border border-amber-200/80 text-[11px] font-semibold text-slate-800 shadow-sm">
-                🏛️ {kelurahanList.find((k) => k.id === parseInt(kelurahanId))?.nama}
-              </span>
-            )}
-            {zonaId && (
-              <span
-                className="font-semibold text-slate-900 px-2 py-0.5 rounded-lg text-[11px] border border-black/10 shadow-sm"
-                style={{
-                  backgroundColor: zonaList.find((z) => z.id === parseInt(zonaId))?.warna || "#6ee7b7",
-                }}
-              >
-                🏷️ {zonaList.find((z) => z.id === parseInt(zonaId))?.nama}
-              </span>
-            )}
-            {rtFilter && (
-              <span className="bg-slate-800 text-white rounded-lg px-2 py-0.5 text-[10px] font-semibold">
-                RT {rtFilter}
-              </span>
-            )}
-            <span className="text-amber-800 font-medium">({tagihan.length} tagihan)</span>
-          </div>
-        )}
-      </div>
-
-      {/* Table */}
-      {(() => {
-        const filteredTagihan = tagihan.filter((t) => {
-          if (!searchQuery.trim()) return true;
-          const query = searchQuery.toLowerCase();
-          const kode = t.pelanggan.kodePelanggan?.toLowerCase() || "";
-          const nama = t.pelanggan.nama?.toLowerCase() || "";
-          return kode.includes(query) || nama.includes(query);
-        });
-
-        const sortedTagihan = [...filteredTagihan].sort((a, b) => {
-          if (sortConfig.key === "kode") {
-            const valA = a.pelanggan.kodePelanggan || "";
-            const valB = b.pelanggan.kodePelanggan || "";
-            return sortConfig.direction === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
-          }
-          if (sortConfig.key === "nama") {
-            const valA = a.pelanggan.nama || "";
-            const valB = b.pelanggan.nama || "";
-            return sortConfig.direction === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
-          }
-          return 0;
-        });
-
-        const totalItems = sortedTagihan.length;
-        const totalPages = Math.ceil(totalItems / pageSize) || 1;
-        const safePage = Math.min(currentPage, totalPages);
-        const displayedTagihan = sortedTagihan.slice((safePage - 1) * pageSize, safePage * pageSize);
-
-        return (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            {/* Desktop Table View (>= md: 768px) */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[1020px] text-sm">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 font-semibold border-b border-slate-200 dark:border-zinc-800 text-xs uppercase tracking-wider">
-                    <th className="text-left px-4 py-3 font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-900" onClick={() => handleSort("kode")}>
-                      Kode
-                      {sortConfig.key === "kode" && (
-                        <span className="ml-1">{sortConfig.direction === "asc" ? "▲" : "▼"}</span>
-                      )}
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">No. Invoice</th>
-                    <th className="text-left px-4 py-3 font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-900" onClick={() => handleSort("nama")}>
-                      Pelanggan
-                      {sortConfig.key === "nama" && (
-                        <span className="ml-1">{sortConfig.direction === "asc" ? "▲" : "▼"}</span>
-                      )}
-                    </th>
-                    <th className="text-left px-4 py-3 font-semibold">Periode</th>
-                    <th className="text-right px-4 py-3 font-semibold">Jumlah</th>
-                    <th className="text-left px-4 py-3 font-semibold">Jatuh Tempo</th>
-                    <th className="text-center px-4 py-3 font-semibold">Status</th>
-                    <th className="text-center px-4 py-3 font-semibold sticky right-0 bg-slate-50 dark:bg-zinc-950 shadow-[-4px_0_8px_rgba(0,0,0,0.04)] z-10">Aksi &amp; Pembayaran</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-600 font-medium">Memuat...</td></tr>
-                  ) : tagihan.length === 0 ? (
-                    <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-600 font-medium">Belum ada tagihan</td></tr>
-                  ) : (
-                    displayedTagihan.map((t) => (
-                  <tr key={t.id} className="border-b border-slate-100 dark:border-zinc-800/60 hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition">
-                    <td className="px-4 py-3">
-                      <code className="text-xs font-mono font-medium text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-1.5 py-0.5 rounded-md">
-                        {t.pelanggan.kodePelanggan}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3">
-                      {t.noInvoice ? (
-                        <Link
-                          href={`/invoice-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`}
-                          target="_blank"
-                          className="text-xs font-mono text-emerald-700 hover:text-emerald-700 hover:underline font-semibold"
-                          title="Buka invoice"
-                        >
-                          {t.noInvoice}
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-slate-600 font-medium">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 max-w-[240px]">
-                      <div className="font-semibold text-slate-900 dark:text-zinc-100">{t.pelanggan.nama}</div>
-                      <div className="text-xs text-slate-500 font-mono">{t.pelanggan.noTelepon || "—"}</div>
-                      {t.pelanggan.alamat && (
-                        <div className="text-xs text-slate-600 dark:text-zinc-400 truncate max-w-[220px]" title={t.pelanggan.alamat}>
-                          {t.pelanggan.alamat}
-                        </div>
-                      )}
-                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                        <div className="inline-flex items-center px-2 py-0.5 bg-slate-100 dark:bg-zinc-800 rounded-md text-[10px] font-semibold text-slate-600 dark:text-zinc-400">
-                          {t.pelanggan.kelurahan?.nama ?? "—"}
-                        </div>
-                        {t.pelanggan.wilayah?.zona ? (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 rounded-md text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-                            <span
-                              className="w-1.5 h-1.5 rounded-full shrink-0"
-                              style={{ backgroundColor: t.pelanggan.wilayah.zona.warna || "#10b981" }}
-                            />
-                            <span className="truncate max-w-[120px]">{t.pelanggan.wilayah.zona.nama}</span>
-                          </div>
-                        ) : t.pelanggan.wilayah?.nama ? (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 rounded-md text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-                            <span className="truncate max-w-[120px]">{t.pelanggan.wilayah.nama}</span>
-                          </div>
-                        ) : (
-                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold">
-                            Belum ada zona
-                          </span>
-                        )}
-                        {t.pelanggan.rtRw && (
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            {t.pelanggan.rtRw}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-zinc-300 font-medium">
-                      {bulanList.find((b) => b.value === t.bulan.toString())?.label} {t.tahun}
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-zinc-100 tabular-nums">
-                      {formatRupiah(t.jumlah + (t.denda || 0))}
-                      {t.denda ? <span className="block text-xs text-rose-600 font-medium">+ denda {formatRupiah(t.denda)}</span> : null}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-zinc-400 font-medium text-xs">
-                      <div>{formatDate(t.jatuhTempo)}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-normal">
-                        Siklus tgl {new Date(t.jatuhTempo).getDate()}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        t.status === "lunas" ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60" :
-                        t.status === "tunggakan" ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60" :
-                        "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
-                      }`}>
-                        {t.status === "belum_bayar" ? "Belum Bayar" : t.status === "lunas" ? "Lunas" : "Tunggakan"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center sticky right-0 bg-white dark:bg-zinc-900 shadow-[-4px_0_8px_rgba(0,0,0,0.04)] z-10">
-                      {t.status !== "lunas" ? (
-                        <div className="inline-flex items-center gap-1.5 justify-center flex-wrap">
-                          <button
-                            onClick={() => {
-                              setDurasiBulan(1);
-                              setFormBayar({
-                                metode: isPetugas ? "tunai" : "transfer",
-                                catatan: isPetugas ? "Bayar tunai via petugas tagih" : "",
-                                buktiBayar: "",
-                              });
-                              setShowBayar({
-                                tagihanId: t.id,
-                                pelangganId: t.pelanggan.id,
-                                jumlah: hitungRincian(t.jumlah, t.denda).total,
-                              });
-                            }}
-                            className="text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded-lg shadow-sm hover:shadow active:scale-95 transition-all inline-flex items-center gap-1"
-                            title="Input Pembayaran"
+                            className="em-btn em-btn-sm"
                           >
-                            <span>💳</span>
-                            <span>Bayar</span>
+                            <span>📷 Lihat Bukti Transfer</span>
                           </button>
-                          {t.pelanggan.noTelepon && (
-                            <a
-                              href={buildDirectWaLinkTagihan(t)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 px-2.5 py-1.5 rounded-lg shadow-sm active:scale-95 transition-all inline-flex items-center gap-1"
-                              title={`Kirim WA Tagihan ke ${t.pelanggan.nama}`}
-                            >
-                              <span className="text-emerald-700 text-sm">💬</span>
-                              <span>WA</span>
-                            </a>
-                          )}
-                          {t.noInvoice && (
-                            <button
-                              type="button"
-                              onClick={() => handleCheckGateway(t.id)}
-                              disabled={checkingGatewayId === t.id}
-                              className="text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 px-2.5 py-1.5 rounded-lg shadow-sm active:scale-95 transition-all inline-flex items-center gap-1 disabled:opacity-50"
-                              title="Cek Status Pembayaran Gateway Duitku"
-                            >
-                              <RefreshCw size={12} className={checkingGatewayId === t.id ? "animate-spin" : ""} />
-                              <span className="hidden xl:inline">Cek Gateway</span>
-                            </button>
-                          )}
-                          {!isPetugas && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditNominalModal({
-                                  id: t.id,
-                                  nama: t.pelanggan.nama,
-                                  kodePelanggan: t.pelanggan.kodePelanggan,
-                                  noInvoice: t.noInvoice,
-                                  bulan: t.bulan,
-                                  tahun: t.tahun,
-                                  jumlah: t.jumlah,
-                                });
-                                setInputNominal(String(t.jumlah));
-                              }}
-                              className="text-xs font-semibold bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 px-2 py-1.5 rounded-lg border border-slate-200 shadow-sm active:scale-95 transition-all inline-flex items-center gap-1"
-                              title="Ubah Nominal Tagihan"
-                            >
-                              <span>✏️</span>
-                              <span>Ubah</span>
-                            </button>
-                          )}
+                          <a
+                            href={formatMediaUrl(p.buktiBayar)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-[var(--em-muted)] hover:text-[var(--em-ink)] underline font-medium"
+                          >
+                            ↗ Buka Tab Baru
+                          </a>
                         </div>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      {isGateway(p.metode) ? (
+                        <>
+                          {p.duitkuTransaction?.orderId ? (
+                            <button
+                              type="button"
+                              onClick={() => cekStatusGateway(p.id, p.duitkuTransaction!.orderId!)}
+                              disabled={cekLoading === p.id}
+                              className="em-btn em-btn-sm em-btn-primary"
+                            >
+                              {cekLoading === p.id ? "Mengecek…" : "⟳ Cek Status Live"}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-[var(--em-muted)] italic">Tanpa orderId</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => verifikasiPembayaran(p.id, "ditolak")}
+                            className="em-btn em-btn-sm em-btn-danger"
+                          >
+                            Batalkan
+                          </button>
+                        </>
                       ) : (
-                        <div className="flex flex-col items-center gap-1">
-                          <span className="text-xs text-slate-600 font-bold">
-                            {t.tanggalLunas ? formatDate(t.tanggalLunas) : "-"}
-                          </span>
-                          {t.pembayaran
-                            .filter((pb) => pb.status === "terverifikasi")
-                            .map((pb) => (
-                              <div key={pb.id} className="flex flex-col items-center">
-                                <span className="text-[10px] text-slate-500 font-semibold bg-slate-100 px-2 py-0.5 rounded-full mb-1 whitespace-nowrap">
-                                  {labelMetode(pb.metode)}
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => verifikasiPembayaran(p.id, "terverifikasi")}
+                            className="em-btn em-btn-sm em-btn-primary"
+                          >
+                            Verifikasi
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => verifikasiPembayaran(p.id, "ditolak")}
+                            className="em-btn em-btn-sm em-btn-danger"
+                          >
+                            Tolak
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── EMBRIX MAIN FLUSH CARD (TOOLBAR + DESKTOP TABLE / MOBILE CARD GRID) ── */}
+          {(() => {
+            const filteredTagihan = tagihan.filter((t) => {
+              if (status && t.status !== status) return false;
+              if (!searchQuery.trim()) return true;
+              const query = searchQuery.toLowerCase();
+              const kode = t.pelanggan.kodePelanggan?.toLowerCase() || "";
+              const nama = t.pelanggan.nama?.toLowerCase() || "";
+              const inv = t.noInvoice?.toLowerCase() || "";
+              return kode.includes(query) || nama.includes(query) || inv.includes(query);
+            });
+
+            const sortedTagihan = [...filteredTagihan].sort((a, b) => {
+              if (sortConfig.key === "kode") {
+                const valA = a.pelanggan.kodePelanggan || "";
+                const valB = b.pelanggan.kodePelanggan || "";
+                return sortConfig.direction === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+              }
+              if (sortConfig.key === "nama") {
+                const valA = a.pelanggan.nama || "";
+                const valB = b.pelanggan.nama || "";
+                return sortConfig.direction === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+              }
+              return 0;
+            });
+
+            const totalItems = sortedTagihan.length;
+            const totalPages = Math.ceil(totalItems / pageSize) || 1;
+            const safePage = Math.min(currentPage, totalPages);
+            const displayedTagihan = sortedTagihan.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+            return (
+              <section className="em-card em-card-flush">
+                {/* Embrix Toolbar: Chips + Search + Area Filter Toggle */}
+                <div className="em-toolbar">
+                  <div className="em-chips" role="group" aria-label="Filter Status Tagihan">
+                    {[
+                      { id: "", label: "Semua", count: tagihan.length },
+                      { id: "belum_bayar", label: "Belum Bayar", count: summaryCashflow.belumBayarCount },
+                      { id: "tunggakan", label: "Tunggakan", count: summaryCashflow.tunggakanCount },
+                      { id: "lunas", label: "Lunas", count: summaryCashflow.lunasCount },
+                    ].map((chip) => (
+                      <button
+                        key={chip.id || "all"}
+                        type="button"
+                        className="em-chip"
+                        aria-pressed={status === chip.id}
+                        onClick={() => {
+                          setStatus(chip.id);
+                          setCurrentPage(1);
+                        }}
+                      >
+                        <span>{chip.label}</span>
+                        <span className="em-badge">{chip.count}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+                    <label className="em-inwrap em-inv-search !ml-0 flex-1 sm:flex-initial sm:w-[250px]">
+                      <Search />
+                      <input
+                        type="search"
+                        placeholder="Cari invoice, kode, atau nama..."
+                        aria-label="Cari invoice"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setCurrentPage(1);
+                        }}
+                        className="em-input"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setShowAreaFilters((v) => !v)}
+                      aria-expanded={showAreaFilters}
+                      className="em-btn em-btn-sm shrink-0 relative"
+                      title="Filter Kelurahan, Zona & RT"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Wilayah</span>
+                      {hasAreaFilter && (
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ background: "var(--em-accent)" }}
+                        />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Collapsible Area Filter Bar */}
+                {(showAreaFilters || hasAreaFilter) && (
+                  <div className="px-3.5 pb-3 pt-1 flex flex-wrap items-center gap-2 border-b border-[var(--em-line)]">
+                    <select
+                      value={kelurahanId}
+                      onChange={(e) => {
+                        setKelurahanId(e.target.value);
+                        setZonaId("");
+                      }}
+                      className="em-select !h-[34px] text-xs"
+                    >
+                      <option value="">Semua Kelurahan</option>
+                      {kelurahanList.map((k) => (
+                        <option key={k.id} value={k.id.toString()}>
+                          {k.nama} {k.kecamatan ? `(${k.kecamatan})` : ""}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={zonaId}
+                      onChange={(e) => setZonaId(e.target.value)}
+                      className="em-select !h-[34px] text-xs"
+                    >
+                      <option value="">Semua Zona</option>
+                      {availableZonas.map((z) => (
+                        <option key={z.id} value={z.id.toString()}>
+                          {z.nama} {z.kelurahan?.nama ? `(${z.kelurahan.nama})` : ""}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      type="text"
+                      placeholder="No. RT (misal: 01)"
+                      value={rtFilter}
+                      onChange={(e) => setRtFilter(e.target.value)}
+                      className="em-input !h-[34px] text-xs w-36"
+                    />
+
+                    {(hasAreaFilter || status || searchQuery) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKelurahanId("");
+                          setZonaId("");
+                          setWilayahId("");
+                          setRtFilter("");
+                          setStatus("");
+                          setSearchQuery("");
+                          setBulan((new Date().getMonth() + 1).toString());
+                          setTahun(new Date().getFullYear().toString());
+                        }}
+                        className="em-btn em-btn-sm"
+                      >
+                        Reset Filter
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Unified Desktop Table + Mobile Card Grid */}
+                {loading ? (
+                  <div className="py-12 text-center text-sm text-[var(--em-muted)] font-medium">
+                    Memuat data tagihan...
+                  </div>
+                ) : displayedTagihan.length === 0 ? (
+                  <div className="py-12 px-4 text-center space-y-2">
+                    <div className="w-11 h-11 rounded-2xl bg-[var(--em-card-2)] mx-auto flex items-center justify-center text-[var(--em-muted)]">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div className="font-semibold text-sm text-[var(--em-ink)]">
+                      {tagihan.length ? "Tidak ada tagihan yang cocok" : "Belum ada tagihan pada periode ini"}
+                    </div>
+                    <p className="text-xs text-[var(--em-muted)]">
+                      {tagihan.length
+                        ? "Coba ubah status filter atau kata kunci pencarian."
+                        : "Gunakan tombol + Auto-Generate untuk membuat tagihan bulanan."}
+                    </p>
+                    {(status || searchQuery || hasAreaFilter) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatus("");
+                          setSearchQuery("");
+                          setKelurahanId("");
+                          setZonaId("");
+                          setRtFilter("");
+                        }}
+                        className="em-btn em-btn-sm mt-2"
+                      >
+                        Tampilkan Semua
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="em-table-wrap">
+                    <table className="em-inv-table">
+                      <thead>
+                        <tr>
+                          <th
+                            className="cursor-pointer hover:text-[var(--em-ink)]"
+                            onClick={() => handleSort("kode")}
+                          >
+                            Invoice / Kode {sortConfig.key === "kode" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                          </th>
+                          <th
+                            className="cursor-pointer hover:text-[var(--em-ink)]"
+                            onClick={() => handleSort("nama")}
+                          >
+                            Pelanggan {sortConfig.key === "nama" ? (sortConfig.direction === "asc" ? "▲" : "▼") : ""}
+                          </th>
+                          <th data-col="ref">Periode</th>
+                          <th>Jatuh Tempo</th>
+                          <th className="r">Nominal</th>
+                          <th>Status</th>
+                          <th data-col="actions" className="r">
+                            Aksi
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {displayedTagihan.map((t) => {
+                          const { label, toneClass, overdueDays } = getStatusPillInfo(t, nowMs);
+                          const total = t.jumlah + (t.denda || 0);
+                          const areaLabel =
+                            [t.pelanggan.kelurahan?.nama, t.pelanggan.wilayah?.zona?.nama || t.pelanggan.wilayah?.nama]
+                              .filter(Boolean)
+                              .join(" · ") || "—";
+                          const periodeShort = `${bulanList.find((b) => b.value === t.bulan.toString())?.label || t.bulan} ${t.tahun}`;
+                          const primaryVerified = t.pembayaran.find((pb) => pb.status === "terverifikasi");
+
+                          return (
+                            <tr
+                              key={t.id}
+                              tabIndex={0}
+                              onClick={() => setSelectedInvoiceId(t.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setSelectedInvoiceId(t.id);
+                                }
+                              }}
+                              aria-label={`${t.noInvoice || t.pelanggan.kodePelanggan}, ${t.pelanggan.nama}, ${label}`}
+                              className="is-click"
+                            >
+                              {/* Invoice & Kode */}
+                              <td data-col="ref" className="whitespace-nowrap">
+                                <div className="font-mono text-xs font-bold text-[var(--em-ink)]">
+                                  {t.noInvoice || `INV-${t.id}`}
+                                </div>
+                                <div className="text-[11px] font-mono text-[var(--em-muted)]">
+                                  {t.pelanggan.kodePelanggan}
+                                </div>
+                              </td>
+
+                              {/* Pelanggan (Desktop Col 2 & Mobile Row 1 Col 1) */}
+                              <td className="em-inv-cl">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className="em-av"
+                                    style={{ background: avatarHues[t.pelanggan.id % avatarHues.length] }}
+                                  >
+                                    {getInitials(t.pelanggan.nama)}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-semibold text-[13.5px] text-[var(--em-ink)] truncate">
+                                      {t.pelanggan.nama}
+                                    </div>
+                                    <div className="text-xs text-[var(--em-muted)] truncate">
+                                      {areaLabel}
+                                      {t.pelanggan.rtRw ? ` · ${t.pelanggan.rtRw}` : ""}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* Periode (Desktop Only) */}
+                              <td data-col="ref" className="text-xs text-[var(--em-muted)] whitespace-nowrap">
+                                {periodeShort}
+                              </td>
+
+                              {/* Jatuh Tempo / Meta (Desktop Col 4 & Mobile Row 2 Col 1) */}
+                              <td
+                                className="em-inv-meta-row"
+                                style={{
+                                  color: overdueDays > 0 && t.status !== "lunas" ? "var(--em-bad)" : "var(--em-muted)",
+                                }}
+                              >
+                                <span className="md:hidden font-mono font-semibold text-[var(--em-ink-2)]">
+                                  {t.pelanggan.kodePelanggan || t.noInvoice}
                                 </span>
-                                <div className="flex items-center gap-1.5">
+                                <span>
+                                  <span className="em-inv-lbl">Tempo </span>
+                                  {formatDate(t.jatuhTempo)}
+                                </span>
+                                {overdueDays > 0 && t.status !== "lunas" && (
+                                  <small className="block font-semibold" style={{ color: "var(--em-bad)" }}>
+                                    {overdueDays} hari telat
+                                  </small>
+                                )}
+                              </td>
+
+                              {/* Nominal (Desktop Col 5 & Mobile Row 1 Col 2) */}
+                              <td className="r em-inv-amt whitespace-nowrap">
+                                <b className="font-bold text-[13.5px] text-[var(--em-ink)] tabular-nums">
+                                  {formatRupiah(total)}
+                                </b>
+                                {t.denda ? (
+                                  <small className="block text-[11px] font-medium" style={{ color: "var(--em-bad)" }}>
+                                    + denda {formatRupiah(t.denda)}
+                                  </small>
+                                ) : null}
+                              </td>
+
+                              {/* Status Pill (Desktop Col 6 & Mobile Row 2 Col 2) */}
+                              <td className="em-inv-st">
+                                <span className={`em-pill ${toneClass}`}>{label}</span>
+                              </td>
+
+                              {/* Desktop Quick Actions */}
+                              <td data-col="actions" className="r whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                {t.status !== "lunas" ? (
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => openBayarFor(t)}
+                                      className="em-btn em-btn-sm em-btn-primary"
+                                      title="Input Pembayaran"
+                                    >
+                                      <CreditCard className="w-3.5 h-3.5" />
+                                      <span>Bayar</span>
+                                    </button>
+                                    {t.pelanggan.noTelepon && (
+                                      <a
+                                        href={buildDirectWaLinkTagihan(t)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="em-btn em-btn-sm"
+                                        title={`Kirim WA Tagihan ke ${t.pelanggan.nama}`}
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5" />
+                                      </a>
+                                    )}
+                                  </div>
+                                ) : primaryVerified ? (
                                   <Link
-                                    href={`/kwitansi/${pb.id}`}
+                                    href={`/kwitansi/${primaryVerified.id}`}
                                     target="_blank"
-                                    className="text-xs text-emerald-700 underline hover:text-emerald-800 font-semibold"
+                                    className="em-btn em-btn-sm"
                                   >
                                     Kwitansi
                                   </Link>
-                                  {pb.buktiBayar && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openBuktiModal({
-                                          url: pb.buktiBayar!,
-                                          nama: t.pelanggan.nama,
-                                          kode: t.pelanggan.kodePelanggan,
-                                          metode: pb.metode,
-                                          nominal: pb.jumlah,
-                                        })
-                                      }
-                                      className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold underline flex items-center gap-0.5"
-                                      title="Lihat foto bukti pembayaran"
-                                    >
-                                      📷 Foto
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile Smart Cards View (< md: 768px) */}
-        <div className="md:hidden divide-y divide-slate-100 bg-white">
-          {loading ? (
-            <div className="p-8 text-center text-slate-500 font-medium text-xs">Memuat data tagihan...</div>
-          ) : displayedTagihan.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 font-medium text-xs">Belum ada tagihan</div>
-          ) : (
-            displayedTagihan.map((t) => {
-              const nominalTotal = t.jumlah + (t.denda || 0);
-              const statusBadgeCls =
-                t.status === "lunas"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : t.status === "tunggakan"
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                  : "bg-amber-50 text-amber-700 border-amber-200";
-
-              return (
-                <div key={t.id} className="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <code className="text-xs font-mono font-bold text-slate-800 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md">
-                        {t.pelanggan.kodePelanggan}
-                      </code>
-                      {t.noInvoice && (
-                        <Link
-                          href={`/invoice-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`}
-                          target="_blank"
-                          className="text-[11px] font-mono text-emerald-700 font-semibold truncate hover:underline"
-                        >
-                          #{t.noInvoice}
-                        </Link>
-                      )}
-                    </div>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeCls}`}>
-                      {t.status === "belum_bayar" ? "Belum Bayar" : t.status === "lunas" ? "Lunas" : "Tunggakan"}
-                    </span>
+                                ) : (
+                                  <span className="text-xs text-[var(--em-muted)]">
+                                    {t.tanggalLunas ? formatDate(t.tanggalLunas) : "Lunas"}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
+                )}
 
-                  <div>
-                    <div className="font-bold text-sm text-slate-900">{t.pelanggan.nama}</div>
-                    <div className="text-xs text-slate-500 font-mono mt-0.5">{t.pelanggan.noTelepon || "—"}</div>
-                    {t.pelanggan.alamat && (
-                      <div className="text-xs text-slate-600 line-clamp-1 mt-0.5">
-                        {t.pelanggan.alamat}
-                      </div>
-                    )}
-                    <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                      <span className="inline-flex items-center px-2 py-0.5 bg-slate-100 rounded-md text-[10px] font-semibold text-slate-600">
-                        Kel. {t.pelanggan.kelurahan?.nama ?? "—"}
+                {/* Pagination Footer */}
+                {sortedTagihan.length > 0 && (
+                  <div
+                    className="px-4 py-3.5 border-t border-[var(--em-line)] flex flex-wrap items-center justify-between gap-3 text-xs"
+                    style={{ background: "var(--em-card-2)", color: "var(--em-muted)" }}
+                  >
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span>Tampilkan</span>
+                      <select
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setCurrentPage(1);
+                        }}
+                        className="em-select !h-[30px] text-xs"
+                      >
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                      </select>
+                      <span>
+                        · <b>{(safePage - 1) * pageSize + 1}</b>–<b>{Math.min(safePage * pageSize, totalItems)}</b> dari{" "}
+                        <b>{totalItems}</b> tagihan
                       </span>
-                      {t.pelanggan.wilayah?.zona && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-200/80 rounded-md text-[10px] font-bold text-emerald-800">
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: t.pelanggan.wilayah.zona.warna || "#10b981" }}
-                          />
-                          <span>{t.pelanggan.wilayah.zona.nama}</span>
-                        </span>
-                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={safePage <= 1}
+                        className="em-btn em-btn-sm"
+                      >
+                        ← Sebelumnya
+                      </button>
+                      <span className="px-2 font-semibold text-[var(--em-ink)]">
+                        {safePage} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={safePage >= totalPages}
+                        className="em-btn em-btn-sm"
+                      >
+                        Berikutnya →
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200/60 text-xs">
-                    <div>
-                      <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-                        Periode & Jatuh Tempo
-                      </div>
-                      <div className="font-bold text-slate-700">
-                        {bulanList.find((b) => b.value === t.bulan.toString())?.label} {t.tahun}
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        Jatuh tempo: {formatDate(t.jatuhTempo)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-                        Total Tagihan
-                      </div>
-                      <div className="font-extrabold text-sm text-slate-900 tabular-nums">
-                        {formatRupiah(nominalTotal)}
-                      </div>
-                      {t.denda ? (
-                        <div className="text-[10px] text-rose-600 font-medium">
-                          + denda {formatRupiah(t.denda)}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="pt-1 flex items-center justify-end gap-2">
-                    {t.status !== "lunas" ? (
-                      <div className="w-full flex items-center gap-2 flex-wrap">
-                        <button
-                          onClick={() => {
-                            setDurasiBulan(1);
-                            setFormBayar({
-                              metode: isPetugas ? "tunai" : "transfer",
-                              catatan: isPetugas ? "Bayar tunai via petugas tagih" : "",
-                              buktiBayar: "",
-                            });
-                            setShowBayar({
-                              tagihanId: t.id,
-                              pelangganId: t.pelanggan.id,
-                              jumlah: hitungRincian(t.jumlah, t.denda).total,
-                            });
-                          }}
-                          className="flex-1 text-center text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5 min-w-[130px]"
-                        >
-                          <span>💳</span>
-                          <span>Input Pembayaran</span>
-                        </button>
-                        {t.pelanggan.noTelepon && (
-                          <a
-                            href={buildDirectWaLinkTagihan(t)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs flex items-center gap-1 transition shadow-sm active:scale-[0.98]"
-                            title="Kirim Pesan WhatsApp (wa.me)"
-                          >
-                            <span className="text-emerald-700">💬</span>
-                            <span>WA</span>
-                          </a>
-                        )}
-                        {t.noInvoice && (
-                          <button
-                            type="button"
-                            onClick={() => handleCheckGateway(t.id)}
-                            disabled={checkingGatewayId === t.id}
-                            className="px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-700 hover:bg-sky-100 font-semibold text-xs flex items-center gap-1 transition shadow-sm active:scale-[0.98] disabled:opacity-50"
-                            title="Cek Status Gateway Duitku"
-                          >
-                            <RefreshCw size={13} className={checkingGatewayId === t.id ? "animate-spin" : ""} />
-                            <span>Gateway</span>
-                          </button>
-                        )}
-                        {!isPetugas && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditNominalModal({
-                                id: t.id,
-                                nama: t.pelanggan.nama,
-                                kodePelanggan: t.pelanggan.kodePelanggan,
-                                noInvoice: t.noInvoice,
-                                bulan: t.bulan,
-                                tahun: t.tahun,
-                                jumlah: t.jumlah,
-                              });
-                              setInputNominal(String(t.jumlah));
-                            }}
-                            className="px-3 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 hover:bg-amber-50 hover:text-amber-800 font-semibold text-xs flex items-center gap-1 transition shadow-sm active:scale-[0.98]"
-                            title="Ubah Nominal Tagihan"
-                          >
-                            <span>✏️</span>
-                            <span>Ubah</span>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="w-full flex items-center justify-between gap-2 text-xs">
-                        <span className="text-slate-500 font-medium">
-                          Lunas: <b>{t.tanggalLunas ? formatDate(t.tanggalLunas) : "-"}</b>
-                        </span>
-                        {t.pembayaran.filter((pb) => pb.status === "terverifikasi").length > 0 && (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {(() => {
-                              const pb = t.pembayaran.find((pb) => pb.status === "terverifikasi");
-                              if (!pb) return null;
-                              return (
-                                <>
-                                  <Link
-                                    href={`/kwitansi/${pb.id}`}
-                                    target="_blank"
-                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 font-bold transition text-xs"
-                                  >
-                                    📄 Kwitansi
-                                  </Link>
-                                  {pb.buktiBayar && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openBuktiModal({
-                                          url: pb.buktiBayar!,
-                                          nama: t.pelanggan.nama,
-                                          kode: t.pelanggan.kodePelanggan,
-                                          metode: pb.metode,
-                                          nominal: pb.jumlah,
-                                        })
-                                      }
-                                      className="px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-bold transition text-xs flex items-center gap-1"
-                                    >
-                                      📷 Foto
-                                    </button>
-                                  )}
-                                </>
-                              );
-                            })()}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Pagination Controls */}
-        {tagihan.length > 0 && (
-          <div className="px-4 py-3.5 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-            <div className="flex items-center gap-2">
-              <span>Tampilkan</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:ring-1 focus:ring-emerald-500"
-              >
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-              <span>per halaman</span>
-              <span className="text-slate-600 mx-1">|</span>
-              <span>
-                Menampilkan <b>{(safePage - 1) * pageSize + 1}</b> - <b>{Math.min(safePage * pageSize, totalItems)}</b> dari <b>{totalItems}</b> tagihan
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={safePage <= 1}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold text-slate-700 transition"
-              >
-                &larr; Sebelumnya
-              </button>
-              <span className="px-3 py-1 font-bold text-slate-800">
-                Halaman {safePage} dari {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={safePage >= totalPages}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold text-slate-700 transition"
-              >
-                Berikutnya &rarr;
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  })()}
+                )}
+              </section>
+            );
+          })()}
+        </>
+      )}
 
       {/* Modal Auto Generate */}
       {showAutoGenerate && (
@@ -1843,18 +1778,18 @@ export default function TagihanPage() {
             onClick={() => { setShowAutoGenerate(false); setAutoResult(null); setPreview(null); }}
           >
             <div
-              className="bg-white dark:bg-zinc-900 w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+              className="bg-[var(--em-card)] w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--em-line-2)] shadow-2xl overflow-hidden text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
               <div>
-                <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base tracking-tight">Auto-Generate Tagihan</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Buat tagihan massal secara otomatis berdasarkan tarif pelanggan</p>
+                <h2 className="font-bold text-[var(--em-ink)] text-base tracking-tight">Auto-Generate Tagihan</h2>
+                <p className="text-xs text-[var(--em-muted)]">Buat tagihan massal secara otomatis berdasarkan tarif pelanggan</p>
               </div>
               <button
                 type="button"
                 onClick={() => { setShowAutoGenerate(false); setAutoResult(null); setPreview(null); }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--em-muted)] hover:text-[var(--em-ink)] hover:bg-[var(--em-card-2)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1909,7 +1844,7 @@ export default function TagihanPage() {
                       className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>
-                  <div className="max-h-64 overflow-y-auto bg-white dark:bg-zinc-900">
+                  <div className="max-h-64 overflow-auto bg-white dark:bg-zinc-900">
                     <table className="w-full text-sm">
                       <thead className="sticky top-0 bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 z-10">
                         <tr className="text-xs font-semibold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">
@@ -2005,11 +1940,11 @@ export default function TagihanPage() {
 
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/80 shrink-0">
+              <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
                 <button
                   type="button"
                   onClick={() => { setShowAutoGenerate(false); setAutoResult(null); setPreview(null); }}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-semibold rounded-lg transition-all"
+                  className="em-btn"
                 >
                   Batal
                 </button>
@@ -2017,7 +1952,7 @@ export default function TagihanPage() {
                   type="submit"
                   form="auto-generate-modal-form"
                   disabled={generating || (preview !== null && selectedPreviewIds.size === 0)}
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 text-white shadow-sm hover:shadow active:scale-[0.98] transition-all text-xs font-semibold rounded-lg disabled:opacity-50"
+                  className="em-btn em-btn-primary disabled:opacity-50"
                 >
                   {generating ? "Memproses..." : preview ? `Generate (${selectedPreviewIds.size})` : "Generate Semua"}
                 </button>
@@ -2036,18 +1971,18 @@ export default function TagihanPage() {
             onClick={() => setShowGenerate(false)}
           >
             <div
-              className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-slate-900 dark:text-zinc-100"
+              className="bg-[var(--em-card)] rounded-2xl border border-[var(--em-line-2)] shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
               <div>
-                <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base tracking-tight">Generate Tagihan Manual</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Buat tagihan seragam untuk periode tertentu</p>
+                <h2 className="font-bold text-[var(--em-ink)] text-base tracking-tight">Generate Tagihan Manual</h2>
+                <p className="text-xs text-[var(--em-muted)]">Buat tagihan seragam untuk periode tertentu</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowGenerate(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--em-muted)] hover:text-[var(--em-ink)] hover:bg-[var(--em-card-2)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2159,14 +2094,14 @@ export default function TagihanPage() {
                 <button
                   type="button"
                   onClick={() => setShowGenerate(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 rounded-lg text-xs text-slate-700 dark:text-zinc-200 font-semibold transition-all"
+                  className="em-btn"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   form="manual-generate-form"
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 text-white rounded-lg shadow-sm hover:shadow active:scale-[0.98] transition-all text-xs font-semibold"
+                  className="em-btn em-btn-primary"
                 >
                   Generate Tagihan
                 </button>
@@ -2185,18 +2120,18 @@ export default function TagihanPage() {
             onClick={() => setEditNominalModal(null)}
           >
             <div
-              className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-slate-900 dark:text-zinc-100"
+              className="bg-[var(--em-card)] rounded-2xl border border-[var(--em-line-2)] shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
               <div>
-                <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base tracking-tight">Ubah Nominal Tagihan</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Sesuaikan angka tagihan bulan berjalan</p>
+                <h2 className="font-bold text-[var(--em-ink)] text-base tracking-tight">Ubah Nominal Tagihan</h2>
+                <p className="text-xs text-[var(--em-muted)]">Sesuaikan angka tagihan bulan berjalan</p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditNominalModal(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--em-muted)] hover:text-[var(--em-ink)] hover:bg-[var(--em-card-2)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2256,18 +2191,18 @@ export default function TagihanPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 p-6 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+              <div className="flex items-center gap-2.5 p-6 border-t border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
                 <button
                   type="button"
                   onClick={() => setEditNominalModal(null)}
-                  className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs transition"
+                  className="em-btn flex-1 justify-center"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingNominal}
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs shadow-sm transition disabled:opacity-50"
+                  className="em-btn em-btn-primary flex-1 justify-center disabled:opacity-50"
                 >
                   {isSavingNominal ? "Menyimpan..." : "Simpan Perubahan"}
                 </button>
@@ -2286,18 +2221,18 @@ export default function TagihanPage() {
             onClick={() => setShowBayar(null)}
           >
             <div
-              className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-slate-900 dark:text-zinc-100"
+              className="bg-[var(--em-card)] rounded-2xl border border-[var(--em-line-2)] shadow-2xl overflow-hidden w-full max-w-md max-h-[90vh] flex flex-col text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
               <div>
-                <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base tracking-tight">Catat Pembayaran</h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400">Konfirmasi pelunasan tagihan pelanggan</p>
+                <h2 className="font-bold text-[var(--em-ink)] text-base tracking-tight">Catat Pembayaran</h2>
+                <p className="text-xs text-[var(--em-muted)]">Konfirmasi pelunasan tagihan pelanggan</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBayar(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--em-muted)] hover:text-[var(--em-ink)] hover:bg-[var(--em-card-2)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2426,18 +2361,18 @@ export default function TagihanPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/80 shrink-0">
+              <div className="flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowBayar(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-bold rounded-lg transition-colors"
+                  className="em-btn"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   form="bayar-modal-form"
-                  className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm active:scale-95 transition-all"
+                  className="em-btn em-btn-primary"
                 >
                   Konfirmasi Bayar
                 </button>
@@ -2456,24 +2391,24 @@ export default function TagihanPage() {
             onClick={() => { setShowBlastModal(false); setBlastResult(null); }}
           >
             <div
-              className="bg-white dark:bg-zinc-900 w-full max-w-3xl max-h-[90vh] flex flex-col rounded-xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+              className="bg-[var(--em-card)] w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--em-line-2)] shadow-2xl overflow-hidden text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 shrink-0">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--em-line)] bg-[var(--em-well)] shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-900 flex items-center justify-center text-lg">
+                <div className="w-9 h-9 rounded-xl bg-[var(--em-accent-soft)] text-[var(--em-accent-text)] flex items-center justify-center text-lg">
                   📢
                 </div>
                 <div>
-                  <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base tracking-tight">Blast WhatsApp Tagihan Zona & RT</h2>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">Kirim pengingat tagihan massal per Zona, Kelurahan, atau RT</p>
+                  <h2 className="font-bold text-[var(--em-ink)] text-base tracking-tight">Blast WhatsApp Tagihan Zona & RT</h2>
+                  <p className="text-xs text-[var(--em-muted)]">Kirim pengingat tagihan massal per Zona, Kelurahan, atau RT</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => { setShowBlastModal(false); setBlastResult(null); }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+                className="p-1.5 rounded-lg text-[var(--em-muted)] hover:text-[var(--em-ink)] hover:bg-[var(--em-card-2)] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2699,7 +2634,7 @@ export default function TagihanPage() {
                     <div>
                       <span className="font-semibold text-slate-800 dark:text-zinc-200">Mode Proteksi Anti-Banned WhatsApp</span>
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
-                        Mengaktifkan antrean bertahap berjarak aman antar pesan agar nomor operasional UPS HERU tidak diblokir.
+                        Mengaktifkan antrean bertahap berjarak aman antar pesan agar nomor operasional {getBrandConfig().name} tidak diblokir.
                       </p>
                     </div>
                   </div>
@@ -2871,7 +2806,7 @@ export default function TagihanPage() {
                 type="button"
                 onClick={handleSendBlast}
                 disabled={blastSending || blastLoading || !blastPreview || blastPreview.totalWarga === 0}
-                className="px-5 py-2 bg-emerald-700 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg shadow-sm hover:shadow active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                className="em-btn em-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {blastSending ? (
                   <>
@@ -2900,10 +2835,10 @@ export default function TagihanPage() {
             onClick={() => setPreviewBuktiModal(null)}
           >
             <div
-              className="relative bg-white dark:bg-zinc-900 rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100"
+              className="relative bg-[var(--em-card)] rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[var(--em-line-2)] text-[var(--em-ink)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--em-line)] bg-[var(--em-well)]">
                 <div>
                   <h3 className="font-semibold text-slate-900 dark:text-zinc-100 text-sm tracking-tight">
                     Foto Bukti Pembayaran
@@ -2960,6 +2895,29 @@ export default function TagihanPage() {
           </div>
         </ClientPortal>
       )}
+
+      {/* Embrix Invoice Paper Drawer / Mobile Bottom Sheet */}
+      <EmbrixInvoiceDrawer
+        invoice={selectedInvoice}
+        bulanLabel={
+          selectedInvoice
+            ? bulanList.find((b) => b.value === selectedInvoice.bulan.toString())?.label || String(selectedInvoice.bulan)
+            : ""
+        }
+        isPetugas={isPetugas}
+        checkingGatewayId={checkingGatewayId}
+        onClose={() => setSelectedInvoiceId(null)}
+        onBayar={(t) => {
+          setSelectedInvoiceId(null);
+          openBayarFor(t);
+        }}
+        onCheckGateway={handleCheckGateway}
+        onEditNominal={(t) => {
+          setSelectedInvoiceId(null);
+          openEditNominalFor(t);
+        }}
+        onOpenBukti={openBuktiModal}
+      />
 
       {/* Modal Bayar Kolektif Satu Pintu */}
       <ModalBayarKolektif

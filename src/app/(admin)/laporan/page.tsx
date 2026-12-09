@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getLaporan, labelKategoriPengeluaran, labelJenisSampah } from "@/lib/laporan";
 import { formatRupiah, formatDate } from "@/lib/utils";
 import { TabelRiwayatPemasukan } from "./TabelRiwayatPemasukan";
@@ -8,12 +9,13 @@ export default async function LaporanPage({
 }: {
   searchParams: Promise<{ bulan?: string; tahun?: string }>;
 }) {
+  const { tenantCtx, tenantScope } = await requirePageTenantRole("kasir");
   const params = await searchParams;
   const now = new Date();
   const bulan = Math.min(12, Math.max(1, parseInt(params.bulan || String(now.getMonth() + 1)) || now.getMonth() + 1));
   const tahun = parseInt(params.tahun || String(now.getFullYear())) || now.getFullYear();
 
-  const data = await getLaporan(bulan, tahun);
+  const data = await getLaporan(bulan, tahun, tenantScope);
 
   const NAMA_BULAN = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -33,7 +35,7 @@ export default async function LaporanPage({
               <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold tracking-wide uppercase">
                 Laporan Keuangan Terpadu
               </span>
-              <span className="text-xs text-slate-400 font-mono">UPS HERU Kota Depok</span>
+              <span className="text-xs text-slate-400 font-mono">{tenantCtx.tenant.branding.namaMitra}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 leading-none">
               Laporan Kas &amp; Keuangan Bulanan

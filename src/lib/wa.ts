@@ -22,13 +22,7 @@ import {
 } from "./invoice";
 
 export function getWaApiKey(): string {
-  const envKey = process.env.WA_API_KEY?.trim();
-  if (envKey) return envKey;
-  // Fallback production default token (Fonnte device 081400782617 UPSHERU.COM) jika belum diset di Vercel env
-  if (process.env.NODE_ENV !== "test") {
-    return "yZeWGJymbrnTpub2x5rL";
-  }
-  return "";
+  return process.env.WA_API_KEY?.trim() || "";
 }
 
 const WA_API_URL = process.env.WA_API_URL?.trim() || "https://api.fonnte.com/send";
@@ -144,12 +138,12 @@ export function getPembayaranReportTargets(): string[] {
 
 /**
  * Target penerima Laporan Pembayaran via Aplikasi & Payment Gateway:
- * - Grup WhatsApp: "UPS HERU PEMBAYARAN VIA APP" (120363432695009362@g.us)
- * - Japri: Owner (081532843224) & Superadmin (085716251003)
+ * - Grup WhatsApp via env WA_GROUP_PEMBAYARAN_APP_ID
+ * - Nomor Internal Owner & Admin
  */
 export function getPembayaranAppReportTargets(): string[] {
   const sources = [
-    process.env.WA_GROUP_PEMBAYARAN_APP_ID?.trim() || "120363432695009362@g.us",
+    process.env.WA_GROUP_PEMBAYARAN_APP_ID?.trim(),
     ...getInternalReportPhones(),
   ].filter(Boolean) as string[];
 
@@ -168,12 +162,12 @@ export function getPembayaranAppReportTargets(): string[] {
 
 /**
  * Target penerima Laporan Pendaftaran Baru:
- * - Grup WhatsApp: "UPS HERU PELANGGAN DAFTAR BARU" (120363432214955370@g.us)
- * - Japri: Owner (081532843224) & Superadmin (085716251003)
+ * - Grup WhatsApp via env WA_GROUP_PENDAFTARAN_ID
+ * - Nomor Internal Owner & Admin
  */
 export function getPendaftaranReportTargets(): string[] {
   const sources = [
-    process.env.WA_GROUP_PENDAFTARAN_ID?.trim() || "120363432214955370@g.us",
+    process.env.WA_GROUP_PENDAFTARAN_ID?.trim(),
     ...getInternalReportPhones(),
   ].filter(Boolean) as string[];
 
@@ -190,20 +184,19 @@ export function getPendaftaranReportTargets(): string[] {
   return Array.from(cleaned);
 }
 
-export const DEFAULT_GROUP_PENGADUAN_ID = "120363430666363149@g.us";
+export const DEFAULT_GROUP_PENGADUAN_ID = process.env.WA_GROUP_PENGADUAN_ID?.trim() || "";
 
 /**
  * Target penerima Laporan Pengaduan Masuk:
- * - Grup WhatsApp: "UPS HERU PENGADUAN" (120363430666363149@g.us)
- * - Japri: Owner (081532843224), Superadmin (085716251003), Petugas (0895385058054)
+ * - Grup WhatsApp via env WA_GROUP_PENGADUAN_ID
+ * - Nomor internal & petugas dari env
  */
 export function getPengaduanReportPhones(): string[] {
   const sources = [
-    process.env.WA_GROUP_PENGADUAN_ID?.trim() || "120363430666363149@g.us",
+    process.env.WA_GROUP_PENGADUAN_ID?.trim(),
     process.env.REPORT_PENGADUAN_PHONES?.trim(),
     process.env.PETUGAS_PENGADUAN_PHONE?.trim(),
     ...getInternalReportPhones(),
-    "0895385058054",
   ].filter(Boolean) as string[];
 
   const cleaned = new Set<string>();
@@ -239,16 +232,24 @@ export function appBaseUrl(host?: string): string {
   }
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim();
   if (envUrl && /^https?:\/\//i.test(envUrl)) {
-    // Larang keras domain vercel.app atau subdomain vercel di lingkungan apapun
-    if (envUrl.includes("vercel.app")) {
+    const allowVercel = process.env.ALLOW_VERCEL_APP_URL === "true";
+    // Larang domain vercel.app secara default kecuali diizinkan eksplisit via ALLOW_VERCEL_APP_URL=true
+    if (envUrl.includes("vercel.app") && !allowVercel) {
       return "https://upsheru.com";
     }
     // Izinkan localhost hanya saat development lokal
     if (process.env.NODE_ENV === "development" && envUrl.includes("localhost")) {
       return envUrl.replace(/\/+$/, "");
     }
-    // Khusus testing atau jika disetel eksplisit ke domain resmi mitra/core
-    if (envUrl.includes("upsheru.com") || envUrl.includes("o2whero.com") || process.env.NODE_ENV === "test") {
+    // Khusus testing atau jika disetel eksplisit ke domain resmi mitra/core / PRIMARY_TENANT_HOST
+    const primaryHost = process.env.PRIMARY_TENANT_HOST?.trim();
+    if (
+      allowVercel ||
+      (primaryHost && envUrl.includes(primaryHost)) ||
+      envUrl.includes("upsheru.com") ||
+      envUrl.includes("o2whero.com") ||
+      process.env.NODE_ENV === "test"
+    ) {
       return envUrl.replace(/\/+$/, "");
     }
   }

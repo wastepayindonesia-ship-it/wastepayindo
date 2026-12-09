@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { toast } from "@/components/Toast";
+import { getBrandConfig } from "@/lib/brand";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -75,14 +76,14 @@ interface SummaryStats {
   blastPendingResendCount?: number;
 }
 
-const TEMPLATE_RAMAH_WARGA = `*PEMBERITAHUAN RESMI — UPS HERU DEPOK* 🚛
+const DEFAULT_BRAND = getBrandConfig();
+
+const TEMPLATE_RAMAH_WARGA = `*PEMBERITAHUAN RESMI — ${DEFAULT_BRAND.name}* 🚛
 Layanan Pengangkutan Sampah Warga
 
 Halo Bapak/Ibu {nama} yang baik, salam sehat selalu yaa! 😊🙏
 
-Mohon izin mengganggu sebentar. Ini pesan resmi dari *Admin Pusat UPS HERU* (Nomor Resmi: 0814-0078-2617).
-
-Bapak/Ibu jangan kaget yaa menerima pesan dari nomor resmi ini. Petugas lapangan yang biasa keliling angkut sampah di rumah Bapak/Ibu tetap tim kesayangan kita, yaitu *Mas Doyok / Nopi* (WhatsApp: 0896-8815-1473).
+Mohon izin mengganggu sebentar. Ini pesan resmi dari *Admin Pusat ${DEFAULT_BRAND.name}*.
 
 Sekarang jadwal penjemputan dan pencatatan pembayaran sampah warga sudah masuk ke sistem online rapi, biar sampah rumah Bapak/Ibu tidak pernah kelewat lagi!
 
@@ -94,23 +95,23 @@ _(Cukup isi nama & alamat saja, gampang banget kok!)_
 
 ✨ *Kenapa Enak Banget Kalau Sudah Terdaftar?*
 1. 🚛 *Sampah Pasti Terjemput:* Rumah Bapak/Ibu otomatis muncul di peta GPS supir truk kami. Jadi sampah dijamin rutin diangkut walau supir berganti.
-2. 🧾 *Kuitansi Rapi Langsung di WA:* Bukti pembayaran otomatis terkirim ke WhatsApp Bapak/Ibu. Iuran tetap sama, bisa bayar tunai ke Mas Doyok / Nopi atau transfer/QRIS tanpa takut kuitansi kertas hilang/basah lagi.
+2. 🧾 *Kuitansi Rapi Langsung di WA:* Bukti pembayaran otomatis terkirim ke WhatsApp Bapak/Ibu. Iuran tetap sama, bisa bayar tunai ke petugas lapangan atau transfer/QRIS tanpa takut kuitansi kertas hilang/basah lagi.
 3. ⚡ *Lapor Sampah Cepat:* Kalau ada sampah ketinggalan, tinggal lapor lewat WA langsung cepat dijemput kembali.
 
-💡 *Bingung atau Gaptek Mau Daftar?*
+💡 *Bingung atau Butuh Bantuan?*
 Tenang saja yaa, Bapak/Ibu bisa:
 • Balas langsung pesan WA ini dengan sebutkan nama & alamat rumah, ATAU
-• Hubungi / titip minta tolong didaftarkan sama *Mas Doyok / Nopi* di WhatsApp: 0896-8815-1473 saat jadwal jemput sampah di depan rumah.
+• Hubungi petugas lapangan kami saat jadwal jemput sampah di depan rumah.
 
 Terima kasih banyak atas dukungannya menjaga kebersihan lingkungan bersama kami! 💚
-_Salam hangat, Tim UPS HERU & Mas Doyok / Nopi_`;
+_Salam hangat, Tim ${DEFAULT_BRAND.name}_`;
 
-const TEMPLATE_FORMAL = `*PEMBERITAHUAN RESMI — UPS HERU DEPOK* 🚛
+const TEMPLATE_FORMAL = `*PEMBERITAHUAN RESMI — ${DEFAULT_BRAND.name}* 🚛
 Layanan Terpadu Pengangkutan Sampah Warga
 
 Yth. Bapak/Ibu {nama},
 
-Demi meningkatkan mutu dan kepastian layanan penjemputan sampah, saat ini sistem operasional UPS HERU telah terintegrasi secara digital.
+Demi meningkatkan mutu dan kepastian layanan penjemputan sampah, saat ini sistem operasional ${DEFAULT_BRAND.name} telah terintegrasi secara digital.
 
 Bagi Bapak/Ibu yang sudah berlangganan tetapi nomornya belum terdaftar di sistem, mohon meluangkan waktu 1 menit untuk aktivasi data mandiri.
 
@@ -130,11 +131,10 @@ Jika sampah belum terangkut atau ada kendala, laporan langsung mendapat *Nomor T
 {link_daftar}
 
 📞 *Pusat Bantuan & Layanan Pelanggan:*
-WhatsApp Admin: https://wa.me/6281400782617 (0814-0078-2617)
-Petugas Survei & Lapangan (Novi/Doyok): 0896-8815-1473
+WhatsApp Resmi: ${DEFAULT_BRAND.whatsapp}
 
 Terima kasih atas kerja samanya dalam menjaga kebersihan lingkungan bersama kami. 🙏
-_Manajemen UPS HERU (WastePay)_`;
+_Manajemen ${DEFAULT_BRAND.name}_`;
 
 const DEFAULT_BLAST_MESSAGE = TEMPLATE_RAMAH_WARGA;
 
@@ -355,7 +355,7 @@ export default function DataKontrolPage() {
   };
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-20">
       {/* 1. Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>

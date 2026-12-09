@@ -328,7 +328,7 @@ export default function MobileSurvei() {
                           {c.kodePelanggan}
                         </span>
                         <span className="text-[10px] text-slate-600">
-                          • {c.kelurahan?.nama || "Depok"}
+                          {c.kelurahan?.nama ? `• ${c.kelurahan.nama}` : ""}
                         </span>
                       </div>
                       <h3 className="text-sm font-extrabold text-slate-900 mt-1 tracking-tight">

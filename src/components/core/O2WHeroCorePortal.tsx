@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Truck,
@@ -47,31 +47,60 @@ export default function O2WHeroCorePortal() {
     namaInstansi: "",
     jenisUsaha: "tps3r",
     wilayahOperasional: "Kota Depok",
-    estimasiWarga: "1500",
+    kecamatan: "Cilodong",
+    estimasiWarga: "500",
     noWhatsapp: "",
     email: "",
-    paketPilihan: "pro_2jt",
+    paketPilihan: "kemitraan_depok",
   });
 
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [slotsByKecamatan, setSlotsByKecamatan] = useState<
+    Record<string, { occupiedSlots: number; maxMitra: number; remainingSlots: number; status: string }>
+  >({});
 
-  // ── State Kalkulator ROI / Simulasi Keuntungan Mitra ──
-  const [kalkulatorKK, setKalkulatorKK] = useState(1500);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/publik/mitra-slots")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.kecamatans) return;
+        const map: Record<
+          string,
+          { occupiedSlots: number; maxMitra: number; remainingSlots: number; status: string }
+        > = {};
+        for (const k of json.kecamatans) {
+          map[k.kecamatan] = k;
+        }
+        setSlotsByKecamatan(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // ── State Kalkulator ROI / Simulasi Keuntungan Mitra (Rp 0/bln: 5% Mitra vs 10% WastePay) ──
+  const [kalkulatorKK, setKalkulatorKK] = useState(1000);
   const [kalkulatorTarif, setKalkulatorTarif] = useState(35000);
 
   // ── State Tab Showcase Sudut Pandang ──
   const [activeTab, setActiveTab] = useState<"pengurus" | "supir" | "warga" | "bendahara">("pengurus");
 
-  // Perhitungan Kalkulator Keuntungan Paket Kemitraan (Rp 2 Jt + 10% Komisi)
+  // Simulasi: 70% konsumen bawaan mitra (fee 5%), 30% pelanggan baru dari WastePay (fee 10%)
   const grossBulanan = kalkulatorKK * kalkulatorTarif;
-  const subsBulanan = 2000000;
-  const komisiPlatform = Math.round(grossBulanan * 0.1); // 10%
+  const subsBulanan = 0; // Rp 0/bulan
+  const grossMitraOwn = Math.round(grossBulanan * 0.7);
+  const grossWastePayLead = grossBulanan - grossMitraOwn;
+  const komisiMitraOwn = Math.round(grossMitraOwn * 0.05); // 5%
+  const komisiWastePayLead = Math.round(grossWastePayLead * 0.1); // 10%
+  const komisiPlatform = komisiMitraOwn + komisiWastePayLead;
   const kasBersihMitra = Math.max(0, grossBulanan - subsBulanan - komisiPlatform);
-  const tunggakanManualLost = Math.round(grossBulanan * 0.35); // rata-rata 35% iuran nunggak jika cara manual
-  const surplusKeuntungan = Math.max(0, tunggakanManualLost - subsBulanan - komisiPlatform);
+  const tunggakanManualLost = Math.round(grossBulanan * 0.35);
+  const surplusKeuntungan = Math.max(0, tunggakanManualLost - komisiPlatform);
 
   const formatRupiah = (num: number) => {
     return new Intl.NumberFormat("id-ID", {
@@ -95,13 +124,11 @@ export default function O2WHeroCorePortal() {
         noWhatsapp: form.noWhatsapp,
         email: form.email,
         kota: form.wilayahOperasional,
+        kecamatan: form.kecamatan,
         estimasiWarga: Number(form.estimasiWarga) || 0,
-        kebutuhanDb: form.paketPilihan === "enterprise" ? "dedicated" : "shared_rls",
-        catatanAdmin: `Pilihan Paket: ${
-          form.paketPilihan === "pro_2jt"
-            ? "PAKET KEMITRAAN ALL-IN-ONE (RP 2 JT + KOMISI 10%)"
-            : form.paketPilihan.toUpperCase()
-        }`,
+        kebutuhanDb: "shared",
+        paketPilihan: "kemitraan_depok",
+        catatanAdmin: `Kecamatan: ${form.kecamatan} | Skema WastePay Rp 0/bln (10% WastePay / 5% Mitra)`,
       };
 
       const res = await fetch("/api/core/mitra/register", {
@@ -116,17 +143,18 @@ export default function O2WHeroCorePortal() {
       }
 
       setSuccessMsg(
-        "Pendaftaran berhasil terkirim! Tim Senior O2W HERO akan segera menghubungi WhatsApp Anda untuk koordinasi setup portal dan demonstrasi langsung."
+        "Pendaftaran berhasil terkirim! Tim WastePay Depok akan segera menghubungi WhatsApp Anda untuk verifikasi dan aktivasi slot kecamatan."
       );
       setForm({
         namaLengkap: "",
         namaInstansi: "",
         jenisUsaha: "tps3r",
         wilayahOperasional: "Kota Depok",
-        estimasiWarga: "1500",
+        kecamatan: "Cilodong",
+        estimasiWarga: "500",
         noWhatsapp: "",
         email: "",
-        paketPilihan: "pro_2jt",
+        paketPilihan: "kemitraan_depok",
       });
     } catch (err: any) {
       setErrorMsg(err.message || "Terjadi kendala koneksi server. Silakan coba kembali.");
@@ -137,16 +165,16 @@ export default function O2WHeroCorePortal() {
 
   const faqs = [
     {
-      q: "Bagaimana cara kerja skema Paket Kemitraan (Rp 2 Juta / bln + 10% Komisi Transaksi)?",
-      a: "Skema ini adalah kemitraan bagi hasil yang adil dan transparan. Mitra membayar biaya langganan sistem all-in-one sebesar Rp 2.000.000 / bulan untuk membuka seluruh fitur tanpa batasan (domain sendiri, unlimited KK, aplikasi supir GPS, dual WA bot, dll). Ditambah komisi platform 10% hanya dari setiap transaksi pembayaran iuran warga yang berhasil lunas via QRIS/VA. Jika warga belum bayar, kami tidak memotong komisi, sehingga tim kami ikut bertanggung jawab menyukseskan penerimaan iuran Anda.",
+      q: "Bagaimana cara kerja skema Kemitraan WastePay Depok (Rp 0 / bln + Komisi 5% / 10%)?",
+      a: "Mitra tidak dikenakan biaya bulanan ataupun biaya setup (Rp 0/bulan). Untuk konsumen yang dimasukkan oleh mitra sendiri (bawaan mitra), komisi platform hanya 5% (hak mitra 95%). Untuk pelanggan baru yang datang dari portal WastePay, komisi platform 10% (hak mitra 90%). Setiap kecamatan di Kota Depok dibatasi minimal 1 dan maksimal 5 mitra agar kepadatan rute tetap menguntungkan.",
     },
     {
       q: "Apakah warga perlu menghafal kode pelanggan atau login aplikasi?",
-      a: "Sama sekali tidak perlu! O2W HERO secara otomatis menggunakan nomor WhatsApp warga sebagai nomor akun pelanggan resmi. Warga cukup mengecek tagihan dan membayar langsung via pesan WhatsApp atau website dengan memasukkan nomor HP mereka sendiri. Bebas lupa, bebas ribet.",
+      a: "Sama sekali tidak perlu! WastePay secara otomatis menggunakan nomor WhatsApp warga sebagai nomor akun pelanggan resmi. Warga cukup mengecek tagihan dan membayar langsung via pesan WhatsApp atau website dengan memasukkan nomor HP mereka sendiri.",
     },
     {
-      q: "Apakah kami mendapatkan website resmi dengan nama domain sendiri?",
-      a: "Ya! Pada Paket Kemitraan All-in-One, mitra pengelola mendapatkan website resmi dengan nama domain sendiri (seperti contoh pilot project kami: upsheru.com atau nama-tps3r-daerah.com). Setup domain, integrasi server cloud, dan sertifikat SSL resmi disediakan gratis tanpa biaya tambahan.",
+      q: "Bagaimana sistem portal kemitraan bekerja?",
+      a: "Semua mitra bekerja dalam satu platform terpadu WastePay dengan isolasi ketat — setiap mitra hanya dapat melihat data pelanggan, armada, rute, tagihan, serta rincian perhitungan fee milik unitnya sendiri.",
     },
     {
       q: "Bagaimana aplikasi supir armada sampah bekerja di lapangan?",
@@ -154,11 +182,11 @@ export default function O2WHeroCorePortal() {
     },
     {
       q: "Kapan dan bagaimana uang iuran warga yang terkumpul dicairkan?",
-      a: "Semua uang pembayaran iuran warga yang masuk via QRIS atau Virtual Account tercatat secara real-time di sistem virtual ledger. Uang kas operasional akan otomatis dicairkan ke rekening bank resmi mitra secara terjadwal setiap minggu tanpa potongan tersembunyi.",
+      a: "Semua uang pembayaran iuran warga yang masuk via QRIS tercatat secara real-time di buku kas mitra (otomatis terhitung potongan 5% atau 10%). Hak bersih mitra dapat dipantau langsung di dashboard dan dicairkan ke rekening bank resmi mitra.",
     },
     {
-      q: "Berapa lama proses setup hingga sistem siap dipakai di lapangan?",
-      a: "Sangat cepat. Tim teknis O2W HERO akan membantu proses input data warga, konfigurasi WhatsApp Bot, aktivasi QRIS, dan panduan supir armada sehingga portal Anda siap beroperasi dalam 1x24 jam.",
+      q: "Berapa lama proses verifikasi hingga siap beroperasi?",
+      a: "Sangat cepat. Setelah slot kecamatan di Kota Depok terverifikasi (maksimal 5 mitra per kecamatan), akun admin dan petugas Anda langsung aktif dalam 1x24 jam.",
     },
   ];
 
@@ -168,7 +196,7 @@ export default function O2WHeroCorePortal() {
     "@graph": [
       {
         "@type": "SoftwareApplication",
-        "name": "O2W HERO",
+        "name": "Bersihin",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Web, Android, iOS",
         "description":
@@ -188,10 +216,10 @@ export default function O2WHeroCorePortal() {
       },
       {
         "@type": "Organization",
-        "name": "O2W HERO",
-        "url": "https://o2whero.com",
-        "logo": "https://o2whero.com/logo.png",
-        "sameAs": ["https://upsheru.com"],
+        "name": "Bersihin",
+        "url": "https://bersihinid.vercel.app",
+        "logo": "https://bersihinid.vercel.app/icons/icon-512x512.png",
+        "sameAs": ["https://wastepayindo.vercel.app"],
       },
       {
         "@type": "FAQPage",
@@ -227,16 +255,16 @@ export default function O2WHeroCorePortal() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-400 to-emerald-300 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-slate-950 font-black text-xl group-hover:scale-105 transition-transform">
-              O2W
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#ff5b1f] via-amber-400 to-emerald-400 flex items-center justify-center shadow-lg shadow-[#ff5b1f]/20 text-slate-950 font-black text-xl group-hover:scale-105 transition-transform">
+              B
             </div>
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-xl tracking-tight text-white">
-                  O2W HERO
+                  Bersihin
                 </span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  SaaS TPS3R
+                  SaaS Control Tower
                 </span>
               </div>
               <span className="text-[11px] text-slate-400 font-medium block">
@@ -438,7 +466,7 @@ export default function O2WHeroCorePortal() {
                 Satu Sistem yang Membahagiakan Semua Pihak
               </h2>
               <p className="text-slate-400 text-xs sm:text-sm">
-                Klik peran di bawah untuk melihat bagaimana O2W HERO mengubah pekerjaan sehari-hari menjadi serba rapi dan otomatis.
+                Klik peran di bawah untuk melihat bagaimana Bersihin mengubah pekerjaan sehari-hari menjadi serba rapi dan otomatis.
               </p>
             </div>
 
@@ -718,7 +746,7 @@ export default function O2WHeroCorePortal() {
                 Hitung Potensi Keuntungan Kas TPS3R Anda
               </h2>
               <p className="text-slate-400 text-xs sm:text-sm">
-                Geser slider di bawah untuk melihat simulasi pemasukan bruto, bagi hasil 10%, dan surplus keuntungan kas bersih yang Anda terima dengan sistem O2W HERO.
+                Geser slider di bawah untuk melihat simulasi pemasukan bruto, bagi hasil 10%, dan surplus keuntungan kas bersih yang Anda terima dengan sistem Bersihin.
               </p>
             </div>
 
@@ -778,7 +806,7 @@ export default function O2WHeroCorePortal() {
                   <div className="flex items-start gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                     <p className="leading-relaxed">
-                      Dengan sistem otomatis O2W HERO, tingkat bayar warga naik ke <strong>98%</strong>. Pada cara manual lama, rata-rata <strong>35% warga nunggak</strong> ({formatRupiah(tunggakanManualLost)} uang kas hilang tiap bulan!).
+                      Dengan sistem otomatis Bersihin, tingkat bayar warga naik ke <strong>98%</strong>. Pada cara manual lama, rata-rata <strong>35% warga nunggak</strong> ({formatRupiah(tunggakanManualLost)} uang kas hilang tiap bulan!).
                     </p>
                   </div>
                 </div>
@@ -792,12 +820,16 @@ export default function O2WHeroCorePortal() {
                     <span className="font-mono font-bold text-white">{formatRupiah(grossBulanan)}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Biaya Langganan O2W HERO:</span>
-                    <span className="font-mono font-bold text-rose-400">- {formatRupiah(subsBulanan)} / bln</span>
+                    <span className="text-slate-400">Biaya Bulanan WastePay:</span>
+                    <span className="font-mono font-bold text-emerald-400">Rp 0 / bln (Gratis)</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Bagi Hasil Komisi Platform (10%):</span>
-                    <span className="font-mono font-bold text-rose-400">- {formatRupiah(komisiPlatform)}</span>
+                    <span className="text-slate-400">Komisi Konsumen Mitra (5% × 70% porsi):</span>
+                    <span className="font-mono font-bold text-amber-400">- {formatRupiah(komisiMitraOwn)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Komisi Pelanggan WastePay (10% × 30% porsi):</span>
+                    <span className="font-mono font-bold text-rose-400">- {formatRupiah(komisiWastePayLead)}</span>
                   </div>
                 </div>
 
@@ -832,7 +864,7 @@ export default function O2WHeroCorePortal() {
                 Solusi Mengatasi Masalah Nyata
               </span>
               <h2 className="text-2xl sm:text-4xl font-black text-white">
-                Bandingkan: Cara Lama vs Dengan O2W HERO
+                Bandingkan: Cara Lama vs Dengan Bersihin
               </h2>
               <p className="text-slate-400 text-xs sm:text-sm">
                 Lihat perbedaan drastis yang dirasakan langsung oleh pengurus TPS3R setelah bermigrasi ke ekosistem digital kami.
@@ -872,11 +904,10 @@ export default function O2WHeroCorePortal() {
                   </ul>
                 </div>
 
-                {/* Kolom O2W HERO (Hijau Emerald) */}
                 <div className="p-6 sm:p-8 space-y-5 bg-emerald-950/20">
                   <div className="flex items-center gap-2 text-emerald-400 font-black text-sm">
                     <CheckCheck className="w-5 h-5 text-emerald-400" />
-                    <span>DENGAN O2W HERO (DIGITAL)</span>
+                    <span>DENGAN BERSIHIN (DIGITAL)</span>
                   </div>
 
                   <ul className="space-y-4 text-xs text-slate-200">
@@ -920,21 +951,21 @@ export default function O2WHeroCorePortal() {
 
                   <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                     Lihat Langsung Sistem Ini Berjalan di{" "}
-                    <span className="text-emerald-400">upsheru.com</span>
+                    <span className="text-emerald-400">wastepayindo.vercel.app</span>
                   </h3>
 
                   <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                    <strong>UPS HERU</strong> (Unit Pengolahan Sampah Kalibaru, Kota Depok) adalah mitra percontohan resmi O2W HERO. Mereka menggunakan domain sendiri, melayani <strong>1.253 KK warga</strong>, menggunakan nomor WhatsApp sebagai nomor pelanggan, dan pembayaran iuran berjalan 100% rapi lewat QRIS.
+                    <strong>WastePay Indonesia</strong> &amp; <strong>UPS HERU</strong> adalah mitra operasional di bawah ekosistem SaaS Bersihin. Mereka menggunakan portal terdedikasi, pelacakan GPS armada, nomor WhatsApp sebagai akun pelanggan, dan pembayaran iuran 100% terverifikasi QRIS.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     <a
-                      href="https://upsheru.com"
+                      href="https://wastepayindo.vercel.app"
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg transition-all"
                     >
-                      <span>Buka Website upsheru.com</span>
+                      <span>Buka Portal WastePay Indonesia</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                     <a
@@ -999,16 +1030,16 @@ export default function O2WHeroCorePortal() {
                     <span className="text-xs text-slate-500"> / bulan</span>
                   </div>
                   <div className="text-[11px] text-slate-400 mt-1">
-                    Bagi Hasil: Flat Rp 1.000 / transaksi lunas
+                    Tanpa Bagi Hasil Komisi (0% Komisi Iuran)
                   </div>
                   <ul className="space-y-2.5 mt-6 text-xs text-slate-300">
                     <li className="flex items-center gap-2">
                       <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Hingga 500 Nasabah / KK Warga</span>
+                      <span>Hingga 300–500 Nasabah / KK Warga</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Subdomain bawaan `nama.o2whero.com`</span>
+                      <span>Subdomain bawaan `nama.bersihin.id`</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Check className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1067,7 +1098,7 @@ export default function O2WHeroCorePortal() {
                     </li>
                     <li className="flex items-start gap-2.5">
                       <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                      <span><strong>Warga &amp; Armada Tanpa Batas</strong> (Unlimited KK)</span>
+                      <span><strong>Hingga 3.000+ KK Warga &amp; Multi-Armada</strong></span>
                     </li>
                     <li className="flex items-start gap-2.5">
                       <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -1170,10 +1201,10 @@ export default function O2WHeroCorePortal() {
                   Formulir Kemitraan Cepat
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-black text-white">
-                  Mulai Kemitraan O2W HERO Sekarang
+                  Mulai Kemitraan WastePay Sekarang
                 </h2>
                 <p className="text-slate-400 text-xs sm:text-sm">
-                  Isi formulir singkat di bawah. Tim Senior O2W HERO akan menghubungi WhatsApp Anda dalam hitungan menit untuk demonstrasi portal dan koordinasi setup.
+                  Pilih kecamatan Anda di Kota Depok (min 1 – maks 5 mitra/kecamatan). Biaya bulanan Rp 0, hanya komisi 10% (pelanggan WastePay) dan 5% (konsumen mitra).
                 </p>
               </div>
 
@@ -1254,16 +1285,41 @@ export default function O2WHeroCorePortal() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Kota / Wilayah Operasional *
+                      Kecamatan Depok (Kuota 1–5 Mitra) *
                     </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Kota Depok"
-                      value={form.wilayahOperasional}
-                      onChange={(e) => setForm({ ...form, wilayahOperasional: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 text-white text-xs outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
+                    <select
+                      value={form.kecamatan}
+                      onChange={(e) => setForm({ ...form, kecamatan: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 text-white text-xs outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
+                    >
+                      {["Beji", "Bojongsari", "Cilodong", "Cimanggis", "Cinere", "Cipayung", "Limo", "Pancoran Mas", "Sawangan", "Sukmajaya", "Tapos"].map((kec) => {
+                        const s = slotsByKecamatan[kec];
+                        const suffix = s
+                          ? s.remainingSlots > 0
+                            ? ` — sisa ${s.remainingSlots}/${s.maxMitra}`
+                            : " — Penuh (Waitlist)"
+                          : "";
+                        return (
+                          <option key={kec} value={kec}>
+                            Kec. {kec}{suffix}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {slotsByKecamatan[form.kecamatan] && (
+                      <p className="text-[11px] mt-1 text-slate-400">
+                        {slotsByKecamatan[form.kecamatan].remainingSlots > 0 ? (
+                          <span className="text-emerald-400 font-semibold">
+                            Tersedia {slotsByKecamatan[form.kecamatan].remainingSlots} dari{" "}
+                            {slotsByKecamatan[form.kecamatan].maxMitra} slot mitra
+                          </span>
+                        ) : (
+                          <span className="text-amber-400 font-semibold">
+                            Kuota 5/5 penuh — masuk daftar antrean prioritas (Waitlist)
+                          </span>
+                        )}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1284,26 +1340,11 @@ export default function O2WHeroCorePortal() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Pilihan Paket Kemitraan
+                      Skema Komisi Kemitraan
                     </label>
-                    <select
-                      value={form.paketPilihan}
-                      onChange={(e) => setForm({ ...form, paketPilihan: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 text-white text-xs outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-                    >
-                      <option value="pro_2jt">
-                        ★ Kemitraan All-in-One (Rp 2 Jt + 10% Komisi) [Rekomendasi]
-                      </option>
-                      <option value="starter">
-                        Starter (Rp 349.000 / bln - Bank Sampah Skala Kecil)
-                      </option>
-                      <option value="enterprise">
-                        Enterprise (Kawasan Industri / Swasta)
-                      </option>
-                      <option value="percontohan">
-                        Percontohan / Pilot Project Riset
-                      </option>
-                    </select>
+                    <div className="w-full px-3 py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-bold">
+                      Rp 0/bln · 10% WastePay / 5% Mitra
+                    </div>
                   </div>
                 </div>
 
@@ -1378,9 +1419,9 @@ export default function O2WHeroCorePortal() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
           <div className="space-y-1">
             <div className="flex items-center justify-center md:justify-start gap-2">
-              <span className="font-extrabold text-white text-sm">O2W HERO</span>
+              <span className="font-extrabold text-white text-sm">WastePay</span>
               <span>•</span>
-              <span>Platform SaaS Pengelolaan Sampah &amp; Ekonomi Sirkular Indonesia</span>
+              <span>Platform Pengelolaan Sampah &amp; Retribusi Digital Kota Depok</span>
             </div>
             <p className="text-[11px] text-slate-500">
               Mendigitalkan ribuan TPS3R, Bank Sampah, dan Kelurahan untuk lingkungan yang lebih bersih dan kas yang sehat.
@@ -1389,17 +1430,23 @@ export default function O2WHeroCorePortal() {
 
           <div className="flex flex-wrap items-center justify-center gap-5 font-medium">
             <Link href="/login" className="hover:text-white transition-colors">
-              Portal Petugas
+              Login Control Tower
             </Link>
             <a
-              href="https://upsheru.com"
+              href="https://wastepayindo.vercel.app"
               target="_blank"
               rel="noreferrer"
               className="text-emerald-400 font-bold hover:underline"
             >
-              Studi Kasus: upsheru.com
+              Portal Mitra: wastepayindo.vercel.app
             </a>
-            <span>© {new Date().getFullYear()} O2W HERO. Hak Cipta Dilindungi.</span>
+            <Link href="/privasi" className="hover:text-white transition-colors">
+              Privasi
+            </Link>
+            <Link href="/syarat-ketentuan" className="hover:text-white transition-colors">
+              Syarat &amp; Ketentuan
+            </Link>
+            <span>© {new Date().getFullYear()} WastePay Indonesia. Hak Cipta Dilindungi.</span>
           </div>
         </div>
       </footer>

@@ -3,14 +3,16 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { resolvePublicMarketplaceTenant } from "@/lib/marketplace/admin-auth";
 import { getSiteUrl } from "@/lib/seo";
+import { getBrandConfig } from "@/lib/brand";
 import { getPublicAffiliateCatalog } from "@/lib/marketplace/catalog";
 import MarketplaceCatalogClient from "@/components/marketplace/MarketplaceCatalogClient";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const defaultBrand = getBrandConfig();
   let host = "";
-  let brandName = "UPS HERU";
+  let brandName = defaultBrand.name;
   try {
     const h = await headers();
     host = h.get("x-forwarded-host") || h.get("host") || "";
@@ -19,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
       brandName =
         resolved.tenantCtx.tenant.branding?.namaMitra ||
         resolved.tenantCtx.tenant.namaMitra ||
-        "UPS HERU";
+        defaultBrand.name;
     }
   } catch {
     // static fallback

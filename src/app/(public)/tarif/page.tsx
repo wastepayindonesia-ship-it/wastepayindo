@@ -3,21 +3,23 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { formatRupiah } from "@/lib/utils";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantWithDbFallback, buildTenantFilter } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 
-export const metadata: Metadata = {
-  title: "Daftar Tarif & Paket Retribusi Resmi",
-  description:
-    "Informasi transparansi biaya langganan dan retribusi resmi penjemputan sampah Kota Depok untuk kategori Rumah Tangga, Niaga/Usaha, dan Khusus.",
-  alternates: {
-    canonical: "/tarif",
-  },
-  openGraph: {
-    title: "Daftar Tarif Resmi Retribusi Sampah Kota Depok | UPS HERU",
-    description:
-      "Transparansi biaya retribusi sampah resmi Kota Depok. Pilihan paket fleksibel untuk rumah tangga hingga tempat usaha.",
-  },
-};
+export function generateMetadata(): Metadata {
+  const brand = getBrandConfig();
+  return {
+    title: "Daftar Tarif & Paket Retribusi Resmi",
+    description: `Informasi transparansi biaya langganan dan retribusi resmi penjemputan sampah ${brand.city} untuk kategori Rumah Tangga, Niaga/Usaha, dan Khusus.`,
+    alternates: {
+      canonical: "/tarif",
+    },
+    openGraph: {
+      title: `Daftar Tarif Resmi Retribusi Sampah | ${brand.name}`,
+      description: `Transparansi biaya retribusi sampah resmi ${brand.name}. Pilihan paket fleksibel untuk rumah tangga hingga tempat usaha.`,
+    },
+  };
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -25,7 +27,7 @@ export const revalidate = 0;
 export default async function TarifPage() {
   const h = await headers();
   const host = h.get("x-forwarded-host") || h.get("host") || "";
-  const tenantCtx = resolveTenantByHost(host);
+  const tenantCtx = await resolveTenantWithDbFallback(host);
   const tenantScope = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
 
   let kategoriTarifRaw: { kategori: string; label: string; tarif: number; deskripsi: string | null }[] = [];
@@ -142,7 +144,7 @@ export default async function TarifPage() {
         <div className="max-w-xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 mb-3">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-700" />
-            Transparansi Retribusi Resmi Kota Depok
+            Transparansi Retribusi Resmi {tenantCtx.tenant.branding?.kota || getBrandConfig().city}
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight">
             Tarif Layanan Pengangkutan

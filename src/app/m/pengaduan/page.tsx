@@ -58,6 +58,7 @@ export default function MobilePengaduanArmada() {
   const [tanggapanText, setTanggapanText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -68,6 +69,7 @@ export default function MobilePengaduanArmada() {
 
   const loadKomplain = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (selectedKendaraanId) params.set("kendaraanId", selectedKendaraanId);
@@ -81,9 +83,12 @@ export default function MobilePengaduanArmada() {
         if (!selectedKendaraanId && d.selectedKendaraanId) {
           setSelectedKendaraanId(String(d.selectedKendaraanId));
         }
+      } else {
+        setLoadError("Gagal memuat daftar pengaduan armada.");
       }
     } catch (err) {
       console.error("Gagal load komplain armada:", err);
+      setLoadError("Koneksi bermasalah saat memuat pengaduan.");
     } finally {
       setLoading(false);
     }
@@ -131,14 +136,15 @@ export default function MobilePengaduanArmada() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24 text-slate-800">
+    <div className="-mx-3.5 -my-2.5 bg-slate-50 pb-6 text-slate-800">
       {/* Header */}
-      <div className="bg-gradient-to-r from-rose-800 to-amber-900 text-white p-4 shadow-md sticky top-0 z-30">
+      <div className="bg-gradient-to-r from-rose-800 to-amber-900 text-white p-4 shadow-md">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Link
               href="/m"
-              className="p-1.5 -ml-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white/90"
+              aria-label="Kembali ke Beranda Petugas"
+              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center -ml-1.5 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white/90"
             >
               <ChevronLeft className="w-6 h-6" />
             </Link>
@@ -148,9 +154,11 @@ export default function MobilePengaduanArmada() {
             </div>
           </div>
           <button
+            type="button"
             onClick={loadKomplain}
             disabled={loading}
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
+            aria-label="Segarkan daftar pengaduan"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 transition-all"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -211,6 +219,18 @@ export default function MobilePengaduanArmada() {
 
       {/* List Komplain */}
       <div className="p-4 space-y-3">
+        {loadError && (
+          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-2 text-xs text-rose-700 font-semibold">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={loadKomplain}
+              className="px-2.5 py-1 rounded-lg bg-rose-700 text-white text-[11px] font-bold shrink-0"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        )}
         {loading ? (
           <div className="py-12 text-center text-slate-400 text-xs">Memuat pengaduan warga...</div>
         ) : komplainList.length === 0 ? (
@@ -330,15 +350,22 @@ export default function MobilePengaduanArmada() {
 
       {/* Modal Selesaikan Komplain */}
       {resolvingItem && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-3">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Selesaikan Pengaduan Warga"
+          className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-3"
+        >
           <div className="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 animate-in fade-in slide-in-from-bottom-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-800">
                 Selesaikan Pengaduan Warga
               </h3>
               <button
+                type="button"
                 onClick={() => setResolvingItem(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600"
+                aria-label="Tutup modal pengaduan"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -372,9 +399,10 @@ export default function MobilePengaduanArmada() {
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleSelesaikan}
                 disabled={submitting}
-                className="flex-1 py-2.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-700 rounded-xl shadow-sm"
+                className="flex-1 py-2.5 text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-sm"
               >
                 {submitting ? "Menyimpan..." : "Tandai Selesai ✓"}
               </button>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requirePageRole } from "@/lib/server-rbac";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getRekapAbsensi } from "@/lib/absensi";
 import TombolCetak from "@/components/TombolCetak";
 import { BULAN_INDO, companyInfo, formatTanggalWaktuIndo } from "@/lib/invoice-format";
@@ -38,7 +38,7 @@ export default async function AbsensiCetakPage({
 }: {
   searchParams: Promise<{ bulan?: string; tahun?: string }>;
 }) {
-  const session = await requirePageRole("admin");
+  const { session, host, tenantScope } = await requirePageTenantRole("admin");
 
   const sp = await searchParams;
   const now = new Date();
@@ -48,8 +48,8 @@ export default async function AbsensiCetakPage({
   );
   const tahun = parseInt(sp.tahun || String(now.getFullYear())) || now.getFullYear();
 
-  const rows = await getRekapAbsensi(bulan, tahun);
-  const perusahaan = companyInfo();
+  const rows = await getRekapAbsensi(bulan, tahun, tenantScope);
+  const perusahaan = companyInfo(host);
   const periode = `${BULAN_INDO[bulan - 1]} ${tahun}`;
 
   // Grup per petugas

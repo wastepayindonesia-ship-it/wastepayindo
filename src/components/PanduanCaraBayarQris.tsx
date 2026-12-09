@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { getBrandConfig } from "@/lib/brand";
 
 interface GuideItem {
   id: string;
@@ -11,7 +12,8 @@ interface GuideItem {
   steps: string[];
 }
 
-const GUIDES: GuideItem[] = [
+function getGuides(merchantName: string): GuideItem[] {
+  return [
   {
     id: "bca",
     name: "BCA Mobile",
@@ -22,7 +24,7 @@ const GUIDES: GuideItem[] = [
       "Buka aplikasi BCA mobile Anda dan login.",
       "Pilih tombol 'QR' / 'QRIS' di bagian tengah bawah menu utama.",
       "Arahkan kamera untuk scan kode QRIS pembayaran (atau pilih ikon Galeri jika bayar di HP yang sama).",
-      "Periksa rincian pembayaran (Nama Penerima: HERO ZERO WASTE) dan tekan 'OK'.",
+      `Periksa rincian pembayaran (Nama Penerima: ${merchantName}) dan tekan 'OK'.`,
       "Masukkan PIN m-BCA Anda.",
       "Selesai! Transaksi berhasil dan tagihan Anda otomatis LUNAS di sistem tanpa perlu kirim struk."
     ]
@@ -36,7 +38,7 @@ const GUIDES: GuideItem[] = [
       "Buka aplikasi Livin' by Mandiri atau BRImo di smartphone Anda.",
       "Pilih menu 'QR Bayar' / 'QRIS' pada halaman utama.",
       "Lakukan Scan pada kode QR pembayaran yang tertera.",
-      "Periksa detail nama merchant (HERO ZERO WASTE) serta nominal tagihan.",
+      `Periksa detail nama merchant (${merchantName}) serta nominal tagihan.`,
       "Pilih rekening sumber dana lalu masukkan PIN m-Banking Anda.",
       "Pembayaran berhasil diproses dan status tagihan langsung terkonfirmasi otomatis."
     ]
@@ -82,7 +84,7 @@ const GUIDES: GuideItem[] = [
       "Lakukan Scan pada Barcode QRIS pembayaran.",
       "Periksa nominal tagihan dan pilih 'Bayar' menggunakan saldo DANA.",
       "Masukkan PIN DANA Anda.",
-      "Tunggu notifikasi berhasil. Sistem WastePay akan otomatis mencatat tagihan lunas."
+      `Tunggu notifikasi berhasil. Sistem ${merchantName} akan otomatis mencatat tagihan lunas.`
     ]
   },
   {
@@ -124,17 +126,26 @@ const GUIDES: GuideItem[] = [
       "Buka aplikasi bank digital atau e-wallet apa saja (LinkAja, Neobank, Seabank, BSI Mobile, CIMB Octo, PermataMobile, dll).",
       "Cari dan pilih menu 'QRIS' atau 'Scan QR'.",
       "Scan barcode QRIS yang tampil di layar.",
-      "Periksa detail penerima (HERO ZERO WASTE) dan selesaikan pembayaran dengan memasukkan PIN.",
+      `Periksa detail penerima (${merchantName}) dan selesaikan pembayaran dengan memasukkan PIN.`,
       "Pembayaran selesai dan langsung terverifikasi otomatis dalam hitungan detik."
     ]
   }
-];
+  ];
+}
 
-export function PanduanCaraBayarQris({ defaultOpen = false }: { defaultOpen?: boolean }) {
+export function PanduanCaraBayarQris({
+  defaultOpen = false,
+  brandName,
+}: {
+  defaultOpen?: boolean;
+  brandName?: string;
+}) {
+  const resolvedBrand = brandName || getBrandConfig().name;
+  const guides = getGuides(resolvedBrand);
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [activeTab, setActiveTab] = useState<string>("bca");
 
-  const currentGuide = GUIDES.find((g) => g.id === activeTab) || GUIDES[0];
+  const currentGuide = guides.find((g) => g.id === activeTab) || guides[0];
 
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all">
@@ -206,7 +217,7 @@ export function PanduanCaraBayarQris({ defaultOpen = false }: { defaultOpen?: bo
               Pilih Aplikasi Pembayaran Anda:
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {GUIDES.map((g) => (
+              {guides.map((g) => (
                 <button
                   key={g.id}
                   type="button"

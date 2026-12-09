@@ -24,6 +24,17 @@ export function PelangganHealthMatrixPills({
       <span
         onClick={onCekWaClick}
         role={onCekWaClick ? "button" : undefined}
+        tabIndex={onCekWaClick ? 0 : undefined}
+        onKeyDown={
+          onCekWaClick
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onCekWaClick(e as unknown as React.MouseEvent);
+                }
+              }
+            : undefined
+        }
         title={`WhatsApp: ${wa.detail}${onCekWaClick ? " (Klik untuk cek ulang)" : ""}`}
         className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border transition select-none ${
           wa.badgeClass

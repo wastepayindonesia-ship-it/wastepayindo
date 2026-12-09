@@ -8,24 +8,27 @@ import {
   getAdminApkUrl,
 } from "@/lib/mobile-version";
 import UnduhButtonSection from "@/components/mobile/UnduhButtonSection";
+import { getBrandConfig } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Unduh Aplikasi UPS HERU (Driver & Admin)",
-  description:
-    "Unduh aplikasi Android resmi UPS HERU untuk Pengemudi Armada Lapangan (Native) dan Admin Backoffice (Offline Cache).",
-  alternates: {
-    canonical: "/unduh",
-  },
-  openGraph: {
-    title: "Unduh Aplikasi UPS HERU | Driver & Admin",
-    description:
-      "Aplikasi Android resmi untuk supir armada lapangan dan admin backoffice UPS HERU Kota Depok.",
-  },
-};
+export function generateMetadata(): Metadata {
+  const brand = getBrandConfig();
+  return {
+    title: `Unduh Aplikasi ${brand.name} (Driver & Admin)`,
+    description: `Unduh aplikasi Android resmi ${brand.name} untuk Pengemudi Armada Lapangan (Native) dan Admin Backoffice (Offline Cache).`,
+    alternates: {
+      canonical: "/unduh",
+    },
+    openGraph: {
+      title: `Unduh Aplikasi ${brand.name} | Driver & Admin`,
+      description: `Aplikasi Android resmi untuk supir armada lapangan dan admin backoffice ${brand.name}.`,
+    },
+  };
+}
 
 export default function UnduhPage() {
+  const brand = getBrandConfig();
   const driverApkUrl = getApkUrl();
   const adminApkUrl = getAdminApkUrl();
 
@@ -40,7 +43,7 @@ export default function UnduhPage() {
             </span>
             <div className="leading-tight">
               <span className="font-extrabold text-slate-900 text-lg tracking-tight">
-                UPS HERU
+                {brand.name}
               </span>
               <span className="block text-xs font-semibold text-emerald-700 uppercase tracking-wider">
                 Aplikasi Android Resmi
@@ -63,7 +66,7 @@ export default function UnduhPage() {
             Pilihan Aplikasi Android Resmi Sesuai Peran
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            Unduh Aplikasi <span className="text-emerald-700">UPS HERU</span>
+            Unduh Aplikasi <span className="text-emerald-700">{brand.name}</span>
           </h1>
           <p className="text-slate-600 text-sm sm:text-base mt-2.5 max-w-xl mx-auto">
             Tersedia dua aplikasi terpisah: Aplikasi Khusus Supir / Driver Lapangan dan Aplikasi Khusus Admin dengan Penyimpanan Data Offline di HP.
@@ -87,7 +90,7 @@ export default function UnduhPage() {
                       Khusus Pengemudi / Supir
                     </span>
                     <h2 className="text-lg font-extrabold text-slate-900">
-                      UPS HERU Petugas Native
+                      {brand.shortName} Petugas Native
                     </h2>
                   </div>
                 </div>
@@ -158,7 +161,7 @@ export default function UnduhPage() {
                       Khusus Pengelola Backoffice (Flutter Native)
                     </span>
                     <h2 className="text-lg font-extrabold text-slate-900">
-                      UPS HERU Admin Native
+                      {brand.shortName} Admin Native
                     </h2>
                   </div>
                 </div>
@@ -224,7 +227,7 @@ export default function UnduhPage() {
           <ol className="list-decimal pl-5 space-y-1.5 leading-relaxed">
             <li>Klik tombol unduh di atas untuk berkas APK yang sesuai dengan peran Anda (Driver atau Admin).</li>
             <li>Setelah unduhan selesai, buka file APK dari bilah notifikasi ponsel atau pengelola berkas.</li>
-            <li>Jika muncul peringatan <i>"Izinkan pemasangan dari sumber ini"</i> pada Chrome atau browser Anda, centang <b>Izinkan</b> (aplikasi ini ditandatangani dengan sertifikat resmi internal UPS HERU).</li>
+            <li>Jika muncul peringatan <i>&quot;Izinkan pemasangan dari sumber ini&quot;</i> pada Chrome atau browser Anda, centang <b>Izinkan</b> (aplikasi ini ditandatangani dengan sertifikat resmi internal {brand.name}).</li>
             <li>Untuk Admin: Setelah login pertama kali, klik tombol <b>"Simpan ke HP"</b> di bilah atas untuk mengunduh snapshot data warga agar aplikasi bisa bekerja secara instan offline.</li>
           </ol>
         </div>

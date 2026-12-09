@@ -54,7 +54,7 @@ export default function CrmProspekPage() {
     jenisUsaha: "tps3r",
     noWhatsapp: "",
     email: "",
-    kota: "Kota Depok",
+    kota: "",
     estimasiWarga: 500,
     catatanAdmin: "",
   });
@@ -96,7 +96,7 @@ export default function CrmProspekPage() {
           jenisUsaha: "tps3r",
           noWhatsapp: "",
           email: "",
-          kota: "Kota Depok",
+          kota: "",
           estimasiWarga: 500,
           catatanAdmin: "",
         });
@@ -150,7 +150,7 @@ export default function CrmProspekPage() {
   const totalPotensiKk = leads.reduce((a, b) => a + (b.estimasiWarga || 0), 0);
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-indigo-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -160,7 +160,7 @@ export default function CrmProspekPage() {
               <span>SaaS Control Tower — Real CRM Pipeline</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              CRM & Pipeline Calon Mitra O2W HERO
+              CRM &amp; Pipeline Calon Mitra Bersihin
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
               Data riil pendaftaran dan tindak lanjut kemitraan TPS 3R, Bank Sampah, dan DLH yang tersimpan di database `MitraRegistration`.
@@ -267,7 +267,8 @@ export default function CrmProspekPage() {
             <p className="text-xs mt-1">Daftarkan permohonan kemitraan baru dengan tombol di atas atau melalui form pendaftaran publik.</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">Nama Instansi</th>
@@ -338,7 +339,8 @@ export default function CrmProspekPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
 

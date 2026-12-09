@@ -3,6 +3,7 @@
 import { Component, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useTheme } from "@/components/ThemeProvider";
+import { getBrandConfig } from "@/lib/brand";
 import {
   Truck,
   ShieldAlert,
@@ -244,6 +245,36 @@ export default function PetaMap({
   const [savingBlokId, setSavingBlokId] = useState<number | null>(null);
   const [toastBlokMsg, setToastBlokMsg] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
+  // Filter States
+  const [cari, setCari] = useState("");
+  const [filterWilayah, setFilterWilayah] = useState("semua");
+  const [filterStatus, setFilterStatus] = useState("semua");
+  const [filterTagihan, setFilterTagihan] = useState<"semua" | "lunas" | "tunggakan">("semua");
+  const [hanyaTanpaGeo, setHanyaTanpaGeo] = useState(false);
+  const [urutkan, setUrutkan] = useState<"nama" | "kode">("kode");
+
+  // Selection States (Object Inspection)
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedKendaraanId, setSelectedKendaraanId] = useState<number | null>(null);
+  const [selectedPetugasId, setSelectedPetugasId] = useState<number | null>(null);
+  const [selectedKomplainId, setSelectedKomplainId] = useState<number | null>(null);
+  const [selectedTransitId, setSelectedTransitId] = useState<number | null>(null);
+  const [ruteId, setRuteId] = useState<string>("semua");
+
+  // Polling Data States (dideklarasikan sebelum callback polling agar tidak diakses sebelum deklarasi)
+  const [komplain, setKomplain] = useState<KomplainPeta[]>([]);
+  const [komplainTab, setKomplainTab] = useState("semua");
+  const activeKomplainCount = useMemo(
+    () => komplain.filter((k) => k.status !== "selesai").length,
+    [komplain]
+  );
+  const [lastRefresh, setLastRefresh] = useState<number | null>(null);
+  const [muatKomplain, setMuatKomplain] = useState(false);
+  const [petugas, setPetugas] = useState<PetugasPeta[]>(petugasAwal);
+  const [kendaraan, setKendaraan] = useState<KendaraanPeta[]>(kendaraanAwal);
+  const [transit, setTransit] = useState<TransitPeta[]>(transitAwal);
+  const [pusatPetugas, setPusatPetugas] = useState<[number, number] | null>(null);
+
   const handleUbahBlok = async (pelangganId: number, targetWilayahId: number | null) => {
     setSavingBlokId(pelangganId);
     setToastBlokMsg(null);
@@ -296,22 +327,6 @@ export default function PetaMap({
       delete (window as any).__petaBukaUbahBlok;
     };
   }, []);
-
-  // Filter States
-  const [cari, setCari] = useState("");
-  const [filterWilayah, setFilterWilayah] = useState("semua");
-  const [filterStatus, setFilterStatus] = useState("semua");
-  const [filterTagihan, setFilterTagihan] = useState<"semua" | "lunas" | "tunggakan">("semua");
-  const [hanyaTanpaGeo, setHanyaTanpaGeo] = useState(false);
-  const [urutkan, setUrutkan] = useState<"nama" | "kode">("kode");
-
-  // Selection States (Object Inspection)
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [selectedKendaraanId, setSelectedKendaraanId] = useState<number | null>(null);
-  const [selectedPetugasId, setSelectedPetugasId] = useState<number | null>(null);
-  const [selectedKomplainId, setSelectedKomplainId] = useState<number | null>(null);
-  const [selectedTransitId, setSelectedTransitId] = useState<number | null>(null);
-  const [ruteId, setRuteId] = useState<string>("semua");
 
   // GIS Layer Toggles
   const [tampilkanPelanggan, setTampilkanPelanggan] = useState(true);
@@ -406,15 +421,6 @@ export default function PetaMap({
   }, []);
 
   // ── Polling: Pengaduan (15 dtk) ──
-  const [komplain, setKomplain] = useState<KomplainPeta[]>([]);
-  const [komplainTab, setKomplainTab] = useState("semua");
-  const activeKomplainCount = useMemo(
-    () => komplain.filter((k) => k.status !== "selesai").length,
-    [komplain]
-  );
-  const [lastRefresh, setLastRefresh] = useState<number | null>(null);
-  const [muatKomplain, setMuatKomplain] = useState(false);
-
   const ambilKomplain = useCallback(async () => {
     try {
       if (token) {
@@ -447,7 +453,6 @@ export default function PetaMap({
   }, [ambilKomplain]);
 
   // ── Polling: Petugas Lapangan (10 dtk) ──
-  const [petugas, setPetugas] = useState<PetugasPeta[]>(petugasAwal);
   const ambilPetugas = useCallback(async () => {
     if (token) return;
     try {
@@ -469,10 +474,6 @@ export default function PetaMap({
   }, [ambilPetugas]);
 
   // ── Polling: Kendaraan & Lapak (15 dtk) ──
-  const [kendaraan, setKendaraan] = useState<KendaraanPeta[]>(kendaraanAwal);
-  const [transit, setTransit] = useState<TransitPeta[]>(transitAwal);
-  const [pusatPetugas, setPusatPetugas] = useState<[number, number] | null>(null);
-
   const ambilKendaraan = useCallback(async () => {
     if (token) return;
     try {
@@ -1295,12 +1296,6 @@ export default function PetaMap({
             )}
           </div>
 
-          {/* Petugas Login Broadcast Shortcut */}
-          {profilSaya && (
-            <div className="shrink-0">
-              <LacakLokasi profil={profilSaya} kendaraan={kendaraanSaya} />
-            </div>
-          )}
         </div>
       </header>
 
@@ -2008,6 +2003,11 @@ export default function PetaMap({
 
         {/* ── CENTER WORKSPACE: FULL GIS MAP CANVAS ── */}
         <div className={`flex-1 relative h-full overflow-hidden ${isDark ? "bg-slate-950" : "bg-slate-100"}`}>
+          {profilSaya && (
+            <div className="absolute top-3 right-3 z-[600] max-w-[calc(100%-24px)] sm:max-w-md">
+              <LacakLokasi profil={profilSaya} kendaraan={kendaraanSaya} />
+            </div>
+          )}
 
           
           {/* Legenda Indikator Peta (Mendukung Switch Mode: Tagihan vs Blok) */}
@@ -2224,7 +2224,7 @@ export default function PetaMap({
                             {inspectorKendaraan.pengemudi || "Belum Ditugaskan"}
                           </p>
                           <p className={`text-[10px] ${isDark ? "text-slate-500" : "text-slate-400"}`}>
-                            Petugas Angkut UPS HERU
+                            Petugas Angkut {tenant?.namaMitra || getBrandConfig().name}
                           </p>
                         </div>
                       </div>
@@ -2595,7 +2595,7 @@ export default function PetaMap({
                       {inspectorTransit.nama}
                     </p>
                     <p className={`text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                      {inspectorTransit.alamat || "Pusat Daur Ulang Kota Depok"}
+                      {inspectorTransit.alamat || "Pusat Daur Ulang / TPS 3R"}
                     </p>
                   </div>
 

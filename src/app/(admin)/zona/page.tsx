@@ -93,7 +93,7 @@ export default function ZonasiPage() {
     nama: "",
     kode: "",
     kecamatan: "",
-    kota: "Kota Depok",
+    kota: "",
   });
 
   const [modalZona, setModalZona] = useState<{
@@ -280,7 +280,7 @@ export default function ZonasiPage() {
       nama: "",
       kode: "",
       kecamatan: selectedKecamatan !== "all" && selectedKecamatan !== "lainnya" ? selectedKecamatan : "",
-      kota: "Kota Depok",
+      kota: "",
     });
     setModalKelurahan({ isOpen: true, data: null });
   };
@@ -290,7 +290,7 @@ export default function ZonasiPage() {
       nama: kel.nama,
       kode: kel.kode || "",
       kecamatan: kel.kecamatan || "",
-      kota: kel.kota || "Kota Depok",
+      kota: kel.kota || "",
     });
     setModalKelurahan({ isOpen: true, data: kel });
   };

@@ -116,38 +116,33 @@ export async function GET(request: Request) {
     const duitkuTxCount = duitkuAgg._count || 0;
     const digitalPaymentRate = lunasCount > 0 ? Math.round((duitkuTxCount / lunasCount) * 100) : 0;
 
-    // Micro-fee & Komisi platform O2W (Agregasi riil dari TenantLedger atau fallback)
-    let platformFeeIncome = duitkuTxCount * 1000;
-    let gatewayCostDuitku = duitkuTxCount * 1500;
+    // Micro-fee & Komisi platform WastePay (Agregasi riil dari TenantLedger)
+    let platformFeeIncome = 0;
+    let gatewayCostDuitku = 0;
     try {
       const ledgerSums = await prisma.tenantLedger.aggregate({
-        where: { tipe: "CREDIT_PAYMENT" },
+        where: { tipe: { in: ["CREDIT_PAYMENT", "DEBIT_CASH_COMMISSION"] } },
         _sum: { feePlatform: true, feeGateway: true },
       });
-      if (ledgerSums._sum.feePlatform && ledgerSums._sum.feePlatform > 0) {
-        platformFeeIncome = ledgerSums._sum.feePlatform;
-      }
-      if (ledgerSums._sum.feeGateway && ledgerSums._sum.feeGateway > 0) {
-        gatewayCostDuitku = ledgerSums._sum.feeGateway;
-      }
+      platformFeeIncome = ledgerSums._sum.feePlatform || 0;
+      gatewayCostDuitku = ledgerSums._sum.feeGateway || 0;
     } catch {
-      // Fallback ke estimasi
+      // Fallback
     }
 
     // Dana Hak Bersih Milik Mitra
     const escrowNetHeldForMitra = Math.max(0, grossVerifiedPembayaran - platformFeeIncome - gatewayCostDuitku);
 
-    // Setup Domain Fee (Flat Rp 2.000.000 per tenant)
+    // Setup Domain Fee (Rp 0 untuk skema kemitraan Depok gratis bulanan)
     let domainSetupFeeIncome = 0;
     try {
       const subSums = await prisma.tenantSubscription.aggregate({
+        where: { setupFeePaid: true },
         _sum: { domainSetupFee: true },
       });
-      domainSetupFeeIncome = (subSums._sum.domainSetupFee && subSums._sum.domainSetupFee > 0)
-        ? subSums._sum.domainSetupFee
-        : tenants.length * 2000000;
+      domainSetupFeeIncome = subSums._sum.domainSetupFee || 0;
     } catch {
-      domainSetupFeeIncome = tenants.length * 2000000;
+      domainSetupFeeIncome = 0;
     }
 
     // 3. Environmental & Waste Metrics

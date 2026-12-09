@@ -125,7 +125,7 @@ function SubscriptionsContent() {
       "Komisi Rate (%)",
       "Jumlah Transaksi Lunas",
       "Gross GMV (Rp)",
-      "Komisi O2W HERO (Rp)",
+      "Komisi Platform (Rp)",
       "Fee Gateway (Rp)",
       "Kas Bersih Hak Mitra (Rp)",
       "Total Payout Dicairkan (Rp)",
@@ -167,27 +167,27 @@ function SubscriptionsContent() {
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     const timestamp = new Date().toISOString().slice(0, 10);
-    link.setAttribute("download", `Laporan_Komisi_Tenant_O2W_HERO_${timestamp}.csv`);
+    link.setAttribute("download", `Laporan_Komisi_Mitra_WastePay_${timestamp}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-sky-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-semibold">
               <Package className="w-3.5 h-3.5 text-sky-400" />
-              <span>SaaS Control Tower — Subscription & Commission Hub</span>
+              <span>WastePay Pusat — Rekap Komisi Mitra Depok</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Laporan Langganan & Komisi per Tenant
+              Laporan Kemitraan &amp; Komisi per Mitra
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-              Monitoring pendapatan SaaS, rekapitulasi komisi platform (Rp 1.000 + rate %), biaya setup domain, serta saldo kas escrow per mitra operasional.
+              Monitoring komisi 10% pelanggan WastePay &amp; 5% konsumen mitra (biaya bulanan Rp 0) serta saldo kas escrow per mitra operasional.
             </p>
           </div>
 
@@ -263,7 +263,7 @@ function SubscriptionsContent() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">Total Komisi O2W HERO</span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">Total Komisi Platform</span>
                 <span className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
                   <DollarSign className="w-4 h-4" />
                 </span>
@@ -396,10 +396,10 @@ function SubscriptionsContent() {
                     <tr>
                       <th className="px-5 py-3.5">Mitra & Domain</th>
                       <th className="px-5 py-3.5">Paket & Setup Fee</th>
-                      <th className="px-5 py-3.5">Skema Komisi O2W</th>
+                      <th className="px-5 py-3.5">Skema Komisi Platform</th>
                       <th className="px-5 py-3.5 text-right">Volume & Gross GMV</th>
                       <th className="px-5 py-3.5 text-right bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-800 dark:text-emerald-300">
-                        Komisi O2W HERO
+                        Komisi Bersihin
                       </th>
                       <th className="px-5 py-3.5 text-right">Kas Bersih Mitra</th>
                       <th className="px-5 py-3.5">Rekening Pencairan</th>
@@ -460,7 +460,7 @@ function SubscriptionsContent() {
                             Rp {item.platformFeeNominal.toLocaleString("id-ID")} <span className="text-slate-400 font-normal">/ transaksi</span>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
-                            Rate: {item.platformFeeRate}% • Mode: {item.gatewayMode === "centralized_pool" ? "Pool O2W" : "Dedicated"}
+                            Rate: {item.platformFeeRate}% • Mode: {item.gatewayMode === "centralized_pool" ? "Pool WastePay" : "Dedicated"}
                           </div>
                         </td>
 
@@ -480,7 +480,7 @@ function SubscriptionsContent() {
                             Rp {item.commissionO2w.toLocaleString("id-ID")}
                           </div>
                           <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 mt-0.5">
-                            O2W Share
+                            Fee WastePay
                           </span>
                         </td>
 
@@ -541,7 +541,8 @@ function SubscriptionsContent() {
             </div>
           ) : (
             <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-              <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-4">Nama Mitra</th>
@@ -603,7 +604,8 @@ function SubscriptionsContent() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
           )}
         </div>

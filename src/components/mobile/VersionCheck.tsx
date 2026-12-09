@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
+import { getBrandConfig } from "@/lib/brand";
 
 type VersiTerbaru = {
   versionName: string;
@@ -62,7 +63,7 @@ export default function VersionCheck() {
 
         <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
           <p className="text-sm font-bold text-slate-900">
-            UPS HERU Lapangan v{terbaru.versionName}
+            {getBrandConfig().shortName} Lapangan v{terbaru.versionName}
           </p>
 
           <ul className="space-y-1.5">

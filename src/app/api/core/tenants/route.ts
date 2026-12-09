@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword } from "@/lib/auth";
 import { buildCorsHeaders } from "@/lib/server/wastepay-backend-core-services";
 import { KNOWN_TENANTS, registerDynamicTenant, dbTenantToConfig } from "@/lib/tenant";
+import { allocateMitraSlotInTx, normalizeDepokKecamatan } from "@/lib/depok-kecamatan";
+import {
+  DEFAULT_COMMISSION_MITRA,
+  DEFAULT_COMMISSION_WASTEPAY,
+} from "@/lib/commission";
 
 export async function OPTIONS(request: Request) {
   return new NextResponse(null, {
@@ -113,6 +118,7 @@ export async function POST(request: Request) {
       email,
       alamat,
       kota,
+      kecamatanUtama,
       tipePengelola,
       paketLangganan,
       dbConnectionString,
@@ -127,10 +133,13 @@ export async function POST(request: Request) {
     }
 
     const cleanSlug = String(slug).toLowerCase().trim().replace(/[^a-z0-9-]/g, "-");
-    const domainSetupFee = body.domainSetupFee !== undefined ? Number(body.domainSetupFee) : 2000000;
-    const setupFeePaid = body.setupFeePaid === true;
-    const platformFeeNominal = body.platformFeeNominal !== undefined ? Number(body.platformFeeNominal) : 1000;
-    const platformFeeRate = body.platformFeeRate !== undefined ? Number(body.platformFeeRate) : 0;
+    const domainSetupFee = body.domainSetupFee !== undefined ? Number(body.domainSetupFee) : 0;
+    const setupFeePaid = body.setupFeePaid !== undefined ? body.setupFeePaid === true : true;
+    const platformFeeNominal = body.platformFeeNominal !== undefined ? Number(body.platformFeeNominal) : 0;
+    const platformFeeRate = body.platformFeeRate !== undefined ? Number(body.platformFeeRate) : DEFAULT_COMMISSION_WASTEPAY;
+    const commissionRateWastepay = body.commissionRateWastepay !== undefined ? Number(body.commissionRateWastepay) : DEFAULT_COMMISSION_WASTEPAY;
+    const commissionRateMitra = body.commissionRateMitra !== undefined ? Number(body.commissionRateMitra) : DEFAULT_COMMISSION_MITRA;
+    const canonicalKec = kecamatanUtama ? (normalizeDepokKecamatan(String(kecamatanUtama)) || String(kecamatanUtama).trim()) : null;
 
     // Buat tenant baru di database
     const newTenant = await prisma.tenant.create({
@@ -142,8 +151,9 @@ export async function POST(request: Request) {
         email: email ? String(email).trim().toLowerCase() : null,
         alamat: alamat ? String(alamat).trim() : null,
         kota: kota ? String(kota).trim() : "Kota Depok",
+        kecamatanUtama: canonicalKec,
         tipePengelola: tipePengelola || "tps3r",
-        paketLangganan: paketLangganan || "basic",
+        paketLangganan: paketLangganan || "kemitraan_depok",
         dbConnectionString: dbConnectionString ? String(dbConnectionString).trim() : null,
         customDomain: customDomain ? String(customDomain).toLowerCase().trim() : null,
         subdomain: `${cleanSlug}.o2whero.com`,
@@ -194,37 +204,45 @@ export async function POST(request: Request) {
       }
     }
 
-    // Inisialisasi Paket Langganan & Biaya Setup Domain (Flat Rp 2.000.000)
+    // Alokasikan slot kecamatan Depok secara atomik (min 1, maks 5 mitra/kecamatan)
+    if (canonicalKec) {
+      try {
+        await prisma.$transaction((tx) =>
+          allocateMitraSlotInTx(tx, {
+            tenantId: newTenant.id,
+            kecamatan: canonicalKec,
+          })
+        );
+      } catch (slotErr) {
+        console.warn("[Core API] Gagal alokasi slot kecamatan:", slotErr);
+      }
+    }
+
+    // Inisialisasi Paket Kemitraan Rp 0/bln
     try {
       await prisma.tenantSubscription.create({
         data: {
           tenantId: newTenant.id,
-          planName: paketLangganan || "basic",
+          planName: paketLangganan || "kemitraan_depok",
           status: "aktif",
           domainSetupFee,
           setupFeePaid,
-          pricePerMonth:
-            paketLangganan === "pro" || paketLangganan === "pro_2jt"
-              ? 2000000
-              : paketLangganan === "enterprise"
-              ? 4990000
-              : paketLangganan === "starter" || paketLangganan === "basic"
-              ? 349000
-              : 0,
+          pricePerMonth: 0,
         },
       });
     } catch (subErr) {
       console.warn("[Core API] Gagal inisialisasi subscription tenant:", subErr);
     }
 
-    // Inisialisasi Konfigurasi Payment Gateway & Komisi Platform (Nominal + Rate %)
+    // Inisialisasi Konfigurasi Komisi WastePay (10% WastePay / 5% Mitra, Rp 0/bln)
     try {
-      const isPro2Jt = paketLangganan === "pro" || paketLangganan === "pro_2jt";
       await prisma.tenantPaymentConfig.create({
         data: {
           tenantId: newTenant.id,
-          platformFeeNominal: isPro2Jt ? 0 : platformFeeNominal,
-          platformFeeRate: isPro2Jt ? 10.0 : platformFeeRate,
+          platformFeeNominal,
+          platformFeeRate,
+          commissionRateWastepay,
+          commissionRateMitra,
           gatewayMode: "centralized_pool",
           feeBearerPolicy: "hybrid",
         },

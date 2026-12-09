@@ -192,7 +192,7 @@ export default function ProductDetailClient({
               rel="noopener noreferrer"
               className="w-full py-3 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2"
             >
-              <MessageCircle className="w-4 h-4 text-emerald-600" />
+              <MessageCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span>Tanya Kecocokan ke Admin {brandName}</span>
             </a>
 
@@ -268,7 +268,7 @@ export default function ProductDetailClient({
       )}
 
       {/* Sticky Mobile Bottom CTA Bar above MobileBottomNav */}
-      <div className="md:hidden fixed bottom-16 left-0 right-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur border-t border-slate-200 dark:border-zinc-800 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+      <div className="md:hidden fixed bottom-[60px] left-0 right-0 z-30 bg-white/95 dark:bg-zinc-950/95 backdrop-blur border-t border-slate-200 dark:border-zinc-800 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
         <div className="min-w-0">
           <span className="text-[10px] text-slate-500 block truncate">{product.title}</span>
           <span className="text-sm font-black text-[#ee4d2d]">{formattedPrice}</span>

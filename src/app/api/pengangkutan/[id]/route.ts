@@ -1,16 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
+import { requireTenantContext, assertTenantOwnership, buildTenantFilter } from "@/lib/tenant";
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    const session = context.user;
+    const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);
+
     const id = parseInt((await params).id);
     const body = await request.json();
     const { tanggal, status, catatan, volume, berat, jenisSampah, petugasId, fotoBukti, tpaId, latitude, longitude, kendaraanId } = body;
+
+    const existingRecord = await prisma.pengangkutan.findUnique({
+      where: { id },
+      select: { id: true, tenantId: true, petugasId: true, pelanggan: { select: { kelurahanId: true } } },
+    });
+    if (!existingRecord) {
+      return NextResponse.json({ error: "Data pengangkutan tidak ditemukan" }, { status: 404 });
+    }
+    assertTenantOwnership(existingRecord, context.tenantId, "Pengangkutan");
 
     const data: Record<string, unknown> = {};
     if (tanggal !== undefined) data.tanggal = new Date(tanggal);
@@ -29,10 +44,9 @@ export async function PUT(
     if (longitude !== undefined) data.longitude = longitude ? parseFloat(longitude) : null;
 
     // Petugas login → petugasId diambil dari profil (link userId), bukan dari body
-    const session = await getSession();
-    if (session && session.role === "petugas") {
-      const profil = await prisma.petugas.findUnique({
-        where: { userId: session.id },
+    if (session.role === "petugas") {
+      const profil = await prisma.petugas.findFirst({
+        where: { userId: session.id, ...tenantFilter },
         select: { id: true },
       });
       if (!profil) {
@@ -40,29 +54,20 @@ export async function PUT(
       }
       data.petugasId = profil.id;
 
-      const existing = await prisma.pengangkutan.findUnique({
-        where: { id },
-        select: { petugasId: true, pelanggan: { select: { kelurahanId: true } } },
-      });
-      if (!existing) {
-        return NextResponse.json({ error: "Data pengangkutan tidak ditemukan" }, { status: 404 });
-      }
-
       // Scope: petugas hanya boleh update tugas miliknya / pelanggan di kelurahannya.
-      // (nonaktif sementara — PETUGAS_SCOPE_ALL = semua kelurahan)
       if (!PETUGAS_SCOPE_ALL) {
         const kelurahanId = await getPetugasKelurahan(session.id);
-        if (existing.petugasId !== profil.id && existing.pelanggan.kelurahanId !== kelurahanId) {
+        if (existingRecord.petugasId !== profil.id && existingRecord.pelanggan.kelurahanId !== kelurahanId) {
           return NextResponse.json(
             { error: "Data pengangkutan di luar wilayah Anda" },
             { status: 403 }
           );
         }
       }
-      // Kendaraan yang dipakai harus armada yang terdaftar dan aktif
+      // Kendaraan yang dipakai harus armada yang terdaftar dan aktif di tenant ini
       if (kendaraanId !== undefined && kendaraanId) {
         const k = await prisma.kendaraan.findFirst({
-          where: { id: parseInt(kendaraanId), deletedAt: null, aktif: true },
+          where: { id: parseInt(kendaraanId), deletedAt: null, aktif: true, ...tenantFilter },
           select: { id: true },
         });
         if (!k) {
@@ -87,12 +92,16 @@ export async function PUT(
         entitas: "Pengangkutan",
         entitasId: id,
         dataBaru: JSON.stringify({ status, volume, berat, jenisSampah }),
-        userId: session?.id ?? null,
+        userId: session.id,
+        tenantId: context.tenantId,
       },
     });
 
     return NextResponse.json(pengangkutan);
-  } catch {
+  } catch (err: any) {
+    if (err?.status === 403 || /akses.*ditolak|tenant/i.test(err?.message || "")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     return NextResponse.json({ error: "Gagal mengupdate pengangkutan" }, { status: 500 });
   }
 }
@@ -102,14 +111,30 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ctxResult = await requireTenantContext(request, "admin");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+
     const id = parseInt((await params).id);
+    const existing = await prisma.pengangkutan.findUnique({
+      where: { id },
+      select: { id: true, tenantId: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Data pengangkutan tidak ditemukan" }, { status: 404 });
+    }
+    assertTenantOwnership(existing, context.tenantId, "Pengangkutan");
+
     // Soft delete
     await prisma.pengangkutan.update({
       where: { id },
       data: { deletedAt: new Date() },
     });
     return NextResponse.json({ message: "Data pengangkutan berhasil dihapus" });
-  } catch {
+  } catch (err: any) {
+    if (err?.status === 403 || /akses.*ditolak|tenant/i.test(err?.message || "")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     return NextResponse.json({ error: "Gagal menghapus pengangkutan" }, { status: 500 });
   }
 }

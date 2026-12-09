@@ -1,5 +1,8 @@
 import { formatRupiah } from "./utils";
 
+import { getBrandConfig } from "./brand";
+import { getSiteUrl } from "./seo";
+
 export interface QrisCardParams {
   qrDataUrl: string;
   amount: number;
@@ -55,14 +58,15 @@ function truncateText(
  * Dapat di-upload langsung dari galeri di aplikasi m-Banking/e-wallet.
  */
 export async function downloadQrisVoucherCard(params: QrisCardParams): Promise<void> {
+  const defaultBrand = getBrandConfig();
   const {
     qrDataUrl,
     amount,
     orderId,
     noInvoice = "-",
     namaPelanggan = "-",
-    brandName = "UPS HERU",
-    city = "KOTA DEPOK",
+    brandName = defaultBrand.name,
+    city = defaultBrand.city.toUpperCase(),
   } = params;
 
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -237,7 +241,7 @@ export async function downloadQrisVoucherCard(params: QrisCardParams): Promise<v
   ctx.textAlign = "center";
   ctx.fillStyle = "#94a3b8";
   ctx.font = "11px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Layanan Pengelolaan Sampah Terpadu & Retribusi TPS 3R · https://upsheru.com", width / 2, 922);
+  ctx.fillText(`Layanan Pengelolaan Sampah Terpadu · ${getSiteUrl()}`, width / 2, 922);
 
   // 8. Outer subtle border
   ctx.strokeStyle = "#cbd5e1";
@@ -248,7 +252,8 @@ export async function downloadQrisVoucherCard(params: QrisCardParams): Promise<v
   const dataUrl = canvas.toDataURL("image/png");
   const a = document.createElement("a");
   const sanitizedInvoice = (noInvoice || orderId).replace(/[^a-zA-Z0-9]/g, "-");
-  a.download = `QRIS-UPSHERU-${sanitizedInvoice}.png`;
+  const fileSlug = defaultBrand.isCustomBrand ? "WASTEPAY" : "UPSHERU";
+  a.download = `QRIS-${fileSlug}-${sanitizedInvoice}.png`;
   a.href = dataUrl;
   document.body.appendChild(a);
   a.click();

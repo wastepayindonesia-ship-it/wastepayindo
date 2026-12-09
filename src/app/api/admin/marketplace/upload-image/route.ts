@@ -3,6 +3,10 @@ import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { requireMarketplaceAdmin } from "@/lib/marketplace/admin-auth";
+import {
+  isSupabaseStorageConfigured,
+  uploadBufferToSupabaseStorage,
+} from "@/lib/server/supabase-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +61,20 @@ export async function POST(request: Request) {
     }
 
     const safeTenantDir = auth.tenantId.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const filename = `mkt_${Date.now()}_${crypto.randomBytes(8).toString("hex")}${magicExt}`;
+
+    if (isSupabaseStorageConfigured()) {
+      const publicUrl = await uploadBufferToSupabaseStorage({
+        buffer,
+        objectPath: `tenants/${safeTenantDir}/marketplace/${filename}`,
+        contentType: file.type.toLowerCase(),
+      });
+      return NextResponse.json({
+        ok: true,
+        url: publicUrl,
+      });
+    }
+
     const uploadDir = path.join(
       process.cwd(),
       "public",
@@ -66,8 +84,6 @@ export async function POST(request: Request) {
       "marketplace"
     );
     await mkdir(uploadDir, { recursive: true });
-
-    const filename = `mkt_${Date.now()}_${crypto.randomBytes(8).toString("hex")}${magicExt}`;
     await writeFile(path.join(uploadDir, filename), buffer);
 
     return NextResponse.json({

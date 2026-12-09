@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { getBrandConfig } from "@/lib/brand";
 
 type AbsensiRecord = {
   id: number;
@@ -155,7 +156,7 @@ export default function AbsensiPage() {
               Presensi Kerja Lapangan
             </h3>
             <p className="text-xs sm:text-sm text-slate-400">
-              {format(new Date(), "EEEE, dd MMMM yyyy", { locale: id })} · UPS HERU Kota Depok
+              {format(new Date(), "EEEE, dd MMMM yyyy", { locale: id })} · {getBrandConfig().name}
             </p>
           </div>
 

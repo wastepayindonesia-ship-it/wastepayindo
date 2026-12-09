@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { login } from "@/lib/auth";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { COOKIE_NAME } from "@/lib/secret";
-import { resolveTenantByHost } from "@/lib/tenant";
+import { resolveTenantWithDbFallback } from "@/lib/tenant";
 
 export async function POST(request: Request) {
   try {
@@ -33,18 +33,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error }, { status: 401 });
     }
 
-    // Proteksi isolasi login tenant
+    // Proteksi isolasi login tenant (gunakan DB fallback agar domain dari DB tetap dikenali di cold serverless Lambda)
     const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const tenantCtx = resolveTenantByHost(rawHost);
+    const tenantCtx = await resolveTenantWithDbFallback(rawHost);
 
     if (result.user.role !== "superadmin") {
       if (tenantCtx.isCore) {
-        return NextResponse.json(
-          { error: "Akun operasional mitra tidak dapat login di Core SaaS Hub. Silakan gunakan portal resmi mitra Anda." },
-          { status: 403 }
-        );
-      }
-      if (result.user.tenantId && result.user.tenantId !== tenantCtx.tenant.id) {
+        if (!result.user.tenantId || result.user.tenantId === "tenant-core-o2w") {
+          return NextResponse.json(
+            { error: "Akun mitra belum terhubung ke unit pengelola aktif. Hubungi admin WastePay." },
+            { status: 403 }
+          );
+        }
+      } else if (result.user.tenantId && result.user.tenantId !== tenantCtx.tenant.id) {
         return NextResponse.json(
           { error: `Akun ini tidak terdaftar pada layanan ${tenantCtx.tenant.namaMitra}.` },
           { status: 403 }

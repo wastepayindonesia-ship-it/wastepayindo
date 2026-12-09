@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { getBrandConfig } from "@/lib/brand";
+import { kompresGambar } from "@/lib/foto";
 import {
   CheckCircle,
   Truck,
@@ -81,22 +83,29 @@ export default function SelesaiForm({
   const cleanPhone = (komplain.pelanggan.noTelepon || "").replace(/\D/g, "");
   const waPhone = cleanPhone.startsWith("0") ? `62${cleanPhone.slice(1)}` : cleanPhone;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 8 * 1024 * 1024) {
-      alert("Ukuran foto maksimal 8MB.");
+      setErrorMsg("Ukuran foto maksimal 8MB.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = reader.result as string;
-      setFotoBukti(base64);
-      setFotoPreview(base64);
-    };
-    reader.readAsDataURL(file);
+    setErrorMsg(null);
+    try {
+      const compressed = await kompresGambar(file);
+      setFotoBukti(compressed);
+      setFotoPreview(compressed);
+    } catch {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setFotoBukti(base64);
+        setFotoPreview(base64);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSelesaikan = async () => {
@@ -459,7 +468,7 @@ export default function SelesaiForm({
 
       {/* FOOTER */}
       <div className="text-center py-4 text-xs text-slate-400">
-        UPS HERU Sistem Operasional Kebersihan Kota Depok
+        {getBrandConfig().name} Sistem Operasional Kebersihan {getBrandConfig().city}
       </div>
     </div>
   );

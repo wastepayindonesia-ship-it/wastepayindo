@@ -165,13 +165,13 @@ export async function GET(request: Request) {
       const sub = t.subscriptions[0];
       const payCfg = t.paymentConfig;
 
-      const planKey = (sub?.planName || t.paketLangganan || "basic").toLowerCase();
+      const planKey = (sub?.planName || t.paketLangganan || "kemitraan_depok").toLowerCase();
       const priceMonthly = TIER_PRICES[planKey] ?? 0;
-      const domainSetupFee = sub?.domainSetupFee ?? (t.slug === "core" ? 0 : 2000000);
-      const setupFeePaid = sub?.setupFeePaid ?? (t.slug === "upsheru" || t.slug === "core");
+      const domainSetupFee = sub?.domainSetupFee ?? 0;
+      const setupFeePaid = sub?.setupFeePaid ?? true;
 
-      const platformFeeNominal = payCfg?.platformFeeNominal ?? 1000;
-      const platformFeeRate = payCfg?.platformFeeRate ?? 0;
+      const platformFeeNominal = payCfg?.platformFeeNominal ?? 0;
+      const platformFeeRate = payCfg?.platformFeeRate ?? 10;
       const gatewayMode = payCfg?.gatewayMode || "centralized_pool";
 
       const primaryDomain =

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type RouteStep = {
   instruction: string;
@@ -154,6 +154,7 @@ export function useDetailedRoadRoute(
   start?: [number, number],
   end?: [number, number]
 ): RoadRouteDetail {
+  const lastFetchedRef = useRef<{ start: [number, number]; end: [number, number] } | null>(null);
   const [detail, setDetail] = useState<RoadRouteDetail>({
     coordinates: [],
     distanceMeters: 0,
@@ -167,6 +168,7 @@ export function useDetailedRoadRoute(
 
   useEffect(() => {
     if (!start || !end) {
+      lastFetchedRef.current = null;
       setDetail({
         coordinates: [],
         distanceMeters: 0,
@@ -179,6 +181,18 @@ export function useDetailedRoadRoute(
       });
       return;
     }
+
+    // Debounce jarak 25 meter agar jitter GPS tidak memicu request OSRM berulang
+    const prev = lastFetchedRef.current;
+    if (
+      prev &&
+      prev.end[0] === end[0] &&
+      prev.end[1] === end[1] &&
+      haversineDistance(prev.start, start) < 25
+    ) {
+      return;
+    }
+    lastFetchedRef.current = { start, end };
 
     let isMounted = true;
     setDetail((prev) => ({ ...prev, isLoading: true, error: null }));

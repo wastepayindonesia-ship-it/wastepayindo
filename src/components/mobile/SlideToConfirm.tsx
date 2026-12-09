@@ -66,6 +66,21 @@ export default function SlideToConfirm({
     setDragX(newX);
   };
 
+  const triggerConfirmAction = async () => {
+    setDragX(maxDragRef.current);
+    setIsConfirmed(true);
+    setLoading(true);
+    vibrate("success");
+    try {
+      await onConfirm();
+    } catch {
+      setDragX(0);
+      setIsConfirmed(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleTouchEnd = async () => {
     if (!isDragging || disabled || isConfirmed || loading) return;
     setIsDragging(false);
@@ -73,22 +88,19 @@ export default function SlideToConfirm({
     // Threshold konfirmasi: 80% dari batas maksimal geser
     const threshold = maxDragRef.current * 0.8;
     if (dragX >= threshold && maxDragRef.current > 0) {
-      setDragX(maxDragRef.current);
-      setIsConfirmed(true);
-      setLoading(true);
-      vibrate("success");
-      try {
-        await onConfirm();
-      } catch {
-        // Jika gagal, kembalikan posisi slider
-        setDragX(0);
-        setIsConfirmed(false);
-      } finally {
-        setLoading(false);
-      }
+      await triggerConfirmAction();
     } else {
       // Batal / snap back
       setDragX(0);
+    }
+  };
+
+  const handleKeyDown = async (e: React.KeyboardEvent) => {
+    if (disabled || isConfirmed || loading) return;
+    if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") {
+      e.preventDefault();
+      updateMaxDrag();
+      await triggerConfirmAction();
     }
   };
 
@@ -202,11 +214,19 @@ export default function SlideToConfirm({
 
         {/* Draggable Thumb */}
         <div
+          role="slider"
+          tabIndex={disabled || loading ? -1 : 0}
+          aria-label={`${text} (tekan Enter atau geser ke kanan)`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progressPercent)}
+          aria-disabled={disabled || loading}
+          onKeyDown={handleKeyDown}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onMouseDown={handleMouseDown}
-          className={`relative z-10 w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl shadow-lg transition-transform active:scale-95 touch-none select-none ${
+          className={`relative z-10 w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl shadow-lg transition-transform active:scale-95 touch-none select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
             theme.thumbBg
           } ${isDragging ? "transition-none" : "transition-transform duration-250 ease-out"}`}
           style={{

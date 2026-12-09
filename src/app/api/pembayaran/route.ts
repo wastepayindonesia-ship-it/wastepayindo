@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { recordCommissionLedgerTx } from "@/lib/commission";
 import { hitungRincian, labelMetodePembayaran } from "@/lib/invoice";
 import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
@@ -55,10 +56,13 @@ export async function POST(request: Request) {
         pelanggan: {
           select: {
             id: true,
+            tenantId: true,
             nama: true,
             noTelepon: true,
             kodePelanggan: true,
             kelurahanId: true,
+            sumberAkuisisi: true,
+            komisiRate: true,
           },
         },
       },
@@ -116,6 +120,7 @@ export async function POST(request: Request) {
         data: {
           tagihanId: parseInt(tagihanId),
           pelangganId: parseInt(pelangganId),
+          tenantId: tagihan.tenantId ?? tagihan.pelanggan.tenantId ?? session?.tenantId ?? null,
           jumlah: nominal,
           metode,
           buktiBayar: savedBuktiBayar || null,
@@ -133,6 +138,19 @@ export async function POST(request: Request) {
         });
         if (updateResult.count === 0) {
           throw new Error("Tagihan sudah lunas atau dibatalkan");
+        }
+        const effectiveTenantId =
+          tagihan.tenantId ?? tagihan.pelanggan.tenantId ?? session?.tenantId ?? null;
+        if (effectiveTenantId) {
+          await recordCommissionLedgerTx(tx, {
+            tenantId: effectiveTenantId,
+            pembayaranId: created.id,
+            tarif: tagihan.jumlah,
+            sumberAkuisisi: tagihan.pelanggan.sumberAkuisisi,
+            komisiRateOverride: tagihan.pelanggan.komisiRate,
+            isOnlinePoolPayment: false,
+            metodeLabel: metode,
+          });
         }
       }
 

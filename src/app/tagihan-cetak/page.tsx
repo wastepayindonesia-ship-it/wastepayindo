@@ -1,7 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import {
   getTagihanMassal,
@@ -39,8 +38,7 @@ export default async function TagihanCetakPage({
 }: {
   searchParams: Promise<{ bulan?: string; tahun?: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { session, host, tenantScope } = await requirePageTenantRole("petugas");
 
   const sp = await searchParams;
   const now = new Date();
@@ -50,7 +48,7 @@ export default async function TagihanCetakPage({
   );
   const tahun = parseInt(sp.tahun || String(now.getFullYear())) || now.getFullYear();
 
-  let tagihan = await getTagihanMassal(bulan, tahun);
+  let tagihan = await getTagihanMassal(bulan, tahun, tenantScope);
   const pajakRate = await getPajakDaerahRate();
 
   // Scope kelurahan untuk petugas
@@ -63,13 +61,12 @@ export default async function TagihanCetakPage({
     }
   }
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
   const periode = `${BULAN_INDO[bulan - 1]} ${tahun}`;
 
   const h = await headers();
-  const host = h.get("x-forwarded-host") || h.get("host") || "localhost:3000";
   const proto = h.get("x-forwarded-proto") || "http";
-  const baseUrl = `${proto}://${host}`;
+  const baseUrl = `${proto}://${host || "localhost:3000"}`;
 
   return (
     <div className="tc-page-bg">
@@ -120,10 +117,10 @@ export default async function TagihanCetakPage({
                 {/* Kepala Surat */}
                 <div className="tc-head">
                   <div className="tc-brand">
-                    <div className="tc-logo-box">UPS</div>
+                    <div className="tc-logo-box">{perusahaan.nama.slice(0, 3).toUpperCase()}</div>
                     <div className="tc-company">
                       <div className="tc-brand-title">
-                        HERU<span className="text-emerald-700">.</span>
+                        {perusahaan.nama}<span className="text-emerald-700">.</span>
                         <span className="tc-brand-unit">PENGELOLAAN SAMPAH</span>
                       </div>
                       <p className="tc-company-addr">{perusahaan.alamat} · WA: {perusahaan.whatsapp}</p>
@@ -239,7 +236,7 @@ export default async function TagihanCetakPage({
                       </>
                     )}
                     <div className="tc-small-note">
-                      Dokumen retribusi resmi UPS HERU Kota Depok #{idx + 1}
+                      Dokumen retribusi resmi {perusahaan.nama} #{idx + 1}
                     </div>
                   </div>
 
@@ -253,7 +250,7 @@ export default async function TagihanCetakPage({
                   <div className="tc-terima">
                     <span>Petugas / Kasir,</span>
                     <div className="tc-sign-space" />
-                    <span className="tc-sign-name">( UPS HERU DEPOK )</span>
+                    <span className="tc-sign-name">( {perusahaan.nama.toUpperCase()} )</span>
                   </div>
                 </div>
               </div>

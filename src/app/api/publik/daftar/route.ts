@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { generateKodePelanggan } from "@/lib/kode-pelanggan";
+import { generateNoInvoice } from "@/lib/invoice";
 import {
   adminPhone,
   kirimNotifikasi,
@@ -16,6 +17,8 @@ import { formatRtRw, normalisasiTelepon, teleponValid } from "@/lib/daftar";
 import { tetapkanJadwalDanPetugasPelanggan } from "@/lib/penugasan-jadwal";
 import { persistBase64Image } from "@/lib/server/media-storage";
 import { getTenantFromRequest, buildTenantFilter } from "@/lib/tenant";
+import { resolvePelangganAttribution } from "@/lib/commission";
+import { pickBestMitraForDepokKecamatan } from "@/lib/depok-kecamatan";
 
 export const dynamic = "force-dynamic";
 
@@ -86,13 +89,12 @@ async function cariLokasi(opts: {
  */
 export async function POST(request: Request) {
   const tenantCtx = await getTenantFromRequest(request);
-  if (!tenantCtx.isValid || tenantCtx.isCore) {
+  if (!tenantCtx.isValid) {
     return NextResponse.json(
-      { error: "Pendaftaran pelanggan hanya tersedia pada portal mitra operasional." },
+      { error: "Portal pendaftaran tidak valid." },
       { status: 403 }
     );
   }
-  const activeTenantId = tenantCtx.tenant.id;
 
   // Rate limit per IP: cegah spam formulir publik
   const ip =
@@ -114,6 +116,35 @@ export async function POST(request: Request) {
     // Honeypot — bot mengisi field tersembunyi; pura-pura sukses tanpa menyimpan
     if (body.website && String(body.website).trim().length > 0) {
       return NextResponse.json({ ok: true, kodePelanggan: "", namaPelanggan: "" });
+    }
+
+    let activeTenantId = tenantCtx.tenant.id;
+    let isPilotTenant = tenantCtx.isPilot;
+    let defaultAcquisitionSource: "WASTEPAY" | "MITRA" =
+      String(body.sumberAkuisisi || "").toUpperCase() === "WASTEPAY" ? "WASTEPAY" : "MITRA";
+
+    if (tenantCtx.isCore) {
+      const kecReq = String(body.kecamatan ?? "").trim();
+      const kelReq = String(body.kelurahan ?? "").trim();
+      if (!kecReq) {
+        return NextResponse.json(
+          { error: "Pendaftaran pelanggan pada portal pusat wajib memilih kecamatan Depok aktif." },
+          { status: 403 }
+        );
+      }
+      const routedMitra = await pickBestMitraForDepokKecamatan({
+        kecamatan: kecReq,
+        kelurahan: kelReq,
+      });
+      if (!routedMitra) {
+        return NextResponse.json(
+          { error: `Belum ada mitra aktif di Kecamatan ${kecReq}. Silakan hubungi tim WastePay untuk pembukaan rute.` },
+          { status: 403 }
+        );
+      }
+      activeTenantId = routedMitra.tenantId;
+      isPilotTenant = activeTenantId === "tenant-pilot-upsheru";
+      defaultAcquisitionSource = "WASTEPAY"; // Pelanggan yang datang dari portal WastePay -> komisi 10%
     }
 
     const nama = String(body.nama ?? "").trim();
@@ -185,7 +216,7 @@ export async function POST(request: Request) {
     }
     const jadwalHari = typeof body.jadwalHari === "string" && body.jadwalHari.trim() ? body.jadwalHari.trim() : null;
 
-    const tenantScope = buildTenantFilter(activeTenantId, tenantCtx.isPilot);
+    const tenantScope = buildTenantFilter(activeTenantId, isPilotTenant);
 
     if (!zonaId && ruteId) {
       const r = await prisma.rute.findFirst({
@@ -202,7 +233,7 @@ export async function POST(request: Request) {
       kelurahan,
       kecamatan,
       tenantId: activeTenantId,
-      isPilot: tenantCtx.isPilot,
+      isPilot: isPilotTenant,
     });
 
     // Kelurahan wajib cocok — kode pelanggan berbasis kelurahan ({kodeKelurahan}-{token})
@@ -389,6 +420,12 @@ export async function POST(request: Request) {
         },
       });
     } else {
+      const attribution = await resolvePelangganAttribution({
+        requestedSource: defaultAcquisitionSource,
+        noTelepon,
+        tenantId: activeTenantId,
+      });
+
       try {
         pelanggan = await prisma.pelanggan.create({
           data: {
@@ -398,6 +435,8 @@ export async function POST(request: Request) {
             alamat,
             rtRw: rtRw || null,
             kodePelanggan,
+            sumberAkuisisi: attribution.sumberAkuisisi,
+            komisiRate: attribution.komisiRate,
             fotoRumah: savedFotoRumah || null,
             patokanLokasi: patokanLokasi || null,
             penanggungjawab: penanggungjawab || null,
@@ -508,10 +547,57 @@ export async function POST(request: Request) {
       console.error("[Pendaftaran] Gagal kirim WA ke owner/admin:", err);
     }
 
+    // Auto-terbitkan tagihan perdana (bayar dulu baru angkut) agar warga bisa langsung checkout QRIS/transfer
+    let firstInvoiceNo: string | null = null;
+    const isMandiri = body.skemaBayar !== "kolektif_anggota";
+    if (!isPelangganLama && isMandiri && typeof (prisma as any).tagihan?.create === "function") {
+      try {
+        let nominalPerdana = customTarif ?? paketHarga ?? 0;
+        if (!nominalPerdana && typeof prisma.kategoriTarif?.findFirst === "function") {
+          const kt = await prisma.kategoriTarif.findFirst({
+            where: { ...tenantScope, kategori },
+            select: { tarif: true },
+          });
+          nominalPerdana = kt?.tarif ?? 0;
+        }
+        if (nominalPerdana > 0) {
+          const now = new Date();
+          const bulan = now.getMonth() + 1;
+          const tahun = now.getFullYear();
+          const existingInv = await (prisma as any).tagihan.findFirst?.({
+            where: { pelangganId: pelanggan.id, bulan, tahun },
+            select: { noInvoice: true },
+          });
+          if (existingInv?.noInvoice) {
+            firstInvoiceNo = existingInv.noInvoice;
+          } else {
+            const noInvoice = generateNoInvoice(pelanggan.kodePelanggan, bulan, tahun);
+            await (prisma as any).tagihan.create({
+              data: {
+                pelangganId: pelanggan.id,
+                bulan,
+                tahun,
+                jumlah: nominalPerdana,
+                status: "belum_bayar",
+                jatuhTempo: new Date(now.getTime() + 3 * 86_400_000),
+                keterangan: `Tagihan perdana pendaftaran online (${bulan}/${tahun})`,
+                noInvoice,
+                tenantId: activeTenantId,
+              },
+            });
+            firstInvoiceNo = noInvoice;
+          }
+        }
+      } catch (invErr) {
+        console.warn("[Pendaftaran] Lewati auto-tagihan perdana:", invErr);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       kodePelanggan: pelanggan.kodePelanggan,
       namaPelanggan: pelanggan.nama,
+      noInvoice: firstInvoiceNo,
     });
   } catch {
     return NextResponse.json(

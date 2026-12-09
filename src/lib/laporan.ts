@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { withTenantWhere, type TenantScope } from "./tenant";
 import {
   isCashPickupMethod,
   resolveEffectiveAmount,
@@ -52,7 +53,11 @@ export interface CashAccrualBridge {
  * Modul laporan eksekutif & audit — agregasi keuangan, arus kas, piutang, dan unit economics (server-only).
  * Dipakai bersama oleh halaman admin (/laporan), halaman cetak (/laporan-cetak), dan ekspor (/api/laporan/export).
  */
-export async function getLaporan(bulanIni: number, tahunIni: number) {
+export async function getLaporan(
+  bulanIni: number,
+  tahunIni: number,
+  tenantScope?: TenantScope
+) {
   // Asia/Jakarta has no DST: midnight WIB is 17:00 UTC on the previous day.
   const awalBulan = new Date(Date.UTC(tahunIni, bulanIni - 1, 1, -7));
   const akhirBulan = new Date(Date.UTC(tahunIni, bulanIni, 1, -7));
@@ -77,10 +82,13 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
   ] = await Promise.all([
     // 1. Semua pembayaran terverifikasi kas riil bulan ini
     prisma.pembayaran.findMany({
-      where: {
-        status: "terverifikasi",
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-      },
+      where: withTenantWhere(
+        {
+          status: "terverifikasi",
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+        },
+        tenantScope
+      ),
       include: {
         pelanggan: {
           select: {
@@ -109,34 +117,46 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     // 2. Pemasukan per metode
     prisma.pembayaran.groupBy({
       by: ["metode"],
-      where: {
-        status: "terverifikasi",
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-      },
+      where: withTenantWhere(
+        {
+          status: "terverifikasi",
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+        },
+        tenantScope
+      ),
       _sum: { jumlah: true },
     }),
 
     // 3. Pengeluaran kas riil bulan ini
     prisma.pengeluaran.findMany({
-      where: {
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-      },
+      where: withTenantWhere(
+        {
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+        },
+        tenantScope
+      ),
       orderBy: { tanggal: "desc" },
     }),
 
     // 4. Tagihan yang diterbitkan untuk periode berjalan
     prisma.tagihan.findMany({
-      where: { bulan: bulanIni, tahun: tahunIni, deletedAt: null, status: { not: "dibatalkan" } },
+      where: withTenantWhere(
+        { bulan: bulanIni, tahun: tahunIni, deletedAt: null, status: { not: "dibatalkan" } },
+        tenantScope
+      ),
       select: { id: true, jumlah: true, denda: true, status: true, tanggalLunas: true },
     }),
 
     // 5. Volume dan tonase sampah bulan ini
     prisma.pengangkutan.aggregate({
-      where: {
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-        status: "diambil",
-        deletedAt: null,
-      },
+      where: withTenantWhere(
+        {
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+          status: "diambil",
+          deletedAt: null,
+        },
+        tenantScope
+      ),
       _sum: { volume: true, berat: true },
       _count: true,
     }),
@@ -144,12 +164,15 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     // 6. Sampah per jenis
     prisma.pengangkutan.groupBy({
       by: ["jenisSampah"],
-      where: {
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-        status: "diambil",
-        jenisSampah: { not: null },
-        deletedAt: null,
-      },
+      where: withTenantWhere(
+        {
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+          status: "diambil",
+          jenisSampah: { not: null },
+          deletedAt: null,
+        },
+        tenantScope
+      ),
       _sum: { volume: true, berat: true },
       _count: true,
     }),
@@ -157,42 +180,54 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     // 7. Sampah per TPA
     prisma.pengangkutan.groupBy({
       by: ["tpaId"],
-      where: {
-        tanggal: { gte: awalBulan, lt: akhirBulan },
-        status: "diambil",
-        tpaId: { not: null },
-        deletedAt: null,
-      },
+      where: withTenantWhere(
+        {
+          tanggal: { gte: awalBulan, lt: akhirBulan },
+          status: "diambil",
+          tpaId: { not: null },
+          deletedAt: null,
+        },
+        tenantScope
+      ),
       _sum: { volume: true, berat: true },
       _count: true,
     }),
 
     // 8. Jumlah pelanggan
-    prisma.pelanggan.count({ where: { status: "aktif", deletedAt: null } }),
-    prisma.pelanggan.count({ where: { deletedAt: null } }),
+    prisma.pelanggan.count({ where: withTenantWhere({ status: "aktif", deletedAt: null }, tenantScope) }),
+    prisma.pelanggan.count({ where: withTenantWhere({ deletedAt: null }, tenantScope) }),
     prisma.pelanggan.count({
-      where: {
-        createdAt: { gte: awalBulan, lt: akhirBulan },
-        deletedAt: null,
-      },
+      where: withTenantWhere(
+        {
+          createdAt: { gte: awalBulan, lt: akhirBulan },
+          deletedAt: null,
+        },
+        tenantScope
+      ),
     }),
     prisma.liburSementara.count({
-      where: {
-        tanggalMulai: { lt: akhirBulan },
-        tanggalSelesai: { gte: awalBulan },
-      },
+      where: withTenantWhere(
+        {
+          tanggalMulai: { lt: akhirBulan },
+          tanggalSelesai: { gte: awalBulan },
+        },
+        tenantScope
+      ),
     }),
 
     // 9. SELURUH Piutang Tertunggak (Tanpa LIMIT 50 agar akurat secara audit)
     prisma.tagihan.findMany({
-      where: {
-        status: { in: ["belum_bayar", "tunggakan"] },
-        deletedAt: null,
-        OR: [
-          { tahun: { lt: tahunIni } },
-          { tahun: tahunIni, bulan: { lt: bulanIni } },
-        ],
-      },
+      where: withTenantWhere(
+        {
+          status: { in: ["belum_bayar", "tunggakan"] },
+          deletedAt: null,
+          OR: [
+            { tahun: { lt: tahunIni } },
+            { tahun: tahunIni, bulan: { lt: bulanIni } },
+          ],
+        },
+        tenantScope
+      ),
       include: {
         pelanggan: {
           select: {
@@ -211,29 +246,32 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
     // 10. Rekapitulasi Referral Pelanggan
     prisma.pelanggan.groupBy({
       by: ["referal"],
-      where: { referal: { not: null }, deletedAt: null },
+      where: withTenantWhere({ referal: { not: null }, deletedAt: null }, tenantScope),
       _count: true,
     }),
 
     // 10b. Pendapatan Pickup Insidental Lunas Bulan Ini
     prisma.pesananPickup?.findMany
       ? prisma.pesananPickup.findMany({
-          where: {
-            status: { not: "dibatalkan" },
-            statusBayar: "lunas",
-            OR: [
-              { verifiedPaymentAt: { gte: awalBulan, lt: akhirBulan } },
-              {
-                verifiedPaymentAt: null,
-                selesaiAt: { gte: awalBulan, lt: akhirBulan },
-              },
-              {
-                verifiedPaymentAt: null,
-                selesaiAt: null,
-                updatedAt: { gte: awalBulan, lt: akhirBulan },
-              },
-            ],
-          },
+          where: withTenantWhere(
+            {
+              status: { not: "dibatalkan" },
+              statusBayar: "lunas",
+              OR: [
+                { verifiedPaymentAt: { gte: awalBulan, lt: akhirBulan } },
+                {
+                  verifiedPaymentAt: null,
+                  selesaiAt: { gte: awalBulan, lt: akhirBulan },
+                },
+                {
+                  verifiedPaymentAt: null,
+                  selesaiAt: null,
+                  updatedAt: { gte: awalBulan, lt: akhirBulan },
+                },
+              ],
+            },
+            tenantScope
+          ),
           select: {
             id: true,
             estimasiBiaya: true,
@@ -250,7 +288,7 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
   const tpaIds = sampahByTpa.map((s) => s.tpaId).filter(Boolean) as number[];
   const tpaList = tpaIds.length > 0
     ? await prisma.tpa.findMany({
-        where: { id: { in: tpaIds } },
+        where: withTenantWhere({ id: { in: tpaIds } }, tenantScope),
         select: { id: true, nama: true },
       })
     : [];
@@ -259,11 +297,14 @@ export async function getLaporan(bulanIni: number, tahunIni: number) {
   const tagihanBulanIniIds = tagihanBulanIniRaw.map((t) => t.id);
   const tagihanDibayarDiMuka = tagihanBulanIniIds.length > 0
     ? await prisma.pembayaran.findMany({
-        where: {
-          tagihanId: { in: tagihanBulanIniIds },
-          status: "terverifikasi",
-          tanggal: { lt: awalBulan },
-        },
+        where: withTenantWhere(
+          {
+            tagihanId: { in: tagihanBulanIniIds },
+            status: "terverifikasi",
+            tanggal: { lt: awalBulan },
+          },
+          tenantScope
+        ),
         include: {
           pelanggan: { select: { id: true, nama: true, noTelepon: true, kodePelanggan: true } },
           tagihan: { select: { id: true, bulan: true, tahun: true, jumlah: true, denda: true } },

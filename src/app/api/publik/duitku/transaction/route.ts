@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
-import { createPayment, isDuitkuEnabled, truncateRaw } from "@/lib/duitku";
+import { createPayment, duitkuCallbackUrl, duitkuReturnUrl, truncateRaw } from "@/lib/duitku";
+import { resolveTenantPaymentSettings } from "@/lib/duitku-tenant";
 import { hitungRincian } from "@/lib/invoice";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { getTenantFromRequest, buildTenantFilter } from "@/lib/tenant";
@@ -30,8 +31,9 @@ export async function POST(request: Request) {
       );
     }
     const tenantFilter = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
+    const paymentSettings = await resolveTenantPaymentSettings(tenantCtx.tenant);
 
-    if (!isDuitkuEnabled()) {
+    if (!paymentSettings.duitkuAktif) {
       return NextResponse.json(
         { error: "Pembayaran online belum diaktifkan. Hubungi pengelola." },
         { status: 503 }
@@ -156,14 +158,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // Total yang ditagih = jumlah + PPN 11% + denda — sama dengan yang tampil di invoice
-    // (lihat hitungRincian di src/lib/invoice.ts)
+    // Total yang ditagih = jumlah + PPN + denda — sinkron dengan invoice & TenantPaymentConfig
     const totalTagihan = hitungRincian(tagihan.jumlah, tagihan.denda).total;
 
-    // Biaya layanan sistem web Rp 1.500 untuk operasional portal digital & notifikasi realtime
     const metodeUpper = String(paymentMethod).trim().toUpperCase();
     const isQris = metodeUpper === "QR" || metodeUpper === "SQ" || metodeUpper === "SP";
-    const biayaAdmin = isQris ? 1500 : 0;
+    const biayaAdmin = isQris ? paymentSettings.qrisAdminFee : 0;
     const total = totalTagihan + biayaAdmin;
 
     // Reuse transaksi pending yang masih aktif jika metode pembayarannya sama & dibuat dalam 30 menit (kecuali diminta cetak baru: forceNew === true)
@@ -205,21 +205,28 @@ export async function POST(request: Request) {
           reused: true,
           qrString: existingQrString,
           vaNumber: existingVaNumber,
+          biayaAdmin,
+          totalBayar: existing.duitkuTransaction.amount ?? total,
         });
       }
     }
 
     // OrderId acak (tidak dapat ditebak/enumerasi) — hindari IDOR via endpoint status publik
     const orderId = `DW-${crypto.randomBytes(8).toString("hex").toUpperCase()}`;
-    
+    const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || undefined;
+
     // Panggil API Duitku di luar transaksi DB agar tidak menahan connection pool/timeout
     const dt = await createPayment({
       orderId,
       amount: total,
       paymentMethod: metodeUpper,
-      productDetails: `Iuran sampah ${BULAN[tagihan.bulan - 1]} ${tagihan.tahun} — ${pelanggan.nama}${biayaAdmin ? ` (termasuk biaya layanan sistem web Rp ${biayaAdmin.toLocaleString("id-ID")})` : ""}`,
+      productDetails: `Iuran sampah ${BULAN[tagihan.bulan - 1]} ${tagihan.tahun} — ${pelanggan.nama}${biayaAdmin ? ` (termasuk biaya layanan sistem Rp ${biayaAdmin.toLocaleString("id-ID")})` : ""}`,
       customerVaName: pelanggan.nama,
       phoneNumber: pelanggan.noTelepon || undefined,
+      callbackUrl: duitkuCallbackUrl(host),
+      returnUrl: duitkuReturnUrl(host),
+      merchantCodeOverride: paymentSettings.gatewayCreds?.merchantCode,
+      apiKeyOverride: paymentSettings.gatewayCreds?.apiKey,
     });
 
     // Simpan pembayaran pending & detail transaksi Duitku secara atomik
@@ -271,6 +278,8 @@ export async function POST(request: Request) {
         paymentUrl: dt.paymentUrl || "",
         qrString: dt.qrString || null,
         vaNumber: dt.vaNumber || null,
+        biayaAdmin,
+        totalBayar: total,
       };
     });
 

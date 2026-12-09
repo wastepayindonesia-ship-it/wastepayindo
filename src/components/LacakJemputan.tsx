@@ -139,6 +139,18 @@ export default function LacakJemputan() {
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const qKode = sp.get("kode")?.trim().toUpperCase();
+    if (qKode) {
+      setKode(qKode);
+      kodeRef.current = qKode;
+      setLoading(true);
+      fetchLacak(qKode);
+    }
+  }, [fetchLacak]);
+
   function mulaiLacak(e?: React.FormEvent) {
     e?.preventDefault();
     const k = kode.trim().toUpperCase();
@@ -152,12 +164,15 @@ export default function LacakJemputan() {
     fetchLacak(k);
   }
 
-  // Polling posisi armada tiap 15 detik selama melacak.
+  // Polling posisi armada tiap 15 detik selama melacak (hanya saat tab aktif).
   useEffect(() => {
     if (!data) return;
     const selesai = data.statusPengangkutan === "diambil" || data.statusPengangkutan === "tidak_diangkut";
     if (selesai) return;
-    const id = setInterval(() => fetchLacak(kodeRef.current), 15000);
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      fetchLacak(kodeRef.current);
+    }, 15000);
     return () => clearInterval(id);
   }, [data, fetchLacak]);
 
@@ -200,6 +215,7 @@ export default function LacakJemputan() {
             type="text"
             value={kode}
             onChange={(e) => setKode(e.target.value)}
+            aria-label="Masukkan nomor WhatsApp atau kode pelanggan"
             placeholder="Masukkan No. WhatsApp / Kode Pelanggan"
             className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-3 text-xs sm:text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:font-normal placeholder:text-slate-400"
             autoComplete="off"

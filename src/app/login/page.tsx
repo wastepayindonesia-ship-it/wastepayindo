@@ -6,28 +6,45 @@ import Link from "next/link";
 import { Truck, LogIn, Smartphone, ShieldCheck, Loader2, Database, Sparkles, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { NativeGuardedLink } from "@/components/mobile/LandingApkBanner";
 import ThemeToggle from "@/components/ThemeToggle";
+import { getBrandConfig } from "@/lib/brand";
+import { resolveTenantByHost } from "@/lib/tenant/config";
+import { isCoreHostname } from "@/lib/tenant/url-helper";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [isCore, setIsCore] = useState(false);
+  const defaultBrand = getBrandConfig();
+  const [brandName, setBrandName] = useState(defaultBrand.name);
+  const [brandLogo, setBrandLogo] = useState(defaultBrand.logoUrl);
+  const [brandWhatsapp, setBrandWhatsapp] = useState(defaultBrand.whatsapp);
   const router = useRouter();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const p = new URLSearchParams(window.location.search);
       const portalParam = p.get("portal")?.toLowerCase();
-      if (portalParam === "core" || portalParam === "o2w" || portalParam === "hero") {
+      if (portalParam === "core" || portalParam === "bersihin" || portalParam === "o2w" || portalParam === "hero") {
         setIsCore(true);
       } else if (portalParam === "tenant" || portalParam === "upsheru" || portalParam === "mitra") {
         setIsCore(false);
       } else {
         const h = window.location.hostname.toLowerCase();
-        setIsCore(h.includes("o2whero.com") || h.startsWith("o2w-") || h.includes("core."));
+        const core = isCoreHostname(h);
+        setIsCore(core);
+        if (!core) {
+          const resolved = resolveTenantByHost(h);
+          if (resolved.isValid) {
+            setBrandName(resolved.tenant.branding?.namaMitra || resolved.tenant.namaMitra || defaultBrand.name);
+            setBrandLogo(resolved.tenant.branding?.logoUrl || defaultBrand.logoUrl);
+            if (resolved.tenant.branding?.whatsappKontak) {
+              setBrandWhatsapp(resolved.tenant.branding.whatsappKontak);
+            }
+          }
+        }
       }
 
       const err = p.get("error");
@@ -79,7 +96,7 @@ export default function LoginPage() {
         }
         
         const params = new URLSearchParams(window.location.search);
-        const next = params.get("next");
+        const next = params.get("next") || params.get("redirect");
         const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
         
         // Arahkan ke /tenants hanya jika login di domain Core SaaS (o2whero.com).
@@ -107,20 +124,28 @@ export default function LoginPage() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex flex-col items-center mb-8">
           <div
-            className={`w-12 h-12 text-white rounded-xl flex items-center justify-center mb-4 shadow-sm transition-all ${
+            className={`w-12 h-12 text-white rounded-xl flex items-center justify-center mb-4 shadow-sm transition-all overflow-hidden ${
               isCore
                 ? "bg-gradient-to-tr from-sky-600 to-teal-500 shadow-sky-600/20 font-black text-lg"
+                : defaultBrand.isCustomBrand
+                ? "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-1"
                 : "bg-emerald-700 shadow-emerald-700/20"
             }`}
           >
-            {isCore ? "O2W" : <Truck strokeWidth={2.5} className="w-6 h-6" />}
+            {isCore ? (
+              "B"
+            ) : defaultBrand.isCustomBrand && brandLogo ? (
+              <img src={brandLogo} alt={brandName} className="w-full h-full object-contain rounded-lg" />
+            ) : (
+              <Truck strokeWidth={2.5} className="w-6 h-6" />
+            )}
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100 transition-colors">
-            {isCore ? "O2W HERO Platform" : "UPS HERU Portal"}
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100 transition-colors text-center">
+            {isCore ? "Bersihin Platform" : `${brandName} Portal`}
           </h1>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 transition-colors">
             {isCore
-              ? "SaaS Management & Multi-Tenant Core Hub"
+              ? "SaaS Management & Multi-Tenant Control Tower"
               : "Sistem Informasi Pengelolaan & Retribusi"}
           </p>
         </div>
@@ -154,7 +179,13 @@ export default function LoginPage() {
                     ? "focus:ring-2 focus:ring-sky-600/20 focus:border-sky-600"
                     : "focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                 }`}
-                placeholder={isCore ? "admin@upsheru.com" : "petugas@upsheru.com atau 0812xxxx"}
+                placeholder={
+                  isCore
+                    ? `admin@${defaultBrand.isCustomBrand ? "wastepayindonesia.com" : "upsheru.com"}`
+                    : defaultBrand.isCustomBrand
+                    ? "admin@wastepayindo.com atau 0812xxxx"
+                    : "petugas@upsheru.com atau 0812xxxx"
+                }
               />
             </div>
 
@@ -190,17 +221,11 @@ export default function LoginPage() {
             </div>
 
             <div className="flex items-center justify-between text-xs sm:text-sm">
-              <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600 dark:text-zinc-400">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-zinc-700 text-emerald-700 focus:ring-emerald-500 w-4 h-4"
-                />
-                <span>Ingat Saya</span>
-              </label>
+              <span className="text-slate-500 dark:text-zinc-400">
+                Sesi login tersimpan otomatis 7 hari
+              </span>
               <a
-                href="https://wa.me/6281400782617?text=Halo%20Admin%20UPS%20HERU,%20saya%20butuh%20bantuan%20reset%20kata%20sandi%20akun."
+                href={`https://wa.me/${brandWhatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617"}?text=${encodeURIComponent(`Halo Admin ${brandName}, saya butuh bantuan reset kata sandi akun.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"

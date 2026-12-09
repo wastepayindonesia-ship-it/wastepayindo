@@ -24,6 +24,14 @@ export async function GET(request: Request) {
 
   const [wilayahRows, paketRows, kategoriTarif, zonas, petugas, rute, koordinatorRows] = await Promise.all([
     prisma.kelurahan.findMany({
+      where: {
+        OR: [
+          { wilayah: { some: tenantScope } },
+          { zona: { some: { ...tenantScope, deletedAt: null } } },
+          { rute: { some: tenantScope } },
+          { pelanggan: { some: tenantScope } },
+        ],
+      },
       select: { nama: true, kecamatan: true },
       orderBy: [{ kecamatan: "asc" }, { nama: "asc" }],
     }),

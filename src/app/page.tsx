@@ -34,6 +34,7 @@ import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import { getLayananImages } from "@/lib/layanan-images";
 import { headers } from "next/headers";
 import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { getBrandConfig } from "@/lib/brand";
 import O2WHeroCorePortal from "@/components/core/O2WHeroCorePortal";
 
 export const dynamic = "force-dynamic";
@@ -44,47 +45,42 @@ export async function generateMetadata(): Promise<Metadata> {
   const tenantCtx = resolveTenantByHost(host);
 
   if (tenantCtx.isCore) {
+    const coreOrigin = tenantCtx.baseUrl || "https://wastepayindo.vercel.app";
     return {
-      title: "O2W HERO — Software Pengelolaan Sampah, Retribusi QRIS & Logistik TPS3R #1 Indonesia",
+      title: "WastePay — Platform Pengelolaan Sampah & Retribusi Digital Kota Depok",
       description:
-        "Platform SaaS all-in-one pengelolaan sampah, retribusi iuran QRIS otomatis, pelacakan armada supir GPS, dan tabungan sampah digital untuk TPS3R, Bank Sampah, dan Kelurahan di seluruh Indonesia. Terbukti nyata di UPS HERU.",
+        "Satu platform terpadu WastePay untuk pengelolaan sampah, kemitraan jasa angkut per kecamatan Kota Depok (Rp 0/bulan), penagihan QRIS otomatis, dan pelacakan armada GPS.",
       keywords: [
-        "O2W HERO",
-        "Software Pengelolaan Sampah",
+        "WastePay",
+        "WastePay Depok",
+        "Jasa Angkut Sampah Depok",
         "Aplikasi TPS 3R",
-        "SaaS Bank Sampah Indonesia",
-        "Sistem Retribusi Sampah QRIS",
-        "Aplikasi Supir Sampah GPS",
-        "Tagihan Iuran Sampah WhatsApp",
-        "Ekonomi Sirkular",
-        "UPS HERU Depok",
-        "Aplikasi Iuran Sampah RT RW",
-        "Kemitraan TPS3R All-in-One",
-        "Bagi Hasil Pengelolaan Sampah",
+        "Retribusi Sampah QRIS",
+        "Kemitraan Angkut Sampah Depok",
       ],
       alternates: {
-        canonical: "https://o2whero.com",
+        canonical: coreOrigin,
       },
       openGraph: {
-        title: "O2W HERO — Software Pengelolaan Sampah & Retribusi TPS3R Terintegrasi",
+        title: "WastePay — Platform Kemitraan & Retribusi Sampah Kota Depok",
         description:
-          "Otomatiskan TPS3R & Bank Sampah Anda. Tagihan iuran otomatis via WhatsApp QRIS, supir armada navigasi GPS, dan tabungan sampah digital. Naikkan penerimaan kas iuran hingga 300%.",
-        url: "https://o2whero.com",
-        siteName: "O2W HERO",
+          "Gabung mitra resmi WastePay Kota Depok (Rp 0/bulan). Tagihan otomatis via WhatsApp QRIS, rute armada GPS, dan pembagian komisi transparan.",
+        url: coreOrigin,
+        siteName: "WastePay",
         locale: "id_ID",
         type: "website",
         images: [
           {
-            url: "https://o2whero.com/og-image.png",
+            url: `${coreOrigin}/opengraph-image`,
             width: 1200,
             height: 630,
-            alt: "O2W HERO Platform Pengelolaan Sampah Terpadu",
+            alt: "WastePay Platform Pengelolaan Sampah Terpadu",
           },
         ],
       },
       twitter: {
         card: "summary_large_image",
-        title: "O2W HERO — Software Pengelolaan Sampah & Retribusi TPS3R #1",
+        title: "WastePay — Platform Kemitraan & Retribusi Sampah Kota Depok",
         description:
           "Otomatiskan tagihan iuran via WhatsApp QRIS, supir armada GPS, dan tabungan sampah digital untuk TPS3R se-Indonesia.",
       },
@@ -102,10 +98,17 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   }
 
+  const defaultBrand = getBrandConfig();
+  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || defaultBrand.name;
+  const brandCity = tenantCtx.tenant.branding?.kota || defaultBrand.city;
+
   return {
-    title: "UPS HERU - Jasa Angkut Sampah & Retribusi Digital Kota Depok",
-    description:
-      "Solusi pengelolaan sampah terpadu Kota Depok oleh UPS HERU (TPS 3R Kalibaru). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.",
+    title: defaultBrand.isCustomBrand || !tenantCtx.isPilot
+      ? `${brandName} - Pengelolaan & Retribusi Sampah Digital ${brandCity}`
+      : "UPS HERU - Jasa Angkut Sampah & Retribusi Digital Kota Depok",
+    description: defaultBrand.isCustomBrand || !tenantCtx.isPilot
+      ? `Solusi pengelolaan sampah terpadu ${brandName} (${brandCity}). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.`
+      : "Solusi pengelolaan sampah terpadu Kota Depok oleh UPS HERU (TPS 3R Kalibaru). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.",
     alternates: {
       canonical: "/",
     },
@@ -156,12 +159,28 @@ export default async function LandingPage() {
     createdAt: Date;
   };
   let pengumuman: PengumumanRingkas[] = [];
+  let tenantKelurahanTop5: Array<{ nama: string; kecamatan: string | null }> = [];
   try {
-    pengumuman = await prisma.pengumuman.findMany({
-      where: { untukWilayahId: null, ...tenantScope },
-      orderBy: [{ penting: "desc" }, { createdAt: "desc" }],
-      take: 3,
-    });
+    [pengumuman, tenantKelurahanTop5] = await Promise.all([
+      prisma.pengumuman.findMany({
+        where: { untukWilayahId: null, ...tenantScope },
+        orderBy: [{ penting: "desc" }, { createdAt: "desc" }],
+        take: 3,
+      }),
+      prisma.kelurahan.findMany({
+        where: {
+          OR: [
+            { wilayah: { some: tenantScope } },
+            { zona: { some: { ...tenantScope, deletedAt: null } } },
+            { rute: { some: tenantScope } },
+            { pelanggan: { some: tenantScope } },
+          ],
+        },
+        select: { nama: true, kecamatan: true },
+        orderBy: { nama: "asc" },
+        take: 5,
+      }),
+    ]);
   } catch {
     // ignore
   }
@@ -177,16 +196,17 @@ export default async function LandingPage() {
     // fallback to default
   }
 
-  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "UPS HERU";
-  const brandTagline = tenantCtx.tenant.branding?.tagline || "Layanan Pengangkutan Sampah & Retribusi";
-  const brandLogo = tenantCtx.tenant.branding?.logoUrl || "/ups-heru-logo.jpg";
-  const brandCity = tenantCtx.tenant.branding?.kota || "Kota Depok";
+  const defaultBrand = getBrandConfig();
+  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || defaultBrand.name;
+  const brandTagline = tenantCtx.tenant.branding?.tagline || defaultBrand.tagline;
+  const brandLogo = tenantCtx.tenant.branding?.logoUrl || defaultBrand.logoUrl;
+  const brandCity = tenantCtx.tenant.branding?.kota || defaultBrand.city;
   const brandAddress =
     tenantCtx.tenant.branding?.alamat ||
-    "Jl. Kandang Ayam, Kel. Kalibaru, Kec. Cilodong, Kota Depok, Jawa Barat 16414";
-  const rawWa = tenantCtx.tenant.branding?.whatsappKontak || "6281400782617";
-  const whatsappDigits = rawWa.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617";
-  const brandEmail = tenantCtx.tenant.branding?.emailKontak || "kontak@upsheru.com";
+    defaultBrand.address;
+  const rawWa = tenantCtx.tenant.branding?.whatsappKontak || defaultBrand.whatsapp;
+  const whatsappDigits = rawWa.replace(/\D/g, "").replace(/^0/, "62") || defaultBrand.whatsapp.replace(/\D/g, "");
+  const brandEmail = tenantCtx.tenant.branding?.emailKontak || defaultBrand.email;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans selection:bg-emerald-700 selection:text-white overflow-x-hidden w-full max-w-full transition-colors pb-20 md:pb-0">
@@ -661,17 +681,17 @@ export default async function LandingPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
               <div className="space-y-1.5 max-w-2xl">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#0d7a75] dark:text-emerald-400 block">
-                  Jangkauan Armada Depok
+                  Jangkauan Armada {brandCity}
                 </span>
                 <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">
                   Wilayah Operasional Aktif Terlayani
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600">
-                  Penjemputan rutin armada truk pickup & motor roda 3 melintasi kelurahan berikut di Kota Depok:
+                  Penjemputan rutin armada truk pickup & motor roda 3 melintasi zona layanan berikut di {brandCity}:
                 </p>
               </div>
               <a
-                href="https://wa.me/6281400782617?text=Halo%20UPS%20HERU,%20apakah%20lingkungan%20saya%20sudah%20termasuk%20wilayah%20layanan%20pengangkutan?"
+                href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent(`Halo ${brandName}, apakah lingkungan saya sudah termasuk wilayah layanan pengangkutan?`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d7a75] hover:underline shrink-0"
@@ -682,17 +702,32 @@ export default async function LandingPage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
-              {[
-                { name: "Kalibaru", days: "Sen, Rab, Jum", area: "Zona Inti TPS 3R & Poros Utama" },
-                { name: "Cilodong", days: "Sel, Kam, Sab", area: "Pemukiman Warga & Ruko Raya" },
-                { name: "Jatimulya", days: "Sen, Rab, Jum", area: "Cluster Perumahan & Perkampungan" },
-                { name: "Sukamaju", days: "Sel, Kam, Sab", area: "Poros Tole Iskandar & Sekitarnya" },
-                { name: "Kalimulya", days: "Sen, Kam, Sab", area: "Kebon Duren & Sektor Pemukiman" },
-              ].map((w, i) => (
+              {(tenantKelurahanTop5.length > 0
+                ? tenantKelurahanTop5.map((k) => ({
+                    name: `Kel. ${k.nama}`,
+                    days: "Terjadwal Rutin",
+                    area: k.kecamatan ? `Kec. ${k.kecamatan} · ${brandCity}` : brandCity,
+                  }))
+                : tenantCtx.isPilot && !defaultBrand.isCustomBrand
+                ? [
+                    { name: "Kel. Kalibaru", days: "Sen, Rab, Jum", area: "Zona Inti TPS 3R & Poros Utama" },
+                    { name: "Kel. Cilodong", days: "Sel, Kam, Sab", area: "Pemukiman Warga & Ruko Raya" },
+                    { name: "Kel. Jatimulya", days: "Sen, Rab, Jum", area: "Cluster Perumahan & Perkampungan" },
+                    { name: "Kel. Sukamaju", days: "Sel, Kam, Sab", area: "Poros Tole Iskandar & Sekitarnya" },
+                    { name: "Kel. Kalimulya", days: "Sen, Kam, Sab", area: "Kebon Duren & Sektor Pemukiman" },
+                  ]
+                : [
+                    { name: "Zona Permukiman", days: "Terjadwal Rutin", area: `Rumah Tangga · ${brandCity}` },
+                    { name: "Zona Klaster", days: "Terjadwal Rutin", area: `Perumahan & Komplek · ${brandCity}` },
+                    { name: "Zona Niaga", days: "Terjadwal Rutin", area: `Ruko & Kios Usaha · ${brandCity}` },
+                    { name: "Zona Komersial", days: "Sesuai Paket", area: `Restoran & Kantor · ${brandCity}` },
+                    { name: "Pickup On-Demand", days: "Sesuai Pesanan", area: `Puing & Sampah Besar · ${brandCity}` },
+                  ]
+              ).map((w, i) => (
                 <div key={i} className="last:col-span-2 sm:last:col-span-1 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-sm space-y-1.5 hover:border-[#0d7a75]/40 transition-all">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-zinc-100">
                     <MapPin className="w-3.5 h-3.5 text-[#0d7a75] shrink-0" />
-                    <span>Kel. {w.name}</span>
+                    <span>{w.name}</span>
                   </div>
                   <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md inline-block">
                     {w.days}
@@ -830,7 +865,7 @@ export default async function LandingPage() {
                   Kabar & Panduan Praktis Kebersihan
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
-                  Panduan memilah sampah di rumah, informasi armada kebersihan, dan kabar TPS 3R Kota Depok.
+                  Panduan memilah sampah di rumah, informasi armada kebersihan, dan kabar layanan {brandName} ({brandCity}).
                 </p>
               </div>
               <Link
@@ -897,7 +932,7 @@ export default async function LandingPage() {
                 Pusat Informasi
               </span>
               <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight">
-                Tanya Jawab Seputar Layanan UPS HERU
+                Tanya Jawab Seputar Layanan {brandName}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
                 Pertanyaan yang paling sering diajukan warga terkait prosedur pengangkutan dan pembayaran.
@@ -927,7 +962,7 @@ export default async function LandingPage() {
 
               <details className="group bg-slate-50/50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-3.5 sm:p-5 transition-all open:ring-1 open:ring-[#0d7a75]">
                 <summary className="font-bold text-xs sm:text-sm text-slate-900 dark:text-zinc-100 cursor-pointer list-none flex items-center justify-between gap-3">
-                  <span>3. Apakah UPS HERU melayani sampah skala besar (puing renovasi / tebangan pohon)?</span>
+                  <span>3. Apakah {brandName} melayani sampah skala besar (puing renovasi / tebangan pohon)?</span>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-open:rotate-90 transition-transform shrink-0" />
                 </summary>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-2.5 leading-relaxed pt-2 border-t border-slate-200/80 dark:border-zinc-800">
@@ -941,7 +976,7 @@ export default async function LandingPage() {
                   <ChevronRight className="w-4 h-4 text-slate-400 group-open:rotate-90 transition-transform shrink-0" />
                 </summary>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 mt-2.5 leading-relaxed pt-2 border-t border-slate-200/80 dark:border-zinc-800">
-                  Pembayaran QRIS dapat di-scan melalui dompet digital apa pun (GoPay, OVO, ShopeePay, Dana, LinkAja) atau dibantu oleh gerai minimarket/agen pembayaran terdekat. Warga juga dapat melakukan pembayaran tunai langsung di kantor operasional UPS HERU atau melalui petugas resmi berbekal kwitansi digital.
+                  Pembayaran QRIS dapat di-scan melalui dompet digital apa pun (GoPay, OVO, ShopeePay, Dana, LinkAja) atau dibantu oleh gerai minimarket/agen pembayaran terdekat. Warga juga dapat melakukan pembayaran tunai langsung di kantor operasional {brandName} atau melalui petugas resmi berbekal kwitansi digital.
                 </p>
               </details>
 
@@ -962,7 +997,7 @@ export default async function LandingPage() {
         <section className="bg-[#0c3d3a] text-white py-10 sm:py-16 px-4 sm:px-6">
           <div className="max-w-4xl mx-auto text-center space-y-4 sm:space-y-6">
             <span className="inline-block px-3 py-1 bg-[#124b47] border border-[#1b5e59] text-emerald-300 text-xs font-bold rounded-full">
-              Wujudkan Kota Depok Bersih & Nyaman
+              Wujudkan {brandCity} Bersih & Nyaman
             </span>
 
             <h2 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
@@ -970,7 +1005,7 @@ export default async function LandingPage() {
             </h2>
 
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-              Bergabunglah bersama ribuan warga dan pemilik usaha di Depok. Daftarkan rumah Anda hari ini untuk jadwal jemput rutin tanpa khawatir penumpukan sampah.
+              Bergabunglah bersama ribuan warga dan pemilik usaha di {brandCity}. Daftarkan rumah Anda hari ini untuk jadwal jemput rutin tanpa khawatir penumpukan sampah.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3 pt-2">
@@ -982,7 +1017,7 @@ export default async function LandingPage() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href="https://wa.me/6281400782617"
+                href={`https://wa.me/${whatsappDigits}`}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 bg-[#124b47] hover:bg-[#185d58] text-white border border-[#1b5e59] rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
@@ -1006,7 +1041,7 @@ export default async function LandingPage() {
       />
 
       {/* ── Mobile-First Fixed Bottom Navigation Bar (md:hidden) ── */}
-      <MobileBottomNav />
+      <MobileBottomNav fiturAktif={tenantCtx.tenant.fiturAktif} />
 
       {/* Floating WA Button (Khusus Landing Page) */}
       <FloatingWhatsApp phoneNumber={whatsappDigits} brandName={brandName} />

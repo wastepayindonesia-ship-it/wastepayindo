@@ -23,6 +23,11 @@ export function scopeTenantWhere<T extends Record<string, any>>(
   return safeWhere;
 }
 
+export interface TenantScope {
+  tenantId: string;
+  isPilot?: boolean;
+}
+
 /**
  * Bangun filter `where` Prisma yang terisolasi pada `tenantId`.
  * Default `allowPilotNullFallback = false` (seluruh data baru terisolasi ketat).
@@ -33,6 +38,30 @@ export function buildTenantFilter(tenantId: string, allowPilotNullFallback = fal
     return { OR: [{ tenantId }, { tenantId: null }] };
   }
   return { tenantId };
+}
+
+/** Periksa apakah `recordTenantId` cocok dengan `tenantScope` opsional (untuk lookup satuan by ID). */
+export function matchesTenantScope(
+  recordTenantId: string | null | undefined,
+  tenantScope?: TenantScope
+): boolean {
+  if (!tenantScope) return true;
+  if (recordTenantId) return recordTenantId === tenantScope.tenantId;
+  return Boolean(tenantScope.isPilot);
+}
+
+/** Gabungkan filter tenant ke klausa `where` Prisma secara aman tanpa menimpa `OR`/`AND` yang sudah ada. */
+export function withTenantWhere<T extends Record<string, any>>(
+  where: T,
+  tenantScope?: TenantScope
+): T {
+  if (!tenantScope) return where;
+  const tf = buildTenantFilter(tenantScope.tenantId, Boolean(tenantScope.isPilot));
+  if ("tenantId" in tf) {
+    return { ...where, tenantId: tf.tenantId };
+  }
+  const prevAnd = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+  return { ...where, AND: [...prevAnd, tf] };
 }
 
 /**

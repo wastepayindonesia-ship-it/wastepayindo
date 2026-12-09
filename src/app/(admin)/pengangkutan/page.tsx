@@ -151,7 +151,7 @@ export default function PengangkutanPage() {
     }
 
     // Petugas wajib pilih kendaraan saat menandai sampah sudah diambil
-    if (user?.role === "petugas" && editForm.status === "sudah_diambil" && !editForm.kendaraanId) {
+    if (user?.role === "petugas" && editForm.status === "diambil" && !editForm.kendaraanId) {
       toast("Pilih kendaraan yang digunakan untuk pickup dulu", "warning");
       return;
     }
@@ -422,7 +422,7 @@ export default function PengangkutanPage() {
                     </option>
                   ))}
                 </select>
-                {user?.role === "petugas" && editForm.status === "sudah_diambil" && !editForm.kendaraanId && (
+                {user?.role === "petugas" && editForm.status === "diambil" && !editForm.kendaraanId && (
                   <p className="text-[11px] text-rose-500 font-semibold mt-1">Wajib pilih kendaraan untuk pickup</p>
                 )}
               </div>

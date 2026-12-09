@@ -118,6 +118,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "success", message: "Status callback Duitku dicatat" });
     }
 
+    // 3c. Cek apakah ini transaksi Pickup Insidental / Komersial (format PK-<id>-<suffix>)
+    if (merchantOrderId.startsWith("PK-")) {
+      const parts = merchantOrderId.split("-");
+      const pickupId = Number(parts[1]);
+      if (Number.isInteger(pickupId) && pickupId > 0) {
+        const pickupOrder = await prisma.pesananPickup.findUnique({
+          where: { id: pickupId },
+        });
+        if (pickupOrder) {
+          const callbackAmount = Number(amount);
+          const expectedBase = Math.round(pickupOrder.biayaFinal ?? pickupOrder.estimasiBiaya);
+          if (!Number.isFinite(callbackAmount) || Math.round(callbackAmount) < expectedBase) {
+            return NextResponse.json(
+              { status: "error", message: "Jumlah pembayaran kurang dari nominal pickup" },
+              { status: 400 }
+            );
+          }
+
+          if (resultCode === "00" && pickupOrder.statusBayar !== "lunas") {
+            const refNote = `Lunas Duitku (${merchantOrderId}${reference ? ` / Ref ${reference}` : ""})`;
+            await prisma.pesananPickup.update({
+              where: { id: pickupOrder.id },
+              data: {
+                statusBayar: "lunas",
+                metodeBayarAktual: paymentCode ? `duitku_${paymentCode}` : "duitku",
+                setoranStatus: "non_tunai",
+                jumlahDibayar: callbackAmount,
+                verifiedPaymentAt: new Date(),
+                catatanPetugas: pickupOrder.catatanPetugas
+                  ? `${pickupOrder.catatanPetugas} | ${refNote}`
+                  : refNote,
+              },
+            });
+            console.log(`[Duitku Callback] Pickup #${pickupOrder.noOrder} terverifikasi lunas.`);
+          }
+          return NextResponse.json({ status: "success", message: "Status callback pickup dicatat" });
+        }
+      }
+    }
+
     return NextResponse.json({ status: "error", message: "Transaksi tidak ditemukan" }, { status: 404 });
   }
 

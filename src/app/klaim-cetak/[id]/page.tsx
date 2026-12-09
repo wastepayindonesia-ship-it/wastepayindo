@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { requirePageTenantRole } from "@/lib/server-rbac";
 import { getKlaimById, formatNoSlip } from "@/lib/slip";
 import { labelKategoriPengeluaran } from "@/lib/laporan";
 import TombolCetak from "@/components/TombolCetak";
@@ -22,16 +22,19 @@ export default async function KlaimCetakPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getSession();
-  if (!session) redirect("/login");
+  const { session, host, tenantScope } = await requirePageTenantRole("petugas");
 
   const id = parseInt((await params).id, 10);
   if (!Number.isInteger(id)) notFound();
 
-  const k = await getKlaimById(id);
+  const k = await getKlaimById(id, tenantScope);
   if (!k) notFound();
+  if (session.role === "petugas" && k.petugas.userId !== session.id) {
+    notFound();
+  }
 
-  const perusahaan = companyInfo();
+  const perusahaan = companyInfo(host);
+  const initials = perusahaan.nama.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "O2W";
   const noSlip = formatNoSlip("klaim", k.id);
   const disetujui = k.status === "disetujui";
 
@@ -50,7 +53,7 @@ export default async function KlaimCetakPage({
 
         <div className="slip-sheet">
           <div className="slip-head">
-            <div className="slip-logo-box">UPS</div>
+            <div className="slip-logo-box">{initials}</div>
             <div>
               <h1>{perusahaan.nama}</h1>
               <p>{perusahaan.alamat}</p>

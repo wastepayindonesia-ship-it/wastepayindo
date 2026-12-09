@@ -76,14 +76,14 @@ function BottomNav({ pathname, jabatan }: { pathname: string; jabatan: string[] 
     { href: "/m/angkut", label: "Angkut", icon: ICON_ANGKUT, show: isAngkut },
     { href: "/m/report", label: "Report", icon: ICON_REPORT, show: isAngkut },
     { href: "/m/pengaduan", label: "Aduan", icon: ICON_PENGADUAN, show: isAngkut },
-    { href: "/m/survei", label: "Survei", icon: ICON_SURVEI, show: isSurvei && !isAngkut },
+    { href: "/m/survei", label: "Survei", icon: ICON_SURVEI, show: isSurvei },
     { href: "/m/klaim", label: "Klaim", icon: ICON_KLAIM, show: true },
     { href: "/m/absen", label: "Absen", icon: ICON_ABSEN, show: true },
   ].filter((i) => i.show);
 
   return (
-    <nav aria-label="Navigasi utama" className="absolute bottom-0 inset-x-0 z-50 glass-bottom-nav pb-safe pt-1.5 px-1 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-zinc-800 shadow-lg">
-      <div className="w-full flex justify-around items-center">
+    <nav aria-label="Navigasi utama" className="absolute bottom-0 inset-x-0 z-50 glass-bottom-nav pb-safe pt-1.5 px-1.5 bg-[#131211]/95 backdrop-blur-md border-t border-zinc-800 shadow-lg">
+      <div className="w-full flex justify-around items-center gap-1">
         {items.map((it) => {
           const active = pathname === it.href || (it.href !== "/m" && pathname.startsWith(it.href));
           return (
@@ -92,10 +92,10 @@ function BottomNav({ pathname, jabatan }: { pathname: string; jabatan: string[] 
               href={it.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex-1 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl text-[9px] font-bold transition-all min-w-0",
+                "flex-1 flex flex-col items-center justify-center min-h-[44px] py-1.5 px-0.5 rounded-xl text-[10px] font-bold transition-all min-w-0",
                 active
-                  ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 font-black"
-                  : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 active:scale-95"
+                  ? "text-white bg-[#ff5b1f] font-black shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-100 active:scale-95"
               )}
             >
               <div className={cn("transition-transform", active && "scale-105")}>
@@ -201,29 +201,29 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
             </div>
           </div>
 
-          {/* Top bar (GoPartner Style) */}
-          <header className="sticky top-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800 px-3.5 py-2 flex items-center justify-between gap-2 shadow-sm shrink-0 transition-colors">
+          {/* Top bar (Embrix Dark Obsidian Field Header) */}
+          <header className="sticky top-0 z-40 bg-[#131211]/95 backdrop-blur-md border-b border-zinc-800 px-3.5 py-2 flex items-center justify-between gap-2 shadow-sm shrink-0 transition-colors">
             <div className="flex items-center gap-2 min-w-0">
               <div className="relative shrink-0">
-                <div className="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                <div className="w-8 h-8 rounded-full bg-[#ff5b1f] text-white flex items-center justify-center font-bold text-xs shadow-sm">
                   {(profil?.nama || user.nama || "P").charAt(0).toUpperCase()}
                 </div>
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 ring-2 ring-white dark:ring-zinc-950 rounded-full animate-pulse"
+                  className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 ring-2 ring-[#131211] rounded-full animate-pulse"
                   title="GPS Lapangan Aktif"
                 />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate">
+                  <span className="text-xs font-bold text-white truncate">
                     {profil ? profil.nama : user.nama}
                   </span>
-                  <span className="px-1.5 py-0.2 text-[8px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded-full shrink-0">
+                  <span className="px-1.5 py-0.2 text-[8px] font-extrabold bg-[#ff5b1f]/20 text-[#ff865a] rounded-full shrink-0 border border-[#ff5b1f]/30">
                     {user.role === "petugas" ? "Partner" : "Admin"}
                   </span>
                 </div>
-                <p className="text-[10px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                <p className="text-[10px] font-medium text-zinc-400 truncate">
                   {jabatan.join(" • ") || "Petugas Lapangan"}
                 </p>
               </div>
@@ -233,15 +233,16 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
               {user.role !== "petugas" && (
                 <Link
                   href="/dashboard"
-                  className="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-[10px] font-bold rounded-lg transition-all"
+                  className="min-h-[36px] inline-flex items-center px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 text-[11px] font-bold rounded-lg transition-all"
                   title="Kembali ke Dashboard Web"
                 >
                   Web ↗
                 </Link>
               )}
               <button
+                type="button"
                 onClick={logout}
-                className="shrink-0 px-2.5 py-1 bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-semibold rounded-xl active:scale-95 transition-all"
+                className="shrink-0 min-h-[36px] px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold rounded-xl active:scale-95 transition-all"
               >
                 Keluar
               </button>
@@ -254,7 +255,7 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
               isAngkut
                 ? "p-0 overflow-hidden flex flex-col"
                 : isChat
-                ? "px-3 py-2 pb-16 overflow-hidden flex flex-col"
+                ? "px-3 py-2 pb-[calc(68px+env(safe-area-inset-bottom,0px))] overflow-hidden flex flex-col"
                 : "px-3.5 py-2.5 pb-20 overflow-y-auto"
             )}
           >

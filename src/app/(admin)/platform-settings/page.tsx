@@ -18,17 +18,12 @@ import {
   FileText,
   Users,
   Activity,
-  ToggleLeft,
-  ToggleRight,
   Loader2,
 } from "lucide-react";
 
 export default function PlatformSettingsPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
-  const [autoBackupEnabled, setAutoBackupEnabled] = useState(true);
-  const [debugLogEnabled, setDebugLogEnabled] = useState(false);
 
   const loadHealthData = async () => {
     setLoading(true);
@@ -52,7 +47,7 @@ export default function PlatformSettingsPage() {
   const sys = data?.systemHealth || {};
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-zinc-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-zinc-800 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -65,7 +60,7 @@ export default function PlatformSettingsPage() {
               Pengaturan Platform & Monitoring Sistem
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
-              Memantau stabilitas database multi-tenant PostgreSQL, gateway WhatsApp &amp; Duitku, dan konfigurasi global platform O2W HERO.
+              Memantau stabilitas database multi-tenant PostgreSQL, gateway WhatsApp &amp; Duitku, dan konfigurasi global platform Bersihin.
             </p>
           </div>
 
@@ -189,61 +184,46 @@ export default function PlatformSettingsPage() {
         </h3>
 
         <div className="divide-y divide-slate-100 dark:divide-zinc-800">
-          <div className="py-4 flex items-center justify-between">
+          <div className="py-4 flex items-center justify-between gap-4">
             <div>
               <p className="font-bold text-sm text-slate-900 dark:text-white">
                 Maintenance Mode Platform
               </p>
               <p className="text-xs text-slate-500">
-                Mengunci akses login portal mitra untuk keperluan pemeliharaan atau migrasi skema database.
+                Penguncian portal dikelola melalui konfigurasi environment deployment (Vercel / Proxy).
               </p>
             </div>
-            <button
-              onClick={() => setMaintenanceMode(!maintenanceMode)}
-              className={`p-1 rounded-full transition-colors ${
-                maintenanceMode ? "text-rose-600" : "text-slate-300 dark:text-zinc-600"
-              }`}
-            >
-              {maintenanceMode ? <ToggleRight className="w-8 h-8" /> : <ToggleLeft className="w-8 h-8" />}
-            </button>
+            <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
+              Nonaktif (Normal)
+            </span>
           </div>
 
-          <div className="py-4 flex items-center justify-between">
+          <div className="py-4 flex items-center justify-between gap-4">
             <div>
               <p className="font-bold text-sm text-slate-900 dark:text-white">
                 Auto-Backup Database Harian
               </p>
               <p className="text-xs text-slate-500">
-                Mencadangkan database PostgreSQL secara otomatis setiap jam 04:00 WIB.
+                Jadwal pencadangan database dikelola melalui Supabase Point-in-Time / backup schedule.
               </p>
             </div>
-            <button
-              onClick={() => setAutoBackupEnabled(!autoBackupEnabled)}
-              className={`p-1 rounded-full transition-colors ${
-                autoBackupEnabled ? "text-emerald-700" : "text-slate-300 dark:text-zinc-600"
-              }`}
-            >
-              {autoBackupEnabled ? <ToggleRight className="w-8 h-8" /> : <ToggleLeft className="w-8 h-8" />}
-            </button>
+            <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Terjadwal di Supabase
+            </span>
           </div>
 
-          <div className="py-4 flex items-center justify-between">
+          <div className="py-4 flex items-center justify-between gap-4">
             <div>
               <p className="font-bold text-sm text-slate-900 dark:text-white">
-                Audit Trail Log & Slow Query Tracing
+                Audit Trail Log
               </p>
               <p className="text-xs text-slate-500">
-                Mencatat mutasi penting pada tabel `AuditLog` untuk audit compliance.
+                Mencatat mutasi penting pada tabel `AuditLog` secara otomatis untuk audit compliance.
               </p>
             </div>
-            <button
-              onClick={() => setDebugLogEnabled(!debugLogEnabled)}
-              className={`p-1 rounded-full transition-colors ${
-                debugLogEnabled ? "text-emerald-700" : "text-slate-300 dark:text-zinc-600"
-              }`}
-            >
-              {debugLogEnabled ? <ToggleRight className="w-8 h-8" /> : <ToggleLeft className="w-8 h-8" />}
-            </button>
+            <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Aktif Otomatis
+            </span>
           </div>
         </div>
       </div>

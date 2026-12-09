@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, BookOpen } from "lucide-react";
@@ -5,15 +6,40 @@ import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
 import { DEFAULT_ARTIKEL } from "@/lib/default-articles";
 import ArtikelListClient, { ArticleItem } from "@/components/ArtikelListClient";
+import { getBrandConfig } from "@/lib/brand";
+import { resolveTenantWithDbFallback, withTenantWhere } from "@/lib/tenant";
 
-export const metadata: Metadata = {
-  title: "Artikel & Edukasi Lingkungan | UPS HERU Depok",
-  description: "Kumpulan artikel, jadwal pengangkutan sampah, dan panduan kebersihan dari UPS HERU untuk warga Kota Depok.",
-};
+async function getArtikelBrandContext() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "";
+  const tenantCtx = await resolveTenantWithDbFallback(host);
+  const fallback = getBrandConfig();
+  const useTenantBranding = tenantCtx.isValid && !tenantCtx.isCore;
+  return {
+    tenantCtx,
+    brand: {
+      ...fallback,
+      name: useTenantBranding ? tenantCtx.tenant.branding.namaMitra : fallback.name,
+      city: useTenantBranding
+        ? tenantCtx.tenant.branding.kota || fallback.city
+        : fallback.city,
+    },
+  };
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { brand } = await getArtikelBrandContext();
+  return {
+    title: `Artikel & Edukasi Lingkungan | ${brand.name}`,
+    description: `Kumpulan artikel, jadwal pengangkutan sampah, dan panduan kebersihan dari ${brand.name}.`,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function ArtikelPage() {
+  const { tenantCtx, brand } = await getArtikelBrandContext();
+  const tenantScope = { tenantId: tenantCtx.tenant.id, isPilot: tenantCtx.isPilot };
   let artikelList: Array<{
     id: number;
     slug: string;
@@ -26,7 +52,7 @@ export default async function ArtikelPage() {
 
   try {
     artikelList = await prisma.artikel.findMany({
-      where: { diterbitkan: true },
+      where: withTenantWhere({ diterbitkan: true }, tenantScope),
       orderBy: { createdAt: "desc" },
     });
   } catch {
@@ -66,10 +92,10 @@ export default async function ArtikelPage() {
             <span>Pusat Edukasi & Informasi Lingkungan</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-zinc-100">
-            Artikel & Tips Kebersihan Kota Depok
+            Artikel & Tips Kebersihan {brand.city}
           </h1>
           <p className="text-slate-600 dark:text-zinc-400 text-sm sm:text-base leading-relaxed">
-            Temukan panduan resmi penjemputan sampah, tarif retribusi transparan, regulasi kebersihan, dan cara pilah sampah bernilai rupiah bersama UPS HERU.
+            Temukan panduan resmi penjemputan sampah, tarif retribusi transparan, regulasi kebersihan, dan cara pilah sampah bernilai rupiah bersama {brand.name}.
           </p>
         </div>
 

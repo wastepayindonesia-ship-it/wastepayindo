@@ -58,18 +58,18 @@ export default function EnvironmentalImpactPage() {
   const residuTpa = Math.max(0, totalSampah - estimasiKompos - estimasiDaurUlang);
 
   const handleExportReport = () => {
-    const text = `LAPORAN RESMI DAMPAK LINGKUNGAN O2W HERO & SIPSN KLHK\nTanggal: ${new Date().toLocaleDateString("id-ID")}\n\nTotal Warga Terlayani: ${totalWarga} KK\nTotal Sampah Terkelola: ${totalSampah} Ton/Bulan\nProduksi Kompos & Daur Ulang: ${estimasiKompos + estimasiDaurUlang} Ton/Bulan\nResidu ke TPA: ${residuTpa} Ton/Bulan\nWaste Diversion Rate: ${diversionRate}%\nReduksi Emisi Karbon: ${totalCo2e} Ton CO2e`;
+    const text = `LAPORAN RESMI DAMPAK LINGKUNGAN BERSIHIN & SIPSN KLHK\nTanggal: ${new Date().toLocaleDateString("id-ID")}\n\nTotal Warga Terlayani: ${totalWarga} KK\nTotal Sampah Terkelola: ${totalSampah} Ton/Bulan\nProduksi Kompos & Daur Ulang: ${estimasiKompos + estimasiDaurUlang} Ton/Bulan\nResidu ke TPA: ${residuTpa} Ton/Bulan\nWaste Diversion Rate: ${diversionRate}%\nReduksi Emisi Karbon: ${totalCo2e} Ton CO2e`;
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Laporan_DLH_O2W_HERO_${Date.now()}.txt`;
+    link.download = `Laporan_DLH_Bersihin_${Date.now()}.txt`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-6 pb-12 font-sans">
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-emerald-800/40 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -197,7 +197,8 @@ export default function EnvironmentalImpactPage() {
             <p className="text-xs">Menghitung neraca lingkungan...</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 text-xs font-semibold uppercase tracking-wider">
               <tr>
                 <th className="px-6 py-4">Nama Mitra & Wilayah</th>
@@ -245,7 +246,8 @@ export default function EnvironmentalImpactPage() {
                 );
               })}
             </tbody>
-          </table>
+            </table>
+          </div>
         )}
       </div>
     </div>

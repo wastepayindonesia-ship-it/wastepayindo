@@ -429,7 +429,7 @@ export default function ManajemenMarketplacePage() {
               <span className="text-xs font-medium text-slate-400 ml-1">/ {items.length}</span>
             </span>
           </div>
-          <ShoppingBag className="w-8 h-8 text-emerald-600/30" />
+          <ShoppingBag className="w-8 h-8 text-emerald-700/30" />
         </div>
 
         <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
@@ -451,7 +451,7 @@ export default function ManajemenMarketplacePage() {
               <button
                 type="button"
                 onClick={() => setTab("api")}
-                className="text-xs font-bold text-amber-600 hover:underline inline-flex items-center gap-1 mt-1"
+                className="text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center gap-1 mt-1"
               >
                 <AlertCircle className="w-4 h-4" /> Belum diatur — Klik untuk isi
               </button>
@@ -613,7 +613,7 @@ export default function ManajemenMarketplacePage() {
                 href="https://open-api.affiliate.shopee.co.id/explorer/v2"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-600"
+                className="underline font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300"
               >
                 Open API Explorer V2
               </a>
@@ -674,7 +674,7 @@ export default function ManajemenMarketplacePage() {
 
       {/* Add/Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl w-full max-w-xl p-5 sm:p-6 space-y-5 shadow-2xl my-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-black text-base text-slate-900 dark:text-white">

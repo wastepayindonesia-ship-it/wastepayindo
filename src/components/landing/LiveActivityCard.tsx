@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { QrCode, CheckCircle2, UserCheck, Megaphone, ShieldCheck, Sparkles } from "lucide-react";
 import type { LiveActivityItem, LiveActivityPayload } from "@/app/api/public/live-activity/route";
+import { getBrandConfig } from "@/lib/brand";
 
 const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
   {
@@ -10,8 +11,8 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
     type: "pembayaran_qris",
     actionTitle: "Bayar Iuran Retribusi",
     actorMasked: "Ibu S***",
-    locationMasked: "Warga RT 04 • Kel. Kalibaru",
-    highlight: "Rp 40.000",
+    locationMasked: "Zona Permukiman A",
+    highlight: "Lunas Otomatis",
     badgeLabel: "Lunas QRIS",
     timestamp: new Date().toISOString(),
     relativeTime: "Baru saja",
@@ -21,7 +22,7 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
     type: "pengaduan_selesai",
     actionTitle: "Pengangkutan Selesai",
     actorMasked: "Bpk. B***",
-    locationMasked: "Kel. Jatimulya",
+    locationMasked: "Zona Layanan B",
     highlight: "Tuntas Ditangani",
     badgeLabel: "Armada Siaga",
     timestamp: new Date().toISOString(),
@@ -30,9 +31,9 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
   {
     id: "init-3",
     type: "warga_baru",
-    actionTitle: "Bergabung Langganan TPS 3R",
+    actionTitle: "Bergabung Langganan",
     actorMasked: "Bpk. H***",
-    locationMasked: "Warga RT 03 • Kel. Kalibaru",
+    locationMasked: "Zona Klaster Hunian",
     highlight: "Rumah Tangga",
     badgeLabel: "Warga Aktif",
     timestamp: new Date().toISOString(),
@@ -42,9 +43,9 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
     id: "init-4",
     type: "pembayaran_qris",
     actionTitle: "Bayar Iuran Retribusi",
-    actorMasked: "Warung B***",
-    locationMasked: "Kel. Cilodong",
-    highlight: "Rp 100.000",
+    actorMasked: "Mitra Usaha B***",
+    locationMasked: "Zona Niaga & Ruko",
+    highlight: "Lunas Otomatis",
     badgeLabel: "Lunas QRIS",
     timestamp: new Date().toISOString(),
     relativeTime: "40 mnt lalu",
@@ -52,9 +53,9 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
   {
     id: "init-5",
     type: "warga_baru",
-    actionTitle: "Bergabung Langganan TPS 3R",
+    actionTitle: "Bergabung Langganan",
     actorMasked: "Ibu D***",
-    locationMasked: "Warga RT 05 • Kel. Kalibaru",
+    locationMasked: "Zona Permukiman C",
     highlight: "Rumah Tangga",
     badgeLabel: "Warga Aktif",
     timestamp: new Date().toISOString(),
@@ -65,7 +66,7 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
     type: "pengaduan_selesai",
     actionTitle: "Pengangkutan Selesai",
     actorMasked: "Ibu R***",
-    locationMasked: "Kel. Sukmajaya",
+    locationMasked: "Zona Layanan Utama",
     highlight: "Tuntas Ditangani",
     badgeLabel: "Armada Siaga",
     timestamp: new Date().toISOString(),
@@ -73,20 +74,21 @@ const INITIAL_FALLBACK_ACTIVITIES: LiveActivityItem[] = [
   },
 ];
 
-const DEFAULT_HIMBAUAN =
-  "Pilah sampah organik & anorganik dari rumah demi kelancaran pengolahan kompos & maggot BSF UPS HERU • Bayar retribusi via QRIS sebelum tgl 10 untuk kepastian operasional armada • Layanan jemput susulan 1x24 jam jika sampah terlewat.";
-
 interface LiveActivityCardProps {
   brandName?: string;
   className?: string;
 }
 
 export default function LiveActivityCard({
-  brandName = "UPS HERU",
+  brandName,
   className = "",
 }: LiveActivityCardProps) {
+  const defaultBrand = getBrandConfig();
+  brandName = brandName ?? defaultBrand.name;
   const [activities, setActivities] = useState<LiveActivityItem[]>(INITIAL_FALLBACK_ACTIVITIES);
-  const [himbauan, setHimbauan] = useState<string>(DEFAULT_HIMBAUAN);
+  const [himbauan, setHimbauan] = useState<string>(
+    `Pilah sampah organik & anorganik dari rumah demi kelancaran pengolahan kompos & maggot BSF ${brandName} • Bayar retribusi via QRIS sebelum tgl 10 untuk kepastian operasional armada • Layanan jemput susulan 1x24 jam jika sampah terlewat.`
+  );
   const [startIndex, setStartIndex] = useState(0);
   const [fade, setFade] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -117,7 +119,10 @@ export default function LiveActivityCard({
     }
 
     loadData();
-    const interval = setInterval(loadData, 30000); // Polling tiap 30 detik
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      loadData();
+    }, 30000); // Polling tiap 30 detik saat tab aktif
     return () => {
       isMounted = false;
       clearInterval(interval);

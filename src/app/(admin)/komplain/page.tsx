@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
 import { X, Send, CheckCircle, MessageSquare, Clock, AlertCircle } from "lucide-react";
+import { getBrandConfig } from "@/lib/brand";
 
 type Petugas = {
   id: number;
@@ -47,7 +48,7 @@ type Komplain = {
 };
 
 const GRUP_PENGADUAN_ID = "120363430666363149@g.us";
-const GRUP_PENGADUAN_NAMA = "Grup WhatsApp UPS HERU PENGADUAN";
+const GRUP_PENGADUAN_NAMA = `Grup WhatsApp ${getBrandConfig().name.toUpperCase()} PENGADUAN`;
 
 export default function KomplainPage() {
   const { showToast } = useToast();
@@ -176,8 +177,9 @@ export default function KomplainPage() {
       p.rtRw ||
       "-";
 
+    const brandName = getBrandConfig().name;
     const lines = [
-      `🚨 *DISPOSISI PENGADUAN SAMPAH — UPS HERU*`,
+      `🚨 *DISPOSISI PENGADUAN SAMPAH — ${brandName.toUpperCase()}*`,
       `ID Tiket: *#KMP-${showForward.id}*`,
       ``,
       `Kepada Yth. Petugas: *${currentTarget.nama}*`,
@@ -221,7 +223,7 @@ export default function KomplainPage() {
       `🗓️ *Waktu Lapor* : ${formatDate(showForward.createdAt)}`,
       ``,
       `Mohon kirimkan foto bukti atau update status setelah penanganan selesai di lokasi. Terima kasih! 🙏`,
-      `— *Operasional UPS HERU*`
+      `— *Operasional ${brandName}*`
     );
 
     return lines.join("\n");

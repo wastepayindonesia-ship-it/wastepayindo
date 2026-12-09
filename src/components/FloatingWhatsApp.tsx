@@ -2,14 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { getBrandConfig } from "@/lib/brand";
 
 export default function FloatingWhatsApp({
-  phoneNumber = "6281400782617",
-  brandName = "UPS HERU",
+  phoneNumber,
+  brandName,
 }: {
   phoneNumber?: string;
   brandName?: string;
 }) {
+  const defaultBrand = getBrandConfig();
+  phoneNumber = phoneNumber ?? defaultBrand.whatsapp;
+  brandName = brandName ?? defaultBrand.name;
   const pathname = usePathname();
   const [show, setShow] = useState(false);
 
@@ -25,14 +29,19 @@ export default function FloatingWhatsApp({
   if (!show) return null;
 
   const cleanWa = phoneNumber.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617";
+  const isProductDetail = Boolean(pathname?.startsWith("/marketplace/") && pathname !== "/marketplace");
 
   return (
-    <div className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end pointer-events-none select-none">
+    <div
+      className={`fixed right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end pointer-events-none select-none ${
+        isProductDetail ? "bottom-36" : "bottom-20"
+      }`}
+    >
       <div className="relative group pointer-events-auto flex flex-col items-end">
         {/* Tooltip: Hanya muncul saat HOVER di desktop (hover-only), TIDAK pernah terbuka permanen */}
         <div className="hidden sm:block absolute bottom-full right-0 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
           <div className="bg-slate-900/95 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-slate-800 whitespace-nowrap">
-            Butuh bantuan? Chat WhatsApp UPS HERU
+            Butuh bantuan? Chat WhatsApp {brandName}
           </div>
         </div>
 
@@ -42,8 +51,8 @@ export default function FloatingWhatsApp({
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center justify-center w-12 h-12 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-full shadow-lg hover:shadow-[#25D366]/40 hover:scale-105 active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2"
-          aria-label="Chat WhatsApp Resmi UPS HERU"
-          title="Chat WhatsApp Resmi UPS HERU"
+          aria-label={`Chat WhatsApp Resmi ${brandName}`}
+          title={`Chat WhatsApp Resmi ${brandName}`}
         >
           <svg
             className="w-6 h-6"
