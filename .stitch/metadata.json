@@ -1,0 +1,51 @@
+{
+  "projectId": "9710240558595817642",
+  "projectResource": "projects/9710240558595817642",
+  "title": "WastePay Unified Civic & Operational Platform",
+  "stitchUrl": "https://stitch.withgoogle.com/projects/9710240558595817642",
+  "designSystem": {
+    "assetId": "2f2a590cf86b493ea0c4d3d3119e0ac6",
+    "name": "assets/2f2a590cf86b493ea0c4d3d3119e0ac6",
+    "displayName": "WastePay Unified Civic & Operational Platform",
+    "sourceScreenId": "5612898572793627841",
+    "primaryColor": "#0E6B50",
+    "headlineFont": "Outfit",
+    "bodyFont": "Plus Jakarta Sans",
+    "monoFont": "JetBrains Mono"
+  },
+  "screens": [
+    {
+      "id": "e871cb5cc84745a096bccfd42b60ad6f",
+      "name": "projects/9710240558595817642/screens/e871cb5cc84745a096bccfd42b60ad6f",
+      "route": "/",
+      "title": "WastePay Kota Depok — Portal Warga & Mitra",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 5110,
+      "screenshotFile": "projects/9710240558595817642/files/9f708664c17741adb9935ac92085a787",
+      "htmlFile": "projects/9710240558595817642/files/41e0a062ba134c65bd612963602aa615"
+    },
+    {
+      "id": "4191bd0f561b4cb09ae706d7455e863c",
+      "name": "projects/9710240558595817642/screens/4191bd0f561b4cb09ae706d7455e863c",
+      "route": "/dashboard",
+      "title": "WastePay Admin — Dashboard Operasional",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2360,
+      "screenshotFile": "projects/9710240558595817642/files/86bb138c1608466e89b6a35f7b845ed3",
+      "htmlFile": "projects/9710240558595817642/files/c8a9ed9350cc4da7b422a0ff5964f5dc"
+    },
+    {
+      "id": "b2e8e81e0e624463bdbf19ee9a6c7587",
+      "name": "projects/9710240558595817642/screens/b2e8e81e0e624463bdbf19ee9a6c7587",
+      "route": "/m/angkut",
+      "title": "WastePay Driver — Kokpit Angkut (/m/angkut)",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1774,
+      "screenshotFile": "projects/9710240558595817642/files/2c82e1b616b4420dba33655581fc9c86",
+      "htmlFile": "projects/9710240558595817642/files/8584500974f242819ac03a11b2d56e18"
+    }
+  ]
+}
