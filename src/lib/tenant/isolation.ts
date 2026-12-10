@@ -96,16 +96,22 @@ export function assertTenantOwnership<T extends { tenantId?: string | null }>(
 /**
  * Varian ketat: record tanpa `tenantId` (data legacy) diperlakukan sebagai BUKAN milik tenant mana pun.
  * Dipakai pada resource finansial agar baris NULL tidak dapat diubah/dihapus lintas tenant.
+ *
+ * `allowLegacyNull` khusus tenant pilot: baris lama pilot memang belum ber-tenantId dan
+ * filter baca pilot (`buildTenantFilter(..., true)`) tetap menyertakan `tenantId: null`,
+ * jadi tolak baris NULL di sini akan mengunci admin pilot dari data lamanya sendiri.
  */
 export function assertStrictTenantOwnership<T extends { tenantId?: string | null }>(
   record: T | null | undefined,
   expectedTenantId: string,
-  entityName = "Data"
+  entityName = "Data",
+  allowLegacyNull = false
 ): asserts record is T & { tenantId: string } {
   if (!record) {
     throw new TenantIsolationError(404, `${entityName} tidak ditemukan.`);
   }
   if (!record.tenantId) {
+    if (allowLegacyNull) return;
     throw new TenantIsolationError(403, `Akses ditolak: ${entityName} tidak terikat ke organisasi tenant Anda.`);
   }
   if (record.tenantId !== expectedTenantId) {

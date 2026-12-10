@@ -191,7 +191,9 @@ export default async function LandingPage() {
     rtRw: "/images/layanan/rt-rw-kolektif.jpg",
   };
   try {
-    layananImages = await getLayananImages(tenantCtx.tenant.id);
+    layananImages = await getLayananImages(
+      tenantCtx.isCore || tenantCtx.isPilot ? null : tenantCtx.tenant.id
+    );
   } catch {
     // fallback to default
   }

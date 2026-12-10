@@ -288,7 +288,7 @@ export async function POST(request: Request) {
           ? await templateTunggakan(tagihanWa)
           : await templateReminder(tagihanWa, 3);
       },
-      { createdById: user.id, autoSend }
+      { createdById: user.id, autoSend, tenantId: context.tenantId }
     );
 
     // Audit log

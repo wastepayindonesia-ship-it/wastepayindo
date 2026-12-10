@@ -98,6 +98,20 @@ describe("Production-Grade Multi-Tenant Security & Isolation Suite", () => {
     }).not.toThrow();
   });
 
+  // 3c. Tenant pilot tetap boleh mengelola baris legacy miliknya (tenantId NULL)
+  it("Requirement 3c: pilot tenant may still edit its own legacy rows", () => {
+    const legacyPayment = { id: 904, jumlah: 50000, tenantId: null };
+
+    expect(() => {
+      assertStrictTenantOwnership(legacyPayment, "tenant-pilot-upsheru", "Pembayaran", true);
+    }).not.toThrow();
+
+    const otherTenantPayment = { id: 905, jumlah: 50000, tenantId: "tenant-b-uuid" };
+    expect(() => {
+      assertStrictTenantOwnership(otherTenantPayment, "tenant-pilot-upsheru", "Pembayaran", true);
+    }).toThrowError(/bukan milik organisasi tenant Anda/);
+  });
+
   // 4. Tenant A cannot access Tenant B attachments (Upload Segmentation)
   it("Requirement 4: Tenant A cannot access Tenant B attachments", async () => {
     const fakeBase64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

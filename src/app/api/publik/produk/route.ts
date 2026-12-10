@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   try {
     const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
     const tenantCtx = resolveTenantByHost(rawHost);
-    const list = await getKatalogProduk(tenantCtx.isCore ? null : tenantCtx.tenant.id);
+    const list = await getKatalogProduk(tenantCtx.isCore || tenantCtx.isPilot ? null : tenantCtx.tenant.id);
     const activeOnly = list.filter((p) => p.aktif);
     return NextResponse.json(
       { success: true, data: activeOnly },

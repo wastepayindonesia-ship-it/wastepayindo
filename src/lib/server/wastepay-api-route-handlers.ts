@@ -51,8 +51,8 @@ export async function handlePengaturanGet(request: Request): Promise<NextRespons
     return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
   }
   const { context } = ctxResult;
-  // Pengaturan selalu dibaca dari scope tenant aktif (superadmin pusat memakai kunci global).
-  const settingTenantId = context.isCore ? null : context.tenantId;
+  // Pilot tetap memakai kunci global (kompatibel data lama); mitra lain ter-scope.
+  const settingTenantId = context.isCore || context.isPilot ? null : context.tenantId;
 
   const pajakDaerahRate = await getPengaturanNumber('PAJAK_DAERAH_RATE', 0, settingTenantId);
   const dendaRate = await getPengaturanNumber('DENDA_KETERLAMBATAN_RATE', 0, settingTenantId);
@@ -100,7 +100,7 @@ export async function handlePengaturanPost(request: Request): Promise<NextRespon
     return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
   }
   const { context } = ctxResult;
-  const settingTenantId = context.isCore ? null : context.tenantId;
+  const settingTenantId = context.isCore || context.isPilot ? null : context.tenantId;
 
   try {
     const body = await request.json();

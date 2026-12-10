@@ -575,7 +575,7 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
           orderBy: { createdAt: "desc" },
         }).catch(() => []),
         prisma.komplain.findMany({
-          where: withTenantWhere({ status: { in: ["baru", "proses"] } }, aiTenantScope),
+          where: withTenantWhere({ status: { in: ["baru", "proses", "diproses"] } }, aiTenantScope),
           take: 5,
           include: { pelanggan: { select: { nama: true, alamat: true } } },
           orderBy: { createdAt: "desc" },
@@ -760,7 +760,7 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
       ] = await Promise.all([
         prisma.pelanggan.count({ where: withTenantWhere({ status: "aktif", deletedAt: null }, chatTenantScope) }).catch(() => 1245),
         prisma.tagihan.count({ where: withTenantWhere({ status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null }, chatTenantScope) }).catch(() => 78),
-        prisma.komplain.count({ where: withTenantWhere({ status: { in: ["baru", "proses"] } }, chatTenantScope) }).catch(() => 0),
+        prisma.komplain.count({ where: withTenantWhere({ status: { in: ["baru", "proses", "diproses"] } }, chatTenantScope) }).catch(() => 0),
         prisma.tagihan.count({ where: withTenantWhere({ status: "lunas", deletedAt: null }, chatTenantScope) }).catch(() => 1731),
         prisma.tagihan.findMany({
           where: withTenantWhere({ status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null }, chatTenantScope),

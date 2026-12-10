@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!ctxResult.success) return ctxResult.response;
   const { context } = ctxResult;
 
-  const list = await getKatalogProduk(context.isCore ? null : context.tenantId);
+  const list = await getKatalogProduk(context.isCore || context.isPilot ? null : context.tenantId);
   return NextResponse.json({ success: true, data: list });
 }
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     if (!ctxResult.success) return ctxResult.response;
     const { context } = ctxResult;
     const session = context.user;
-    const settingTenantId = context.isCore ? null : context.tenantId;
+    const settingTenantId = context.isCore || context.isPilot ? null : context.tenantId;
 
     const body = await request.json();
 

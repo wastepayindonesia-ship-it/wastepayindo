@@ -5,6 +5,8 @@ import { prisma } from "./prisma";
  * dilakukan lewat konvensi suffix `__<tenantId>` (sama seperti `template-pesan`).
  * - Baca: coba kunci ter-scope tenant lebih dulu, lalu fallback ke kunci global.
  * - Tulis: selalu menulis ke kunci ter-scope agar tidak menimpa tenant lain.
+ * Tenant pilot (upsheru) tetap memakai kunci global agar data & pembacaan lama
+ * (`getPajakDaerahRate()` tanpa tenant pada halaman invoice) tidak berubah.
  */
 export function scopedSettingKey(baseKey: string, tenantId?: string | null): string {
   return tenantId ? `${baseKey}__${tenantId}` : baseKey;

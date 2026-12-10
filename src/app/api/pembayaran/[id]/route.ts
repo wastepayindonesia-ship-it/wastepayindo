@@ -75,7 +75,7 @@ export async function GET(request: Request, { params }: Params) {
     }
     // Baris legacy tanpa tenantId tidak boleh dianggap milik tenant mana pun.
     if (session.role !== "superadmin") {
-      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran", context.isPilot);
     }
 
     // Petugas scope check
@@ -139,7 +139,7 @@ export async function PUT(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Pembayaran tidak ditemukan" }, { status: 404 });
     }
     if (session.role !== "superadmin") {
-      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran", context.isPilot);
     }
 
     if (pembayaran.status !== "pending") {
@@ -352,7 +352,7 @@ export async function DELETE(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Pembayaran tidak ditemukan" }, { status: 404 });
     }
     if (session.role !== "superadmin") {
-      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran", context.isPilot);
     }
 
     // Jangan izinkan hapus pembayaran gateway (Duitku) yang sudah terverifikasi:

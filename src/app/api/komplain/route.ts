@@ -26,9 +26,16 @@ export async function GET(request: Request) {
 
   // Scope wilayah: petugas hanya melihat komplain pelanggan di wilayahnya (PII terlindungi)
   const session = context.user;
+  // "diproses" = alias legacy; filter "proses" harus mencakup keduanya.
+  const statusWhere =
+    status && status !== "semua"
+      ? status === "proses"
+        ? { status: { in: ["proses", "diproses"] } }
+        : { status }
+      : {};
   const where: Prisma.KomplainWhereInput = {
     ...tenantFilter,
-    ...(status && status !== "semua" ? { status } : {}),
+    ...statusWhere,
   };
 
   if (session.role === "petugas" && !PETUGAS_SCOPE_ALL) {

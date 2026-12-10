@@ -345,6 +345,10 @@ export default function KomplainPage() {
 
   const filteredKomplain = useMemo(() => {
     if (statusFilter === "semua") return komplain;
+    // "diproses" = alias legacy untuk "proses" (data lama belum dinormalisasi)
+    if (statusFilter === "proses") {
+      return komplain.filter((k) => k.status === "proses" || k.status === "diproses");
+    }
     return komplain.filter((k) => k.status === statusFilter);
   }, [komplain, statusFilter]);
 
@@ -366,7 +370,11 @@ export default function KomplainPage() {
           {[
             { id: "semua", label: "Semua", count: komplain.length },
             { id: "baru", label: "Baru", count: komplain.filter((k) => k.status === "baru").length },
-            { id: "proses", label: "Diproses", count: komplain.filter((k) => k.status === "proses").length },
+            {
+              id: "proses",
+              label: "Diproses",
+              count: komplain.filter((k) => k.status === "proses" || k.status === "diproses").length,
+            },
             { id: "selesai", label: "Selesai", count: komplain.filter((k) => k.status === "selesai").length },
           ].map((tab) => (
             <button

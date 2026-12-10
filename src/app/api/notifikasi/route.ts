@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       targets,
       tipe || "pengumuman",
       async () => ({ judul, pesan: `*${judul}*\n\n${pesan}\n\n— ${brandSignature}` }),
-      { createdById: user.id }
+      { createdById: user.id, tenantId: context.tenantId }
     );
 
     return NextResponse.json({

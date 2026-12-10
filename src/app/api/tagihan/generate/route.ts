@@ -203,7 +203,7 @@ export async function POST(request: Request) {
           const row = tagihanBaru.find((x) => x.pelangganId === t.pelangganId)!;
           return await templateTagihanBaru(buildTagihanWa(row, t.nama));
         },
-        { createdById: user.id }
+        { createdById: user.id, tenantId: context.tenantId }
       );
     }
 
