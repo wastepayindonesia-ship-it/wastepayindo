@@ -306,6 +306,11 @@ const API_ROLE_MAP: Record<string, number> = {
   "DELETE:/api/kelurahan/": 50,
 
   // Zona angkut — pembagian area pengambilan sampah per kelurahan
+  // Perumahan (estate) — modul layanan perumahan di dalam tenant
+  "GET:/api/perumahan": 10,
+  "POST:/api/perumahan": 50,
+  "GET:/api/perumahan/": 10,
+  "PUT:/api/perumahan/": 50,
   "GET:/api/zona": 10,
   "GET:/api/zona/": 10,
   "POST:/api/zona": 50,

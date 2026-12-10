@@ -3,6 +3,7 @@
 **Tanggal:** 2026-12-10
 **Basis:** `docs/wastepay-perumahan-audit.md`, `docs/wastepay-perumahan-design.md`
 **HEAD saat mulai:** `72349d2`
+**Cakupan:** web saja. Aplikasi Android/APK (`android/`, `mobile_petugas/`, `capacitor.*`, route `/api/m/*`, workflow `build-apk.yml`) ditunda atas keputusan pemilik produk.
 
 ---
 
@@ -12,7 +13,7 @@
 |---|---|---|
 | 1. Audit & baseline | **selesai** | `docs/wastepay-perumahan-audit.md`, `docs/wastepay-perumahan-design.md` |
 | 2. Fondasi scope & RBAC | **sebagian** | kebocoran P0 `data-kontrol` ditutup; schema `Estate`/`EstateArea`/`House`/`Occupancy` + kolom scope ditambahkan (migrasi belum dijalankan ke DB) |
-| 3. Master data perumahan | belum | schema siap; route/UI belum |
+| 3. Master data perumahan | **sebagian** | route API web `GET/POST /api/perumahan`, `GET/PUT /api/perumahan/[id]`, `GET/POST /api/perumahan/[id]/unit` selesai; UI admin belum |
 | 4. Billing periodik | belum | — |
 | 5. Manifest pickup & QR opaque | belum | — |
 | 6. Portal warga & reporting | belum | — |
@@ -51,12 +52,26 @@ Migrasi SQL: `prisma/migrations/20261210180000_perumahan_foundation/migration.sq
 
 Catatan tooling: `prisma migrate diff` dan `prisma migrate deploy` gagal di Termux (`Error: Error in Schema engine` karena Prisma mendeteksi OS `android`). `prisma validate` dan `prisma generate` berhasil. Migrasi harus dijalankan dari lingkungan dengan Prisma engine yang didukung (CI/VPS/mesin lokal), bukan dari Termux.
 
-### 2.3 Test
+### 2.4 Route API perumahan (web)
+
+| Route | Guard | Perilaku |
+|---|---|---|
+| `GET /api/perumahan` | `requireTenantContext('petugas')`, `isCore` 403 | daftar perumahan tenant + `_count` area/rumah, filter `?status=` |
+| `POST /api/perumahan` | `requireTenantContext('admin')`, `isCore` 403 | buat perumahan; `kode` di-uppercase & divalidasi `^[A-Z0-9][A-Z0-9_-]{1,31}$`; P2002 → 409 |
+| `GET /api/perumahan/[id]` | `petugas` + `assertTenantOwnership` | detail + area + jumlah rumah; tenant lain → 403 |
+| `PUT /api/perumahan/[id]` | `admin` + `assertTenantOwnership` | ubah nama/alamat/kota/kecamatan/status/catatan (whitelist field) |
+| `GET /api/perumahan/[id]/unit` | `petugas` + cek estate | daftar rumah + area + penghuni aktif (`?areaId=`, `?status=`) |
+| `POST /api/perumahan/[id]/unit` | `admin` + cek estate | buat rumah; area wajib milik estate+tenant yang sama; P2002 → 409 |
+
+`tenantId`/`estateId` selalu diambil dari context server, tidak pernah dari body. `proxy.ts` `API_ROLE_MAP` ditambah entri `GET/POST /api/perumahan` dan prefix `GET/PUT /api/perumahan/` (level 10 / 50) agar tidak ditolak fail-closed.
+
+### 2.5 Test
 
 | Berkas | Isi |
 |---|---|
 | `tests/data-kontrol-tenant-isolation.test.ts` (baru, 3 test) | non-pilot hanya membaca `tenantId` miliknya; pilot mencakup `tenantId: null`; tidak ada query tanpa scope |
 | `tests/data-kontrol.test.ts` (diubah) | seluruh pemanggilan `getKontrolContacts`/`sendBlastWaWithRouting` memakai `scope` pilot |
+| `tests/perumahan-api.test.ts` (baru, 7 test) | tenantId dari context bukan body; P2002 → 409; scope pilot pakai AND+OR; detail tenant lain 403; area lintas estate 404; `isCore` 403 |
 
 ## 3. Hasil verifikasi (faktual)
 
@@ -65,12 +80,12 @@ tsc --noEmit                              exit 0 (NODE_OPTIONS=--max-old-space-s
 npx eslint src --ext .ts,.tsx             exit 0
 npx prisma validate                       "The schema at prisma/schema.prisma is valid"
 npx prisma generate                       exit 0 (client v7.9.0)
-npx vitest run                            56 file / 509 test lulus
+npx vitest run                            57 file / 516 test lulus
 next build                                belum dijalankan di Termux (risiko OOM);
                                           build produksi terakhir: Vercel dpl_3JzdxjN1YbHVikpB (72349d2, READY)
 ```
 
-Baseline sebelum perubahan: 55 file / 506 test lulus. Setelah perubahan: 56 file / 509 test lulus (3 test baru).
+Baseline sebelum pekerjaan: 55 file / 506 test lulus. Setelah Fase 2: 57 file / 516 test lulus (10 test baru).
 
 ## 4. Dampak dan kompatibilitas
 
@@ -82,7 +97,7 @@ Baseline sebelum perubahan: 55 file / 506 test lulus. Setelah perubahan: 56 file
 ## 5. Sisa pekerjaan (butuh persetujuan)
 
 1. **Eksekusi migrasi** `20261210180000_perumahan_foundation` dari mesin/CI dengan Prisma engine yang bekerja (`prisma migrate deploy`), lalu backfill `Estate`/`House`/`Occupancy` dari data `Pelanggan` pilot. Belum dijalankan; Termux tidak bisa menjalankan schema engine.
-2. **Route & UI master data perumahan** (`/api/perumahan`, `/api/perumahan/[id]/unit`, halaman admin).
+2. **UI admin perumahan**: halaman daftar/detail perumahan, form area/rumah, impor CSV bertahap (route API sudah ada).
 3. **Unique constraint multi-tenant**: index `(tenantId, noTelepon)` dan `(tenantId, kodePelanggan)`, dengan deteksi duplikat lintas tenant lebih dulu. Tidak boleh menghapus data otomatis.
 3. **Manifest/shift pickup** dan **QR opaque per rumah** (`House.qrToken`).
 4. **Audit 55 route** yang tidak terdeteksi memakai guard auth oleh pola grep, untuk memisahkan route publik yang sah dari yang bocor.
