@@ -36,8 +36,12 @@ export default function PengeluaranPage() {
     try {
       const res = await fetch(`/api/pengeluaran?bulan=${bulan}&tahun=${tahun}`);
       const data = await res.json();
-      setPengeluaran(data.data);
-      setTotal(data.total);
+      if (res.ok) {
+        setPengeluaran(Array.isArray(data.data) ? data.data : []);
+        setTotal(Number(data.total) || 0);
+      } else {
+        showToast(data.error || "Gagal memuat pengeluaran", "error");
+      }
     } catch {
       showToast("Gagal memuat data", "error");
     } finally {

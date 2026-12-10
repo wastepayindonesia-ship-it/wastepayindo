@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
-import { resolveTenantByHost } from "@/lib/tenant";
+import { requireTenantContext } from "@/lib/tenant";
 import { resolvePelangganAttribution } from "@/lib/commission";
 
 export const dynamic = "force-dynamic";
@@ -19,30 +17,25 @@ function sanitizePhone(raw: string): string {
 }
 
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Unauthorized — Khusus admin" }, { status: 401 });
-  }
-
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const effectiveTenantId =
-    !tenantCtx.isCore
-      ? tenantCtx.tenant.id
-      : user.tenantId && user.tenantId !== "tenant-core-o2w"
-      ? user.tenantId
-      : null;
-
-  if (!effectiveTenantId) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
     return NextResponse.json(
       { error: "Akun belum terikat ke organisasi mitra aktif untuk impor pelanggan." },
       { status: 403 }
     );
   }
+  const user = context.user;
+  const effectiveTenantId = context.tenantId;
 
   try {
     const body = await request.json();
-    const rows: any[] = Array.isArray(body.rows) ? body.rows : [];
+    const rows: any[] = Array.isArray(body.rows)
+      ? body.rows
+      : Array.isArray(body.data)
+      ? body.data
+      : [];
 
     if (rows.length === 0) {
       return NextResponse.json({ error: "Tidak ada baris data untuk diimpor" }, { status: 400 });
@@ -152,6 +145,7 @@ export async function POST(request: Request) {
     if (validDataToInsert.length === 0) {
       return NextResponse.json({
         success: false,
+        error: errors[0]?.message || "Tidak ada baris data valid untuk diimpor.",
         total: rows.length,
         imported: 0,
         skipped: errors.length,
@@ -180,6 +174,11 @@ export async function POST(request: Request) {
       total: rows.length,
       imported: importedCount,
       skipped: errors.length,
+      summary: {
+        created: importedCount,
+        updated: 0,
+        skipped: errors.length,
+      },
       errors,
     });
   } catch (err: any) {

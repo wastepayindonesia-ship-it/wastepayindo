@@ -826,7 +826,7 @@ function PelangganContent() {
       const res = await fetch("/api/pelanggan/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: importPreview }),
+        body: JSON.stringify({ rows: importPreview }),
       });
 
       const resData = await res.json();
@@ -834,8 +834,10 @@ function PelangganContent() {
         throw new Error(resData.error || "Gagal mengimpor data pelanggan");
       }
 
+      const importedCount = resData.imported ?? resData.summary?.created ?? 0;
+      const skippedCount = resData.skipped ?? 0;
       showToast(
-        `Sukses! ${resData.summary?.created || 0} baru dibuat, ${resData.summary?.updated || 0} diperbarui`,
+        `Sukses! ${importedCount} pelanggan diimpor${skippedCount > 0 ? `, ${skippedCount} dilewati` : ""}`,
         "success"
       );
       setShowImportModal(false);
@@ -857,11 +859,11 @@ function PelangganContent() {
     try {
       const payload: Record<string, unknown> = {
         ids: Array.from(selectedIds),
-        action: bulkModal === "status" ? "update_status" : "reassign_zona",
+        action: bulkModal === "status" ? "status" : "zona",
       };
 
       if (bulkModal === "status") {
-        payload.status = bulkStatus;
+        payload.value = bulkStatus;
         payload.catatan = bulkCatatan || undefined;
       } else {
         if (!bulkZonaId) {
@@ -869,7 +871,7 @@ function PelangganContent() {
           setBulkLoading(false);
           return;
         }
-        payload.zonaId = Number(bulkZonaId);
+        payload.value = Number(bulkZonaId);
       }
 
       const res = await fetch("/api/pelanggan/bulk", {
@@ -883,7 +885,7 @@ function PelangganContent() {
         throw new Error(resData.error || "Gagal memproses aksi massal");
       }
 
-      showToast(`Sukses memperbarui ${resData.count || selectedIds.size} pelanggan`, "success");
+      showToast(`Sukses memperbarui ${resData.affected ?? resData.count ?? selectedIds.size} pelanggan`, "success");
       setBulkModal(null);
       setSelectedIds(new Set());
       setBulkCatatan("");

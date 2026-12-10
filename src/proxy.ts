@@ -97,10 +97,15 @@ const API_ROLE_MAP: Record<string, number> = {
   "PUT:/api/users": 50,
   "DELETE:/api/users": 50,
 
-  // Tenants & Mitra Multi-Tenant Core (superadmin only)
+  // Tenants & Mitra Multi-Tenant Core (superadmin only, kecuali current/settings milik admin tenant sendiri)
   "GET:/api/core/tenants": 100,
+  "GET:/api/core/tenants/current/settings": 50,
+  "PUT:/api/core/tenants/current/settings": 50,
+  "POST:/api/core/tenants/current/check-wa-device": 50,
   "GET:/api/core/tenants/": 100,
   "POST:/api/core/tenants": 100,
+  "POST:/api/core/tenants/": 100,
+  "PUT:/api/core/tenants/": 100,
   "PATCH:/api/core/tenants/": 100,
   "DELETE:/api/core/tenants": 100,
   "DELETE:/api/core/tenants/": 100,
@@ -150,6 +155,8 @@ const API_ROLE_MAP: Record<string, number> = {
   "GET:/api/pelanggan": 10,
   "GET:/api/pelanggan/": 10,
   "POST:/api/pelanggan": 50,
+  "POST:/api/pelanggan/cek-wa": 20,
+  "POST:/api/pelanggan/import": 50,
   "PUT:/api/pelanggan/": 10,
   "DELETE:/api/pelanggan/": 50,
 

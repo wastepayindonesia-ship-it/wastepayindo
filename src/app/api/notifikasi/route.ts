@@ -17,7 +17,7 @@ import {
  * Jika tidak → simpan pending + kembalikan link wa.me untuk kirim manual.
  */
 export async function POST(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
+  const ctxResult = await requireTenantContext(request, "kasir");
   if (!ctxResult.success) return ctxResult.response;
   const { context } = ctxResult;
   const user = context.user;
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
+  const ctxResult = await requireTenantContext(request, "kasir");
   if (!ctxResult.success) return ctxResult.response;
   const { context } = ctxResult;
   const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);

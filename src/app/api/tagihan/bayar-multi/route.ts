@@ -1,22 +1,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { generateNoInvoice } from "@/lib/invoice-format";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { requireTenantContext, matchesTenantScope } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || (!hasRole(user, "kasir") && !hasRole(user, "admin"))) {
-    return NextResponse.json({ error: "Unauthorized — Khusus kasir & admin" }, { status: 401 });
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memproses pembayaran pelanggan." }, { status: 403 });
   }
+  const user = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   try {
     const body = await request.json();
-    const { tagihanId, durasiBulan = 1, metode = "transfer", catatan = "", buktiBayar = "" } = body;
+    const { tagihanId, durasiBulan = 1, metode = "transfer", buktiBayar = "" } = body;
+    const catatan = String(body.catatan ?? body.keterangan ?? "").trim();
 
     const id = parseInt(tagihanId, 10);
     const durasi = parseInt(durasiBulan, 10);
@@ -33,6 +37,9 @@ export async function POST(request: Request) {
 
     if (!currentTagihan) {
       return NextResponse.json({ error: "Tagihan awal tidak ditemukan" }, { status: 404 });
+    }
+    if (!matchesTenantScope(currentTagihan.tenantId ?? currentTagihan.pelanggan.tenantId, tenantScope)) {
+      return NextResponse.json({ error: "Forbidden: Tagihan bukan milik tenant Anda" }, { status: 403 });
     }
 
     const now = new Date();
@@ -58,11 +65,12 @@ export async function POST(request: Request) {
           data: {
             pelangganId: pelanggan.id,
             tagihanId: currentTagihan.id,
+            tenantId: currentTagihan.tenantId ?? pelanggan.tenantId ?? context.tenantId,
             jumlah: monthlyAmount,
             metode,
             status: "terverifikasi",
             catatan: durasi > 1
-              ? `Pembayaran Paket Dimuka (Bulan 1/${durasi})`
+              ? `Pembayaran Paket Dimuka (Bulan 1/${durasi})${catatan ? ` - ${catatan}` : ""}`
               : catatan,
             buktiBayar: savedBuktiBayar || null,
             tanggal: now,
@@ -100,6 +108,7 @@ export async function POST(request: Request) {
           nextTagihan = await tx.tagihan.create({
             data: {
               pelangganId: pelanggan.id,
+              tenantId: currentTagihan.tenantId ?? pelanggan.tenantId ?? context.tenantId,
               bulan: currBulan,
               tahun: currTahun,
               jumlah: monthlyAmount,
@@ -125,6 +134,7 @@ export async function POST(request: Request) {
           data: {
             pelangganId: pelanggan.id,
             tagihanId: nextTagihan.id,
+            tenantId: currentTagihan.tenantId ?? pelanggan.tenantId ?? context.tenantId,
             jumlah: monthlyAmount,
             metode,
             status: "terverifikasi",

@@ -170,6 +170,7 @@ function isGateway(metode: string) {
 export default function TagihanPage() {
   const { user } = useUser();
   const isPetugas = user?.role === "petugas";
+  const canManageBilling = user?.role === "admin" || user?.role === "superadmin";
   const { showToast } = useToast();
   const [tagihan, setTagihan] = useState<Tagihan[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -852,7 +853,7 @@ export default function TagihanPage() {
           tagihanId: showBayar.tagihanId,
           durasiBulan,
           metode: formBayar.metode,
-          keterangan: formBayar.catatan,
+          catatan: formBayar.catatan,
           buktiBayar: formBayar.buktiBayar,
         }),
       });
@@ -992,30 +993,29 @@ export default function TagihanPage() {
         </div>
 
         <div className="em-phead-actions">
+          {canManageBilling && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAutoGenerate(true);
+                setAutoResult(null);
+              }}
+              className="em-btn em-btn-primary"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>+ Auto-Generate</span>
+            </button>
+          )}
           {!isPetugas && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAutoGenerate(true);
-                  setAutoResult(null);
-                }}
-                className="em-btn em-btn-primary"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>+ Auto-Generate</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowKolektifModal(true)}
-                className="em-btn"
-                title="Pelunasan kolektif satu pintu untuk seluruh warga di bawah koordinator RT / pengelola"
-              >
-                <Users className="w-4 h-4" />
-                <span>Bayar Kolektif</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setShowKolektifModal(true)}
+              className="em-btn"
+              title="Pelunasan kolektif satu pintu untuk seluruh warga di bawah koordinator RT / pengelola"
+            >
+              <Users className="w-4 h-4" />
+              <span>Bayar Kolektif</span>
+            </button>
           )}
 
           {/* Dropdown Aksi & Cetak */}
@@ -2304,8 +2304,8 @@ export default function TagihanPage() {
                     )}
                   </select>
                   {isPetugas && (
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg px-3 py-2 mt-2">
-                      Anda mencatat <b>pembayaran tunai</b> — tercatat atas nama Anda & langsung lunas.
+                    <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg px-3 py-2 mt-2">
+                      Anda mencatat <b>pembayaran tunai</b> — tercatat atas nama Anda dengan status <b>pending</b> menunggu verifikasi admin.
                     </p>
                   )}
                   {formBayar.metode !== "tunai" ? (

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { getBrandConfig } from "@/lib/brand";
+import { useUser } from "@/hooks/useUser";
 import MarkdownReportView from "@/components/admin/MarkdownReportView";
 import VirtualCommandRoom, {
   AgentId,
@@ -273,6 +274,9 @@ export default function AiCommandHubPage() {
   const [editedText, setEditedText] = useState("");
   const [editedTitle, setEditedTitle] = useState("");
 
+  const { user } = useUser();
+  const canEditApiKey = user?.role === "admin" || user?.role === "superadmin";
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatHistories, activeAgent, isChatting]);
@@ -283,16 +287,23 @@ export default function AiCommandHubPage() {
       if (savedKey) {
         setClientGeminiKey(savedKey);
         setKeyInput(savedKey);
-        fetch("/api/ai-command", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "save_gemini_key", payload: { key: savedKey, skipTest: true } }),
-        }).catch(() => {});
       }
     }
     fetchData();
     handleTriggerDailyReport();
   }, []);
+
+  useEffect(() => {
+    if (!canEditApiKey || typeof window === "undefined") return;
+    const savedKey = localStorage.getItem("upsheru_gemini_key") || "";
+    if (savedKey) {
+      fetch("/api/ai-command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save_gemini_key", payload: { key: savedKey, skipTest: true } }),
+      }).catch(() => {});
+    }
+  }, [canEditApiKey]);
 
   const getHeaders = () => {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -307,7 +318,7 @@ export default function AiCommandHubPage() {
     try {
       const res = await fetch("/api/ai-command", { headers: getHeaders() });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setStats(data.stats);
         setHasServerGeminiKey(data.hasGeminiKey);
         if (data.reportArchive) {
@@ -319,6 +330,8 @@ export default function AiCommandHubPage() {
           second: "2-digit",
         });
         setLastRefreshed(timeNow);
+      } else if (!res.ok) {
+        setNotification(data.error || "Gagal memuat statistik AI Command Hub.");
       }
     } catch (e) {
       console.error("Gagal load data:", e);

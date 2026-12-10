@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { ROLE_HIERARCHY } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { requireTenantContext, withTenantWhere, matchesTenantScope } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki klaim petugas." }, { status: 403 });
+  }
+  const session = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   const isPetugas = session.role === "petugas";
   let petugasId: number | undefined = undefined;
@@ -19,7 +24,7 @@ export async function GET() {
     petugasId = petugas.id;
   }
 
-  const where = isPetugas ? { petugasId } : {};
+  const where = withTenantWhere(isPetugas ? { petugasId } : {}, tenantScope);
 
   const klaim = await prisma.klaimPetugas.findMany({
     where,
@@ -35,8 +40,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session || session.role !== "petugas") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki klaim petugas." }, { status: 403 });
+  }
+  const session = context.user;
+  if (session.role !== "petugas") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const petugas = await prisma.petugas.findUnique({ where: { userId: session.id } });
   if (!petugas) return NextResponse.json({ error: "Petugas tidak ditemukan" }, { status: 400 });
@@ -44,15 +55,17 @@ export async function POST(request: Request) {
   const body = await request.json();
   const { kategori, nominal, keterangan, fotoBukti } = body;
 
-  if (!kategori || !nominal || !keterangan) {
-    return NextResponse.json({ error: "Data tidak lengkap" }, { status: 400 });
+  const parsedNominal = parseFloat(String(nominal));
+  if (!kategori || !keterangan || !Number.isFinite(parsedNominal) || parsedNominal <= 0) {
+    return NextResponse.json({ error: "Data atau nominal klaim tidak valid" }, { status: 400 });
   }
 
   const klaim = await prisma.klaimPetugas.create({
     data: {
       petugasId: petugas.id,
+      tenantId: petugas.tenantId ?? context.tenantId,
       kategori,
-      nominal: parseFloat(nominal),
+      nominal: parsedNominal,
       keterangan,
       fotoBukti
     }
@@ -62,19 +75,32 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const roleLevel = ROLE_HIERARCHY[session.role as keyof typeof ROLE_HIERARCHY] || 0;
-  if (roleLevel < 50) return NextResponse.json({ error: "Hanya Admin/Superadmin yang bisa memproses klaim" }, { status: 403 });
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memproses klaim petugas." }, { status: 403 });
+  }
+  const session = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   const body = await request.json();
   const { id, status, catatanAdmin } = body;
 
-  if (!id || !status) return NextResponse.json({ error: "Data tidak lengkap" }, { status: 400 });
+  if (!id || !["disetujui", "ditolak"].includes(String(status))) {
+    return NextResponse.json({ error: "Data atau status persetujuan klaim tidak valid" }, { status: 400 });
+  }
 
-  const klaim = await prisma.klaimPetugas.findUnique({ where: { id: parseInt(id) } });
+  const parsedId = parseInt(String(id), 10);
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    return NextResponse.json({ error: "ID klaim tidak valid" }, { status: 400 });
+  }
+
+  const klaim = await prisma.klaimPetugas.findUnique({ where: { id: parsedId } });
   if (!klaim) return NextResponse.json({ error: "Klaim tidak ditemukan" }, { status: 404 });
+  if (!matchesTenantScope(klaim.tenantId, tenantScope)) {
+    return NextResponse.json({ error: "Forbidden: Klaim bukan milik tenant Anda" }, { status: 403 });
+  }
   if (klaim.status !== "menunggu") return NextResponse.json({ error: "Klaim sudah diproses sebelumnya" }, { status: 400 });
 
   const updatedKlaim = await prisma.$transaction(async (tx) => {
@@ -93,6 +119,7 @@ export async function PUT(request: Request) {
     if (status === "disetujui") {
       const p = await tx.pengeluaran.create({
         data: {
+          tenantId: klaim.tenantId ?? context.tenantId,
           tanggal: klaim.tanggal,
           kategori: klaim.kategori,
           jumlah: klaim.nominal,

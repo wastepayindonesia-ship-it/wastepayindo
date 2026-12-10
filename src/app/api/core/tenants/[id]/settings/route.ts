@@ -24,19 +24,20 @@ export async function GET(
     const session = await getSession();
     if (!session || (session.role !== "superadmin" && session.role !== "admin")) {
       return NextResponse.json(
-        { error: "Akses ditolak: Hanya Superadmin yang berwenang mengakses pengaturan tenant." },
+        { error: "Akses ditolak: Hanya admin mitra atau superadmin yang berwenang mengakses pengaturan tenant." },
         { status: 403, headers: corsHeaders }
       );
     }
 
     let targetId = id;
     if (id === "current" || id === "me") {
-      if (session.tenantId) {
-        targetId = session.tenantId;
-      } else {
-        const host = request.headers.get("host") || "";
-        targetId = host.includes("upsheru") ? "upsheru" : "upsheru";
+      if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+        return NextResponse.json(
+          { error: "Tenant aktif tidak terikat pada sesi pengguna ini." },
+          { status: 400, headers: corsHeaders }
+        );
       }
+      targetId = session.tenantId;
     }
 
     const tenant = await prisma.tenant.findFirst({
@@ -54,6 +55,13 @@ export async function GET(
       return NextResponse.json(
         { error: "Mitra tenant tidak ditemukan." },
         { status: 404, headers: corsHeaders }
+      );
+    }
+
+    if (session.role !== "superadmin" && tenant.id !== session.tenantId) {
+      return NextResponse.json(
+        { error: "Forbidden: Anda tidak berwenang mengakses pengaturan tenant lain." },
+        { status: 403, headers: corsHeaders }
       );
     }
 
@@ -168,19 +176,20 @@ export async function PUT(
     const session = await getSession();
     if (!session || (session.role !== "superadmin" && session.role !== "admin")) {
       return NextResponse.json(
-        { error: "Akses ditolak: Hanya Superadmin yang berwenang mengubah pengaturan." },
+        { error: "Akses ditolak: Hanya admin mitra atau superadmin yang berwenang mengubah pengaturan." },
         { status: 403, headers: corsHeaders }
       );
     }
 
     let targetId = id;
     if (id === "current" || id === "me") {
-      if (session.tenantId) {
-        targetId = session.tenantId;
-      } else {
-        const host = request.headers.get("host") || "";
-        targetId = host.includes("upsheru") ? "upsheru" : "upsheru";
+      if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+        return NextResponse.json(
+          { error: "Tenant aktif tidak terikat pada sesi pengguna ini." },
+          { status: 400, headers: corsHeaders }
+        );
       }
+      targetId = session.tenantId;
     }
 
     const tenant = await prisma.tenant.findFirst({
@@ -193,6 +202,13 @@ export async function PUT(
       return NextResponse.json(
         { error: "Mitra tenant tidak ditemukan." },
         { status: 404, headers: corsHeaders }
+      );
+    }
+
+    if (session.role !== "superadmin" && tenant.id !== session.tenantId) {
+      return NextResponse.json(
+        { error: "Forbidden: Anda tidak berwenang mengubah pengaturan tenant lain." },
+        { status: 403, headers: corsHeaders }
       );
     }
 

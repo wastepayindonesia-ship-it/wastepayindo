@@ -24,9 +24,20 @@ export default function RekonsiliasiPage() {
   const [hasil, setHasil] = useState<Rekonsiliasi | null>(null);
 
   const fetchData = useCallback(async () => {
-    const res = await fetch("/api/rekonsiliasi");
-    setData(await res.json());
-    setLoading(false);
+    try {
+      const res = await fetch("/api/rekonsiliasi");
+      if (res.ok) {
+        const json = await res.json();
+        setData(Array.isArray(json) ? json : []);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast(err.error || "Gagal memuat data rekonsiliasi", "error");
+      }
+    } catch {
+      toast("Terjadi kesalahan jaringan saat memuat rekonsiliasi", "error");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -35,18 +46,23 @@ export default function RekonsiliasiPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/rekonsiliasi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if (res.ok) {
-      const result = await res.json();
-      setHasil(result);
-      setForm({ totalTunaiFisik: "", catatan: "" });
-      fetchData();
-    } else {
-      toast("Gagal membuat rekonsiliasi", "error");
+    try {
+      const res = await fetch("/api/rekonsiliasi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (res.ok) {
+        const result = await res.json();
+        setHasil(result);
+        setForm({ totalTunaiFisik: "", catatan: "" });
+        fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast(err.error || "Gagal membuat rekonsiliasi", "error");
+      }
+    } catch {
+      toast("Terjadi kesalahan jaringan saat menyimpan rekonsiliasi", "error");
     }
   }
 

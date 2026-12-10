@@ -3,7 +3,7 @@ import { formatRupiah, KATEGORI_PENGELUARAN } from "@/lib/utils";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
-import { resolveTenantByHost, resolveTenantByIdWithDbFallback, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback, buildTenantFilter } from "@/lib/tenant";
 import { getBrandConfig } from "@/lib/brand";
 import { getSession } from "@/lib/auth";
 import { getAllowedMenus } from "@/lib/rbac";
@@ -129,7 +129,7 @@ async function getStats(tenantId: string, isPilot: boolean) {
         _sum: { jumlah: true },
       }),
       prisma.pembayaran.aggregate({
-        where: { ...tenantWhere, createdAt: { gte: bulanIniStart }, status: "terverifikasi" },
+        where: { ...tenantWhere, tanggal: { gte: bulanIniStart }, status: "terverifikasi" },
         _sum: { jumlah: true },
       }),
       prisma.komplain.count({ where: { ...tenantWhere, status: "baru" } }),
@@ -298,6 +298,9 @@ async function getCoreStats(): Promise<CoreStatsData> {
     recentRegistrations: [],
   };
 
+  const now = new Date();
+  const bulanIniStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
   try {
     const [
       totalTenants,
@@ -322,11 +325,11 @@ async function getCoreStats(): Promise<CoreStatsData> {
       }),
       prisma.pelanggan.count({ where: { deletedAt: null } }),
       prisma.pembayaran.aggregate({
-        where: { status: "terverifikasi" },
+        where: { status: "terverifikasi", tanggal: { gte: bulanIniStart } },
         _sum: { jumlah: true },
       }),
       prisma.pengangkutan.aggregate({
-        where: { deletedAt: null, status: "diambil" },
+        where: { deletedAt: null, status: "diambil", tanggal: { gte: bulanIniStart } },
         _sum: { berat: true, volume: true },
       }),
     ]);
@@ -373,7 +376,7 @@ async function getCoreStats(): Promise<CoreStatsData> {
 export default async function DashboardPage() {
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const tenantCtx = resolveTenantByHost(host);
+  const tenantCtx = await resolveTenantWithDbFallback(host);
   const session = await getSession();
 
   // Mode Platform Tunggal WastePay:
@@ -565,14 +568,14 @@ export default async function DashboardPage() {
     icon: React.ReactNode;
   }>;
 
-  const armadaMap = {
-    dump_truck: { e: "🚛" },
-    pickup: { e: "🛺" },
-    gerobak: { e: "🛞" },
+  const armadaMap: Record<string, string> = {
+    dump_truck: "Dump Truck",
+    pickup: "Pickup",
+    gerobak: "Gerobak",
   };
   const armadaStr =
     stats.armadaPerJenis.length > 0
-      ? stats.armadaPerJenis.map((a) => `${(armadaMap as any)[a.jenis]?.e || "🚗"} ${a._count.id}`).join(" • ")
+      ? stats.armadaPerJenis.map((a) => `${armadaMap[a.jenis] || a.jenis} (${a._count.id})`).join(" · ")
       : "Belum ada armada aktif";
 
   return (

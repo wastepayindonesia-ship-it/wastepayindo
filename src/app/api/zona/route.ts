@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 /**
  * Zona area pengambilan sampah di dalam satu kelurahan.
@@ -8,14 +9,25 @@ import { logAudit } from "@/lib/audit";
  * - POST → buat zona custom (nama, keterangan, warna, kelurahanId, petugasIds, wilayahIds)
  */
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki daftar zona mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   const url = new URL(request.url);
   const kelurahanId = url.searchParams.get("kelurahanId");
 
   const zona = await prisma.zona.findMany({
-    where: {
-      deletedAt: null,
-      ...(kelurahanId ? { kelurahanId: parseInt(kelurahanId) } : {}),
-    },
+    where: withTenantWhere(
+      {
+        deletedAt: null,
+        ...(kelurahanId ? { kelurahanId: parseInt(kelurahanId, 10) } : {}),
+      },
+      tenantScope
+    ),
     include: {
       kelurahan: { select: { id: true, nama: true, kecamatan: true, kode: true } },
       wilayah: {
@@ -36,6 +48,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak membuat zona mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   try {
     const body = await request.json();
     const { nama, keterangan, warna, kelurahanId, petugasIds, wilayahIds } = body;
@@ -50,6 +70,7 @@ export async function POST(request: Request) {
     const zona = await prisma.$transaction(async (tx) => {
       const created = await tx.zona.create({
         data: {
+          tenantId: context.tenantId,
           nama: nama.trim(),
           keterangan: keterangan?.trim() || null,
           warna: warna || null,
@@ -67,7 +88,7 @@ export async function POST(request: Request) {
       }
       if (Array.isArray(wilayahIds) && wilayahIds.length > 0) {
         await tx.wilayah.updateMany({
-          where: { id: { in: wilayahIds.map(Number) } },
+          where: withTenantWhere({ id: { in: wilayahIds.map(Number) } }, tenantScope),
           data: { zonaId: created.id },
         });
       }

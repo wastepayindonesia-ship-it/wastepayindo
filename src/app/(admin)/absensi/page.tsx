@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
+import { Printer } from "lucide-react";
+import { useUser } from "@/hooks/useUser";
 import { getBrandConfig } from "@/lib/brand";
 
 type AbsensiRecord = {
@@ -17,6 +19,8 @@ type AbsensiRecord = {
 };
 
 export default function AbsensiPage() {
+  const { user } = useUser();
+  const canPrintRekap = user?.role === "admin" || user?.role === "superadmin";
   const [data, setData] = useState<AbsensiRecord[]>([]);
   const [statusHariIni, setStatusHariIni] = useState<{
     id: number;
@@ -35,8 +39,16 @@ export default function AbsensiPage() {
       const res = await fetch("/api/absensi");
       const json = await res.json();
       if (res.ok) {
-        setData(json.absensi || []);
-        setStatusHariIni(json.statusHariIni);
+        setData(Array.isArray(json.absensi) ? json.absensi : []);
+        const todayRecord =
+          json.statusHariIniRecord !== undefined
+            ? json.statusHariIniRecord
+            : typeof json.statusHariIni === "object"
+            ? json.statusHariIni
+            : null;
+        setStatusHariIni(todayRecord);
+      } else {
+        setError(json.error || "Gagal mengambil data absensi.");
       }
     } catch {
       setError("Gagal mengambil data absensi.");
@@ -106,14 +118,16 @@ export default function AbsensiPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-none mb-1">Absensi Petugas</h1>
           <p className="text-sm text-slate-500 font-medium">Pencatatan presensi kerja dan jam operasional armada petugas</p>
         </div>
-        <Link
-          href={`/absensi-cetak?bulan=${new Date().getMonth() + 1}&tahun=${new Date().getFullYear()}`}
-          target="_blank"
-          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] transition-all flex items-center gap-2"
-        >
-          <span>🖨</span>
-          <span>Rekap Absensi</span>
-        </Link>
+        {canPrintRekap && (
+          <Link
+            href={`/absensi-cetak?bulan=${new Date().getMonth() + 1}&tahun=${new Date().getFullYear()}`}
+            target="_blank"
+            className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] transition-all flex items-center gap-2"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Rekap Absensi</span>
+          </Link>
+        )}
       </div>
 
       {error && (

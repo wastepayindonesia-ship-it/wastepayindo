@@ -1,16 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 const JENIS_VALID = ["dump_truck", "pickup", "gerobak"];
 
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki daftar kendaraan mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   const url = new URL(request.url);
   // ?lokasi=1 → sertakan lokasi terakhir tiap kendaraan (utk peta realtime)
   const withLokasi = url.searchParams.get("lokasi") === "1";
 
   const kendaraan = await prisma.kendaraan.findMany({
-    where: { deletedAt: null },
+    where: withTenantWhere({ deletedAt: null }, tenantScope),
     include: {
       petugas: { select: { id: true, nama: true } },
       _count: { select: { pengangkutan: true } },
@@ -49,6 +58,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak menambah kendaraan mitra." }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { nama, platNomor, jenis, kapasitas, petugasId } = body;
@@ -62,6 +78,7 @@ export async function POST(request: Request) {
 
     const kendaraan = await prisma.kendaraan.create({
       data: {
+        tenantId: context.tenantId,
         nama,
         platNomor: platNomor || null,
         jenis: jenis || "dump_truck",

@@ -2,21 +2,32 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
-import { getSession } from "@/lib/auth";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki pengeluaran operasional." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   const { searchParams } = new URL(request.url);
   const bulan = searchParams.get("bulan");
   const tahun = searchParams.get("tahun");
 
-  const where: Prisma.PengeluaranWhereInput = {};
+  const baseWhere: Prisma.PengeluaranWhereInput = {};
   if (bulan && tahun) {
-    const b = parseInt(bulan);
-    const t = parseInt(tahun);
-    const startDate = new Date(t, b - 1, 1);
-    const nextMonthStart = new Date(t, b, 1);
-    where.tanggal = { gte: startDate, lt: nextMonthStart };
+    const b = parseInt(bulan, 10);
+    const t = parseInt(tahun, 10);
+    if (Number.isInteger(b) && b >= 1 && b <= 12 && Number.isInteger(t) && t >= 2000) {
+      const startDate = new Date(t, b - 1, 1);
+      const nextMonthStart = new Date(t, b, 1);
+      baseWhere.tanggal = { gte: startDate, lt: nextMonthStart };
+    }
   }
+  const where = withTenantWhere(baseWhere, tenantScope);
 
   const pengeluaran = await prisma.pengeluaran.findMany({
     where,
@@ -31,6 +42,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak mencatat pengeluaran operasional." }, { status: 403 });
+  }
+  const user = context.user;
+
   try {
     const body = await request.json();
     const { tanggal, kategori, jumlah, keterangan, bukti } = body;
@@ -44,14 +63,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Jumlah harus angka positif" }, { status: 400 });
     }
 
-    // Atribusi pencatat dari session, bukan body (anti spoofing)
-    const user = await getSession();
-    if (!user || !user.id) {
-      return NextResponse.json({ error: "Sesi tidak valid" }, { status: 401 });
-    }
-
     const pengeluaran = await prisma.pengeluaran.create({
       data: {
+        tenantId: context.tenantId,
         tanggal: tanggal ? new Date(tanggal) : new Date(),
         kategori,
         jumlah: nominal,

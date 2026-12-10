@@ -35,6 +35,9 @@ export async function GET(request: Request) {
       pengangkutanAgg,
       notifGagalCount,
       ledgers,
+      pelangganByTenant,
+      tagihanByTenant,
+      pembayaranByTenant,
     ] = await Promise.all([
       prisma.tenant.findMany({
         include: {
@@ -85,7 +88,46 @@ export async function GET(request: Request) {
         orderBy: { createdAt: "desc" },
         take: 20,
       }),
+      prisma.pelanggan.groupBy({
+        by: ["tenantId"],
+        where: { deletedAt: null },
+        _count: { id: true },
+      }),
+      prisma.tagihan.groupBy({
+        by: ["tenantId", "status"],
+        where: { deletedAt: null },
+        _sum: { jumlah: true },
+        _count: { id: true },
+      }),
+      prisma.pembayaran.groupBy({
+        by: ["tenantId"],
+        where: { status: "terverifikasi" },
+        _sum: { jumlah: true },
+        _count: { id: true },
+      }),
     ]);
+
+    const wargaCountMap = new Map<string, number>();
+    for (const row of pelangganByTenant) {
+      wargaCountMap.set(row.tenantId ?? "tenant-pilot-upsheru", row._count.id);
+    }
+    const tagihanMetricsMap = new Map<string, { billed: number; lunasNominal: number; lunasCount: number }>();
+    for (const row of tagihanByTenant) {
+      const tid = row.tenantId ?? "tenant-pilot-upsheru";
+      const cur = tagihanMetricsMap.get(tid) || { billed: 0, lunasNominal: 0, lunasCount: 0 };
+      const sum = row._sum.jumlah || 0;
+      cur.billed += sum;
+      if (row.status === "lunas") {
+        cur.lunasNominal += sum;
+        cur.lunasCount += row._count.id;
+      }
+      tagihanMetricsMap.set(tid, cur);
+    }
+    const revMetricsMap = new Map<string, number>();
+    for (const row of pembayaranByTenant) {
+      const tid = row.tenantId ?? "tenant-pilot-upsheru";
+      revMetricsMap.set(tid, (revMetricsMap.get(tid) || 0) + (row._sum.jumlah || 0));
+    }
 
     // 1. Ekosistem & Tenant Metrics
     const totalTenants = tenants.length;
@@ -114,7 +156,7 @@ export async function GET(request: Request) {
 
     const duitkuVolume = duitkuAgg._sum.amount || 0;
     const duitkuTxCount = duitkuAgg._count || 0;
-    const digitalPaymentRate = lunasCount > 0 ? Math.round((duitkuTxCount / lunasCount) * 100) : 0;
+    const digitalPaymentRate = lunasCount > 0 ? Math.min(100, Math.round((duitkuTxCount / lunasCount) * 100)) : 0;
 
     // Micro-fee & Komisi platform WastePay (Agregasi riil dari TenantLedger)
     let platformFeeIncome = 0;
@@ -183,10 +225,7 @@ export async function GET(request: Request) {
         tipe: t.tipePengelola,
         status: t.status,
       });
-      // Jika pilot UPS HERU, tambahkan jumlah pelanggan riil di DB
-      if (t.slug === "upsheru") {
-        reg.totalWarga += pelangganCount;
-      }
+      reg.totalWarga += wargaCountMap.get(t.id) || 0;
     }
 
     const realRegions = Array.from(regionMap.values()).map((r) => ({
@@ -288,6 +327,14 @@ export async function GET(request: Request) {
             customDomain: t.customDomain,
             subdomain: t.subdomain,
             createdAt: t.createdAt,
+            metrics: {
+              totalWarga: wargaCountMap.get(t.id) || 0,
+              collectionRate: (() => {
+                const tm = tagihanMetricsMap.get(t.id);
+                return tm && tm.billed > 0 ? Math.round((tm.lunasNominal / tm.billed) * 100) : 0;
+              })(),
+              verifiedRevenue: revMetricsMap.get(t.id) || 0,
+            },
             hasDedicatedDb: Boolean(t.dbConnectionString),
             waConfig: t.waConfig,
             quotaUsage: t.quotaUsage,

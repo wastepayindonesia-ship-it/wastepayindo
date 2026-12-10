@@ -1,31 +1,33 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
+import { requireTenantContext } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
-async function requireAdminSession(request: Request) {
-  const user = await getSession(request);
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!hasRole(user, "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-  return null;
+function toScopedKey(baseKey: string, tenantId: string, isPilot: boolean): string {
+  return isPilot ? baseKey : `${baseKey}__${tenantId}`;
 }
 
 export async function GET(request: Request) {
-  const authError = await requireAdminSession(request);
-  if (authError) return authError;
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki template pesan mitra." }, { status: 403 });
+  }
 
   try {
+    const suffix = context.isPilot ? "" : `__${context.tenantId}`;
     const recs = await prisma.pengaturan.findMany({
-      where: { key: { startsWith: "WA_TEMPLATE_" } },
+      where: context.isPilot
+        ? { key: { startsWith: "WA_TEMPLATE_" }, NOT: { key: { contains: "__" } } }
+        : { key: { startsWith: "WA_TEMPLATE_", endsWith: suffix } },
     });
     const map: Record<string, string> = {};
-    for (const r of recs) map[r.key] = r.value;
+    for (const r of recs) {
+      const cleanKey = suffix && r.key.endsWith(suffix) ? r.key.slice(0, -suffix.length) : r.key;
+      map[cleanKey] = r.value;
+    }
     return NextResponse.json(map);
   } catch (error) {
     console.error("[Template Pesan GET] Error:", error);
@@ -34,8 +36,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authError = await requireAdminSession(request);
-  if (authError) return authError;
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak mengubah template pesan mitra." }, { status: 403 });
+  }
 
   try {
     const body = await request.json().catch(() => null);
@@ -44,11 +50,12 @@ export async function POST(request: Request) {
     }
 
     for (const [key, value] of Object.entries(body)) {
-      if (typeof value === "string" && key.startsWith("WA_TEMPLATE_")) {
+      if (typeof value === "string" && key.startsWith("WA_TEMPLATE_") && !key.includes("__")) {
+        const scopedKey = toScopedKey(key, context.tenantId, context.isPilot);
         await prisma.pengaturan.upsert({
-          where: { key },
-          update: { value },
-          create: { key, value },
+          where: { key: scopedKey },
+          update: { value, tenantId: context.tenantId },
+          create: { key: scopedKey, value, tenantId: context.tenantId },
         });
       }
     }

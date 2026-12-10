@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 function csvEscape(value: string | number | null | undefined): string {
   let s = value == null ? "" : String(value);
@@ -13,6 +14,16 @@ function csvEscape(value: string | number | null | undefined): string {
 }
 
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: "Portal pusat tidak memiliki ekspor pembayaran operasional mitra." },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const now = new Date();
   
@@ -24,10 +35,13 @@ export async function GET(request: Request) {
   const tahun = parseInt(searchParams.get("tahun") || String(now.getFullYear())) || now.getFullYear();
   const filterStatus = searchParams.get("status") || "all";
 
-  const whereClause: any = {
-    tahun,
-    deletedAt: null,
-  };
+  const whereClause: any = withTenantWhere(
+    {
+      tahun,
+      deletedAt: null,
+    },
+    { tenantId: context.tenantId, isPilot: context.isPilot }
+  );
   
   if (filterBulan !== null) {
     whereClause.bulan = filterBulan;

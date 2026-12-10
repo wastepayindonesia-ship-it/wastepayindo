@@ -62,16 +62,27 @@ export default function PengangkutanPage() {
   }>({ status: "", volume: "", berat: "", jenisSampah: "", catatan: "", kendaraanId: "" });
 
   const fetchData = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (tanggal) params.set("tanggal", tanggal);
-    if (statusFilter) params.set("status", statusFilter);
-    if (kendaraanFilter) params.set("kendaraanId", kendaraanFilter);
-    // Petugas login → hanya tugas miliknya (server resolve via link userId → petugasId)
-    if (user?.role === "petugas") params.set("saya", "1");
+    try {
+      const params = new URLSearchParams();
+      if (tanggal) params.set("tanggal", tanggal);
+      if (statusFilter) params.set("status", statusFilter);
+      if (kendaraanFilter) params.set("kendaraanId", kendaraanFilter);
+      // Petugas login → hanya tugas miliknya (server resolve via link userId → petugasId)
+      if (user?.role === "petugas") params.set("saya", "1");
 
-    const res = await fetch(`/api/pengangkutan?${params}`);
-    setData(await res.json());
-    setLoading(false);
+      const res = await fetch(`/api/pengangkutan?${params}`);
+      if (res.ok) {
+        const json = await res.json();
+        setData(Array.isArray(json) ? json : []);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast(err.error || "Gagal memuat data pengangkutan", "error");
+      }
+    } catch {
+      toast("Terjadi kesalahan jaringan saat memuat pengangkutan", "error");
+    } finally {
+      setLoading(false);
+    }
   }, [tanggal, statusFilter, kendaraanFilter, user]);
 
   useEffect(() => {

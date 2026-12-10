@@ -32,8 +32,19 @@ export async function POST(
       );
     }
 
-    const tenant = await prisma.tenant.findUnique({
-      where: { id },
+    let targetId = id;
+    if (id === "current" || id === "me") {
+      if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+        return NextResponse.json(
+          { error: "Tenant aktif tidak terikat pada sesi pengguna ini." },
+          { status: 400, headers: corsHeaders }
+        );
+      }
+      targetId = session.tenantId;
+    }
+
+    const tenant = await prisma.tenant.findFirst({
+      where: { OR: [{ id: targetId }, { slug: targetId }] },
       include: {
         waConfig: true,
         quotaUsage: true,
@@ -44,6 +55,13 @@ export async function POST(
       return NextResponse.json(
         { error: "Tenant tidak ditemukan." },
         { status: 404, headers: corsHeaders }
+      );
+    }
+
+    if (session.role !== "superadmin" && tenant.id !== session.tenantId) {
+      return NextResponse.json(
+        { error: "Forbidden: Anda tidak berwenang mengakses perangkat WA tenant lain." },
+        { status: 403, headers: corsHeaders }
       );
     }
 

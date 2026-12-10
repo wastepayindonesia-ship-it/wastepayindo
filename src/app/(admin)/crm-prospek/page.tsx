@@ -123,9 +123,13 @@ export default function CrmProspekPage() {
         setLeads((prev) =>
           prev.map((l) => (l.id === id ? { ...l, status: newStatus } : l))
         );
+        toast("Status prospek mitra diperbarui.", "success");
+      } else {
+        toast(data.error || "Gagal memperbarui status prospek.", "error");
       }
     } catch (err) {
       console.error("Gagal update status:", err);
+      toast("Terjadi kesalahan jaringan saat memperbarui status.", "error");
     }
   };
 

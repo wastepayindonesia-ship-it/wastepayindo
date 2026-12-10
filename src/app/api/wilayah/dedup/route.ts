@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
-import { requireRole } from "@/lib/server-rbac";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +19,15 @@ function normalizeName(nama: string): string {
  */
 export async function GET(request: Request) {
   try {
-    const auth = await requireRole(request, "admin");
-    if (auth instanceof NextResponse) return auth;
+    const ctxResult = await requireTenantContext(request, "admin");
+    if (!ctxResult.success) return ctxResult.response;
+    if (ctxResult.context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak mengelola deduplikasi wilayah." }, { status: 403 });
+    }
+    const tenantScope = { tenantId: ctxResult.context.tenantId, isPilot: ctxResult.context.isPilot };
 
     const allWilayah = await prisma.wilayah.findMany({
+      where: withTenantWhere({}, tenantScope),
       include: {
         kelurahanRef: {
           select: { id: true, nama: true, kecamatan: true, kota: true },
@@ -118,10 +123,15 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
-    const auth = await requireRole(request, "admin");
-    if (auth instanceof NextResponse) return auth;
+    const ctxResult = await requireTenantContext(request, "admin");
+    if (!ctxResult.success) return ctxResult.response;
+    if (ctxResult.context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak mengelola deduplikasi wilayah." }, { status: 403 });
+    }
+    const tenantScope = { tenantId: ctxResult.context.tenantId, isPilot: ctxResult.context.isPilot };
 
     const allWilayah = await prisma.wilayah.findMany({
+      where: withTenantWhere({}, tenantScope),
       include: {
         kelurahanRef: {
           select: { id: true, nama: true, kecamatan: true },

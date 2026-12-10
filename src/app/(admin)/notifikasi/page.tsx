@@ -91,6 +91,8 @@ function NotifikasiContent() {
     untukWilayahId: "",
   });
 
+  const isAdminOrSuper = user?.role === "admin" || user?.role === "superadmin";
+
   // Sync tab with URL if changed
   useEffect(() => {
     const tabParam = searchParams.get("tab");
@@ -100,10 +102,10 @@ function NotifikasiContent() {
       setActiveTab("broadcast");
     } else if (tabParam === "riwayat") {
       setActiveTab("riwayat");
-    } else if (tabParam === "template") {
-      setActiveTab("riwayat");
+    } else if (tabParam === "template" && isAdminOrSuper) {
+      setActiveTab("template");
     }
-  }, [searchParams]);
+  }, [searchParams, isAdminOrSuper]);
 
   // Fetch Notifikasi data
   const fetchNotifData = useCallback(async (statusOverride?: string) => {
@@ -115,8 +117,17 @@ function NotifikasiContent() {
         fetch("/api/pelanggan"),
         fetch(`/api/notifikasi${query}`),
       ]);
-      setPelangganList(await pelRes.json());
-      setRiwayat(await notifRes.json());
+      if (pelRes.ok) {
+        const pelData = await pelRes.json();
+        setPelangganList(Array.isArray(pelData) ? pelData : []);
+      }
+      if (notifRes.ok) {
+        const notifData = await notifRes.json();
+        setRiwayat(Array.isArray(notifData) ? notifData : []);
+      } else {
+        const err = await notifRes.json().catch(() => ({}));
+        showToast(err.error || "Gagal memuat riwayat notifikasi", "error");
+      }
     } catch {
       showToast("Gagal memuat notifikasi", "error");
     } finally {
@@ -184,8 +195,14 @@ function NotifikasiContent() {
         fetch("/api/pengumuman"),
         fetch("/api/wilayah"),
       ]);
-      setPengumuman(await pengumumanRes.json());
-      setWilayahList(await wilayahRes.json());
+      if (pengumumanRes.ok) {
+        const pengData = await pengumumanRes.json();
+        setPengumuman(Array.isArray(pengData) ? pengData : []);
+      }
+      if (wilayahRes.ok) {
+        const wilData = await wilayahRes.json();
+        setWilayahList(Array.isArray(wilData) ? wilData : []);
+      }
     } catch {
       showToast("Gagal memuat pengumuman", "error");
     } finally {
@@ -308,7 +325,7 @@ function NotifikasiContent() {
             </svg>
             Kirim Notifikasi WA
           </button>
-        ) : (
+        ) : activeTab === "pengumuman" && isAdminOrSuper ? (
           <button
             onClick={() => setShowPengumumanForm(true)}
             className="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm hover:shadow active:scale-[0.98] transition-all flex items-center gap-2 self-start sm:self-auto"
@@ -318,7 +335,7 @@ function NotifikasiContent() {
             </svg>
             Buat Pengumuman Baru
           </button>
-        )}
+        ) : null}
       </div>
 
       {/* Tabs */}
@@ -362,16 +379,18 @@ function NotifikasiContent() {
           </span>
         </button>
 
-        <button
-          onClick={() => setActiveTab("template")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === "template"
-              ? "bg-emerald-700 text-white shadow-sm"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+        {isAdminOrSuper && (
+          <button
+            onClick={() => setActiveTab("template")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+              activeTab === "template"
+                ? "bg-emerald-700 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <span>⚙️ Template Pesan</span>
-        </button>
+          <span>Template Pesan</span>
+          </button>
+        )}
       </div>
 
       {/* ========================================================================= */}

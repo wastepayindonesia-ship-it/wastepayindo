@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { validateWaNumber } from "@/lib/wa";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { requireTenantContext, buildTenantFilter } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function POST(request: Request) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: "Portal pusat tidak memiliki daftar pelanggan operasional." },
+      { status: 403 }
+    );
   }
-
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const tenantScope = !tenantCtx.isCore
-    ? buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot)
-    : {};
+  const session = context.user;
+  const tenantScope = buildTenantFilter(context.tenantId, context.isPilot);
 
   try {
     const body = await request.json().catch(() => ({}));

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getLaporan, labelKategoriPengeluaran, labelJenisSampah } from "@/lib/laporan";
+import { getLaporan, labelKategoriPengeluaran } from "@/lib/laporan";
+import { requireTenantContext } from "@/lib/tenant";
 
 function csvEscape(value: string | number | null | undefined): string {
   let s = value == null ? "" : String(value);
@@ -19,6 +20,16 @@ function csvEscape(value: string | number | null | undefined): string {
  * Ekspor laporan keuangan & operasional lengkap dalam format CSV multi-seksi berstandar audit.
  */
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: "Portal pusat tidak memiliki ekspor laporan operasional mitra." },
+      { status: 403 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const now = new Date();
   const bulan = Math.min(
@@ -27,18 +38,22 @@ export async function GET(request: Request) {
   );
   const tahun = parseInt(searchParams.get("tahun") || String(now.getFullYear())) || now.getFullYear();
 
-  const data = await getLaporan(bulan, tahun);
+  const data = await getLaporan(bulan, tahun, {
+    tenantId: context.tenantId,
+    isPilot: context.isPilot,
+  });
   const NAMA_BULAN = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember",
   ];
   const periode = `${NAMA_BULAN[bulan - 1]} ${tahun}`;
+  const brandLabel = (context.tenant.branding?.namaMitra || context.tenant.namaMitra || "WastePay").toUpperCase();
 
   const rows: (string | number | null)[][] = [];
 
   // 1. HEADER DOKUMEN
   rows.push(["LAPORAN KEUANGAN & OPERASIONAL EKSEKUTIF"]);
-  rows.push(["UPS HERU KOTA DEPOK (WASTEPAY)"]);
+  rows.push([`${brandLabel} (WASTEPAY)`]);
   rows.push([`Periode: ${periode}`]);
   rows.push([`Standar Akuntansi: PSAK 72 (Pendapatan Kontrak) & PSAK 71 (Instrumen Keuangan)`]);
   rows.push([`Tanggal Unduh: ${new Date().toISOString()}`]);

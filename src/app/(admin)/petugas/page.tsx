@@ -103,11 +103,21 @@ export default function PetugasPage() {
         fetch("/api/kelurahan"),
         fetch("/api/zona"),
       ]);
-      const data = await petugasRes.json();
-      setPetugas(Array.isArray(data) ? data : data.petugas ?? []);
-      setAkunTersedia(Array.isArray(data) ? [] : data.akunTersedia ?? []);
-      setKelurahanList(await kelurahanRes.json());
-      setZonaList(await zonaRes.json());
+      if (petugasRes.ok) {
+        const data = await petugasRes.json();
+        setPetugas(Array.isArray(data) ? data : data.petugas ?? []);
+        setAkunTersedia(Array.isArray(data) ? [] : data.akunTersedia ?? []);
+      } else {
+        showToast("Gagal memuat daftar petugas", "error");
+      }
+      if (kelurahanRes.ok) {
+        const kData = await kelurahanRes.json();
+        setKelurahanList(Array.isArray(kData) ? kData : []);
+      }
+      if (zonaRes.ok) {
+        const zData = await zonaRes.json();
+        setZonaList(Array.isArray(zData) ? zData : []);
+      }
     } catch {
       showToast("Gagal memuat data", "error");
     } finally {

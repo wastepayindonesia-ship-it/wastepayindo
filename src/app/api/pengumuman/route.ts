@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
-import { getSession } from "@/lib/auth";
 import { toBoolean } from "@/lib/utils";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki pengumuman mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   const pengumuman = await prisma.pengumuman.findMany({
+    where: withTenantWhere({}, tenantScope),
     include: {
       createdBy: { select: { id: true, nama: true } },
       untukWilayah: { select: { id: true, nama: true } },
@@ -16,15 +25,17 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak membuat pengumuman mitra." }, { status: 403 });
+  }
+  const user = context.user;
+
   try {
     const body = await request.json();
     const { judul, isi, penting, untukWilayahId } = body;
-
-    // Atribusi pembuat dari session, bukan body (anti spoofing)
-    const user = await getSession();
-    if (!user || !user.id) {
-      return NextResponse.json({ error: "Sesi tidak valid" }, { status: 401 });
-    }
 
     if (!judul || !isi) {
       return NextResponse.json({ error: "Judul dan isi harus diisi" }, { status: 400 });
@@ -32,6 +43,7 @@ export async function POST(request: Request) {
 
     const pengumuman = await prisma.pengumuman.create({
       data: {
+        tenantId: context.tenantId,
         judul,
         isi,
         penting: toBoolean(penting),

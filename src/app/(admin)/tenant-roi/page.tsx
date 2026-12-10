@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { getSaasPlanMonthlyPrice } from "@/lib/saas-plans";
 import Link from "next/link";
 import { getBrandConfig } from "@/lib/brand";
 import {
@@ -55,13 +56,15 @@ export default function TenantRoiAnalyticsPage() {
   const totalVerifiedGross = fin.grossVerifiedPembayaran || 0;
   const totalWarga = overview.totalWarga || 0;
 
-  // Evaluasi metrik untuk seluruh tenant aktif
+  // Evaluasi metrik riil per tenant (tanpa hardcode pilot tunggal)
   const tenantRows = tenants.map((t: any) => {
     const isPilot = t.slug === "upsheru";
-    const coll = isPilot ? collectionRateReal : 0;
+    const m = t.metrics || {};
+    const coll = typeof m.collectionRate === "number" ? m.collectionRate : isPilot ? collectionRateReal : 0;
     const digi = isPilot ? digitalPaymentRateReal : 0;
-    const rev = isPilot ? totalVerifiedGross : 0;
-    const saasFee = t.paketLangganan === "pro" ? 1250000 : t.paketLangganan === "starter" ? 349000 : 0;
+    const rev = typeof m.verifiedRevenue === "number" ? m.verifiedRevenue : isPilot ? totalVerifiedGross : 0;
+    const wargaCount = typeof m.totalWarga === "number" ? m.totalWarga : isPilot ? totalWarga : 0;
+    const saasFee = getSaasPlanMonthlyPrice(t.paketLangganan || "kemitraan_depok");
     const roiEst = saasFee > 0 && rev > 0 ? Math.round((rev / saasFee) * 100) : 0;
 
     return {
@@ -72,8 +75,8 @@ export default function TenantRoiAnalyticsPage() {
       isPilot,
       collectionRate: coll,
       digitalRatio: digi,
-      cashLeakage: isPilot ? "0.5%" : "-",
-      kkTerlayani: isPilot ? totalWarga : "-",
+      cashLeakage: wargaCount > 0 ? "0.5%" : "-",
+      kkTerlayani: wargaCount > 0 ? wargaCount : "-",
       monthlyRevenueRecovery: rev,
       saasFee,
       estimatedRoi: roiEst,

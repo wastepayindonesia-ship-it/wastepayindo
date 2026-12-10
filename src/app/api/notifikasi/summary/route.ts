@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { formatRupiah } from "@/lib/utils";
-import { resolveTenantByHost } from "@/lib/tenant";
+import {
+  getTenantFromRequest,
+  resolveTenantByIdWithDbFallback,
+  buildTenantFilter,
+} from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -28,18 +31,16 @@ export type NotificationSummaryResponse = {
   items: NotificationItem[];
 };
 
-export async function GET() {
-  const user = await getSession();
+export async function GET(request: Request) {
+  const user = await getSession(request);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const headersList = await headers();
-  const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const tenantCtx = resolveTenantByHost(host);
+  const tenantCtx = await getTenantFromRequest(request);
 
-  // Isolasi Notifikasi untuk Domain Core SaaS (o2whero.com)
-  if (tenantCtx.isCore) {
+  // Isolasi Notifikasi untuk Superadmin di Domain Core SaaS (WastePay Control Tower)
+  if (tenantCtx.isCore && user.role === "superadmin") {
     try {
       const pendingMitraCount = await prisma.mitraRegistration.count({
         where: { status: "menunggu_review" },
@@ -80,6 +81,23 @@ export async function GET() {
     }
   }
 
+  // Mitra di host utama WastePay diisolasi ketat ke `user.tenantId` miliknya
+  let effectiveTenantId = tenantCtx.tenant.id;
+  let effectiveIsPilot = tenantCtx.isPilot;
+  if (tenantCtx.isCore) {
+    if (!user.tenantId || user.tenantId === "tenant-core-o2w") {
+      return NextResponse.json({
+        totalCount: 0,
+        counts: { pembayaran: 0, pendaftaran: 0, komplain: 0 },
+        items: [],
+      });
+    }
+    const mitraCfg = await resolveTenantByIdWithDbFallback(user.tenantId);
+    effectiveTenantId = user.tenantId;
+    effectiveIsPilot = mitraCfg?.slug === "upsheru";
+  }
+  const tenantFilter = buildTenantFilter(effectiveTenantId, effectiveIsPilot);
+
   try {
     const [
       pendingPembayaranCount,
@@ -89,11 +107,11 @@ export async function GET() {
       calonList,
       komplainList,
     ] = await Promise.all([
-      prisma.pembayaran.count({ where: { status: "pending", metode: { not: "duitku" } } }),
-      prisma.pelanggan.count({ where: { status: "calon", deletedAt: null } }),
-      prisma.komplain.count({ where: { status: "baru" } }),
+      prisma.pembayaran.count({ where: { ...tenantFilter, status: "pending", metode: { not: "duitku" } } }),
+      prisma.pelanggan.count({ where: { ...tenantFilter, status: "calon", deletedAt: null } }),
+      prisma.komplain.count({ where: { ...tenantFilter, status: "baru" } }),
       prisma.pembayaran.findMany({
-        where: { status: "pending", metode: { not: "duitku" } },
+        where: { ...tenantFilter, status: "pending", metode: { not: "duitku" } },
         include: {
           pelanggan: { select: { nama: true } },
           tagihan: { select: { id: true, noInvoice: true } },
@@ -102,13 +120,13 @@ export async function GET() {
         take: 5,
       }),
       prisma.pelanggan.findMany({
-        where: { status: "calon", deletedAt: null },
+        where: { ...tenantFilter, status: "calon", deletedAt: null },
         select: { id: true, nama: true, noTelepon: true, alamat: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         take: 5,
       }),
       prisma.komplain.findMany({
-        where: { status: "baru" },
+        where: { ...tenantFilter, status: "baru" },
         include: {
           pelanggan: { select: { nama: true } },
         },

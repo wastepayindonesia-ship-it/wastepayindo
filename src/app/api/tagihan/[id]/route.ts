@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
-import { getSession } from "@/lib/auth";
+import { requireTenantContext, matchesTenantScope } from "@/lib/tenant";
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak mengubah tagihan mitra." }, { status: 403 });
+  }
+  const session = context.user;
+
   try {
-    const id = parseInt((await params).id);
-    if (!Number.isInteger(id)) {
+    const id = parseInt((await params).id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
       return NextResponse.json({ error: "ID tidak valid" }, { status: 400 });
     }
 
@@ -17,16 +25,17 @@ export async function PUT(
     if (!existing) {
       return NextResponse.json({ error: "Tagihan tidak ditemukan" }, { status: 404 });
     }
+    if (!matchesTenantScope(existing.tenantId, { tenantId: context.tenantId, isPilot: context.isPilot })) {
+      return NextResponse.json({ error: "Forbidden: Tagihan bukan milik tenant Anda" }, { status: 403 });
+    }
 
     const body = await request.json();
     const { status, tanggalLunas, jumlah } = body;
 
-    const session = await getSession();
-
     // Validasi hak akses jika mengubah nominal
     let newJumlah: number | undefined = undefined;
     if (jumlah !== undefined && jumlah !== null && String(jumlah).trim() !== "") {
-      if (session && session.role !== "admin" && session.role !== "superadmin") {
+      if (session.role !== "admin" && session.role !== "superadmin") {
         return NextResponse.json(
           { error: "Hanya Admin dan Superadmin yang berwenang mengubah nominal tagihan" },
           { status: 403 }
@@ -90,11 +99,12 @@ export async function PUT(
             data: {
               tagihanId: id,
               pelangganId: existing.pelangganId,
+              tenantId: existing.tenantId ?? context.tenantId,
               jumlah: (newJumlah !== undefined ? newJumlah : existing.jumlah) + (existing.denda || 0),
               metode: "tunai",
               status: "terverifikasi",
               catatan: "Pelunasan manual oleh Admin/Kasir",
-              verifiedById: session?.id ?? null,
+              verifiedById: session.id,
               tanggal: tgl,
             },
           });

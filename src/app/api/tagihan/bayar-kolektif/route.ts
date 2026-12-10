@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { recordCommissionLedgerTx } from "@/lib/commission";
 import { hitungRincian } from "@/lib/invoice-format";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +14,13 @@ export const dynamic = "force-dynamic";
  * Preview daftar tagihan dan total akumulasi anggota kolektif untuk periode tertentu.
  */
 export async function GET(request: Request) {
-  const user = await getSession();
-  if (!user || (!hasRole(user, "kasir") && !hasRole(user, "admin"))) {
-    return NextResponse.json({ error: "Unauthorized — Khusus kasir & admin" }, { status: 401 });
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memproses pembayaran kolektif." }, { status: 403 });
   }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   const { searchParams } = new URL(request.url);
   const indukIdParam = searchParams.get("indukKolektifId");
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
   }
 
   const induk = await prisma.pelanggan.findFirst({
-    where: { id: indukId, deletedAt: null },
+    where: withTenantWhere({ id: indukId, deletedAt: null }, tenantScope),
     select: {
       id: true,
       nama: true,
@@ -66,10 +68,13 @@ export async function GET(request: Request) {
 
   const memberIds = [induk.id, ...induk.anggotaKolektif.map((a) => a.id)];
 
-  const whereTagihan: Prisma.TagihanWhereInput = {
-    pelangganId: { in: memberIds },
-    deletedAt: null,
-  };
+  const whereTagihan: Prisma.TagihanWhereInput = withTenantWhere(
+    {
+      pelangganId: { in: memberIds },
+      deletedAt: null,
+    },
+    tenantScope
+  );
 
   if (bulanParam) {
     const b = parseInt(bulanParam, 10);
@@ -149,10 +154,14 @@ export async function GET(request: Request) {
  * Body: { indukKolektifId, tagihanIds?, bulan?, tahun?, metode, catatan?, buktiBayar? }
  */
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || (!hasRole(user, "kasir") && !hasRole(user, "admin"))) {
-    return NextResponse.json({ error: "Unauthorized — Khusus kasir & admin" }, { status: 401 });
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memproses pembayaran kolektif." }, { status: 403 });
   }
+  const user = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   try {
     const body = await request.json();
@@ -171,11 +180,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "indukKolektifId tidak valid" }, { status: 400 });
     }
 
-    const induk = await prisma.pelanggan.findUnique({
-      where: { id: indukId, deletedAt: null },
+    const induk = await prisma.pelanggan.findFirst({
+      where: withTenantWhere({ id: indukId, deletedAt: null }, tenantScope),
       include: {
         anggotaKolektif: {
-          where: { deletedAt: null },
+          where: withTenantWhere({ deletedAt: null }, tenantScope),
           select: { id: true, nama: true, kodePelanggan: true },
         },
       },
@@ -187,11 +196,14 @@ export async function POST(request: Request) {
 
     const memberIds = [induk.id, ...induk.anggotaKolektif.map((a) => a.id)];
 
-    const whereTagihan: Prisma.TagihanWhereInput = {
-      pelangganId: { in: memberIds },
-      status: { in: ["belum_bayar", "tunggakan"] },
-      deletedAt: null,
-    };
+    const whereTagihan: Prisma.TagihanWhereInput = withTenantWhere(
+      {
+        pelangganId: { in: memberIds },
+        status: { in: ["belum_bayar", "tunggakan"] },
+        deletedAt: null,
+      },
+      tenantScope
+    );
 
     if (Array.isArray(tagihanIds) && tagihanIds.length > 0) {
       const parsedIds = tagihanIds.map((id: unknown) => Number(id)).filter((n) => !isNaN(n));

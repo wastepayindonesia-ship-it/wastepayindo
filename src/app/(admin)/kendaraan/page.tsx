@@ -113,9 +113,14 @@ function ArmadaFasilitasContent() {
   const fetchKendaraanData = useCallback(async () => {
     try {
       const [kRes, pRes] = await Promise.all([fetch("/api/kendaraan"), fetch("/api/petugas")]);
-      setKendaraan(await kRes.json());
-      const ps = await pRes.json();
-      setPetugasList((Array.isArray(ps) ? ps : ps.petugas ?? []).map((p: { id: number; nama: string }) => ({ id: p.id, nama: p.nama })));
+      if (kRes.ok) {
+        const ks = await kRes.json();
+        setKendaraan(Array.isArray(ks) ? ks : []);
+      }
+      if (pRes.ok) {
+        const ps = await pRes.json();
+        setPetugasList((Array.isArray(ps) ? ps : ps.petugas ?? []).map((p: { id: number; nama: string }) => ({ id: p.id, nama: p.nama })));
+      }
     } catch {
       showToast("Gagal memuat kendaraan", "error");
     } finally {
@@ -126,7 +131,10 @@ function ArmadaFasilitasContent() {
   const fetchTransitData = useCallback(async () => {
     try {
       const res = await fetch("/api/transit");
-      setTransit(await res.json());
+      if (res.ok) {
+        const json = await res.json();
+        setTransit(Array.isArray(json) ? json : []);
+      }
     } catch {
       showToast("Gagal memuat titik transit", "error");
     } finally {
@@ -137,7 +145,10 @@ function ArmadaFasilitasContent() {
   const fetchTpaData = useCallback(async () => {
     try {
       const res = await fetch("/api/tpa");
-      setTpa(await res.json());
+      if (res.ok) {
+        const json = await res.json();
+        setTpa(Array.isArray(json) ? json : []);
+      }
     } catch {
       showToast("Gagal memuat data TPA", "error");
     } finally {

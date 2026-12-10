@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { requireTenantContext, withTenantWhere, matchesTenantScope } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -39,10 +39,14 @@ function toView(m: {
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    if (context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak memiliki chat koordinasi mitra." }, { status: 403 });
     }
+    const session = context.user;
+    const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
     const url = new URL(request.url);
     const petugasIdParam = url.searchParams.get("petugasId");
@@ -70,23 +74,26 @@ export async function GET(request: Request) {
       });
     }
 
-    // Admin/kasir/superadmin: thread spesifik atau daftar thread
+    // Admin/kasir/superadmin: thread spesifik atau daftar thread dalam tenant ini
     if (petugasIdParam) {
       const pid = parseInt(petugasIdParam);
       if (!Number.isFinite(pid)) {
         return NextResponse.json({ error: "petugasId tidak valid" }, { status: 400 });
       }
+      const petugas = await prisma.petugas.findFirst({
+        where: withTenantWhere({ id: pid }, tenantScope),
+        select: { id: true, nama: true, jabatan: true, wilayah: { select: { nama: true } } },
+      });
+      if (!petugas) {
+        return NextResponse.json({ error: "Petugas tidak ditemukan" }, { status: 404 });
+      }
       const pesan = await prisma.chatPesan.findMany({
-        where: { petugasId: pid },
+        where: withTenantWhere({ petugasId: pid }, tenantScope),
         orderBy: { createdAt: "asc" },
         include: {
           petugas: { select: { nama: true } },
           user: { select: { nama: true, role: true } },
         },
-      });
-      const petugas = await prisma.petugas.findUnique({
-        where: { id: pid },
-        select: { id: true, nama: true, jabatan: true, wilayah: { select: { nama: true } } },
       });
       return NextResponse.json({
         petugasId: pid,
@@ -95,14 +102,14 @@ export async function GET(request: Request) {
       });
     }
 
-    // Daftar thread: semua petugas aktif (termasuk yang belum ada pesan),
-    // masing-masing dengan pesan terakhir + unread count.
+    // Daftar thread: semua petugas aktif dalam tenant ini
     const petugasList = await prisma.petugas.findMany({
-      where: { aktif: true },
+      where: withTenantWhere({ aktif: true, deletedAt: null }, tenantScope),
       select: { id: true, nama: true, jabatan: true, wilayah: { select: { nama: true } } },
       orderBy: { nama: "asc" },
     });
     const pesan = await prisma.chatPesan.findMany({
+      where: withTenantWhere({}, tenantScope),
       orderBy: { createdAt: "asc" },
     });
 
@@ -139,10 +146,14 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    if (context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak mengirim pesan chat mitra." }, { status: 403 });
     }
+    const session = context.user;
+    const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
     const body = await request.json();
     const isi = String(body.isi ?? "").trim();
@@ -169,6 +180,13 @@ export async function POST(request: Request) {
       if (!Number.isFinite(pid)) {
         return NextResponse.json({ error: "Pilih petugas tujuan" }, { status: 400 });
       }
+      const targetPetugas = await prisma.petugas.findUnique({
+        where: { id: pid },
+        select: { id: true, tenantId: true },
+      });
+      if (!targetPetugas || !matchesTenantScope(targetPetugas.tenantId, tenantScope)) {
+        return NextResponse.json({ error: "Petugas tujuan tidak ditemukan" }, { status: 404 });
+      }
       petugasId = pid;
       dariPetugas = false;
       userId = session.id;
@@ -176,6 +194,7 @@ export async function POST(request: Request) {
 
     const pesan = await prisma.chatPesan.create({
       data: {
+        tenantId: context.tenantId,
         petugasId,
         userId,
         dariPetugas,

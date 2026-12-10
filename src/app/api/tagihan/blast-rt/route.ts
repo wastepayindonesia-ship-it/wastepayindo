@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
-import { hasRole } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { buildDirectWaLinkTagihan } from "@/lib/invoice";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 import {
   isWaEnabled,
   kirimBlastWa,
@@ -18,10 +17,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, "kasir")) {
-    return NextResponse.json({ error: "Forbidden — Hanya kasir dan admin yang dapat melakukan blast tagihan" }, { status: 403 });
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memproses blast tagihan warga." }, { status: 403 });
   }
+  const user = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   try {
     const body = await request.json();
@@ -36,13 +39,19 @@ export async function POST(request: Request) {
       previewOnly,
     } = body;
 
-    const where: Prisma.TagihanWhereInput = {
-      deletedAt: null,
-      pelanggan: {
-        status: "aktif",
+    const where: Prisma.TagihanWhereInput = withTenantWhere(
+      {
         deletedAt: null,
+        pelanggan: withTenantWhere(
+          {
+            status: "aktif",
+            deletedAt: null,
+          },
+          tenantScope
+        ),
       },
-    };
+      tenantScope
+    );
 
     // Filter status
     if (statusFilter === "belum_bayar" || statusFilter === "tunggakan") {
@@ -77,8 +86,8 @@ export async function POST(request: Request) {
     if (zonaId) {
       const zid = parseInt(zonaId);
       if (Number.isInteger(zid)) {
-        const zonaObj = await prisma.zona.findUnique({
-          where: { id: zid },
+        const zonaObj = await prisma.zona.findFirst({
+          where: withTenantWhere({ id: zid }, tenantScope),
           include: { wilayah: { select: { id: true, rt: true } } },
         });
         if (zonaObj) {

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * atau batch gagal ({ retryAllFailed: true, limit: 20 }).
  */
 export async function POST(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
+  const ctxResult = await requireTenantContext(request, "kasir");
   if (!ctxResult.success) return ctxResult.response;
   const { context } = ctxResult;
   const tenantFilter = buildTenantFilter(context.tenantId, context.isPilot);

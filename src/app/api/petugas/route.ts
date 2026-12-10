@@ -1,15 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
 export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki daftar petugas mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+
   const url = new URL(request.url);
   // ?includeUser=1 → sertakan akun login yang belum ter-link (untuk dropdown admin)
   const includeUser = url.searchParams.get("includeUser") === "1";
 
   const petugas = await prisma.petugas.findMany({
     omit: { trackingToken: true },
-    where: { deletedAt: null },
+    where: withTenantWhere({ deletedAt: null }, tenantScope),
     include: {
       wilayah: true,
       kelurahan: true,
@@ -20,13 +29,16 @@ export async function GET(request: Request) {
     orderBy: { nama: "asc" },
   });
 
-  // Agregasi jumlah referral dari pelanggan
+  // Agregasi jumlah referral dari pelanggan tenant ini
   const referralCounts = await prisma.pelanggan.groupBy({
     by: ["referal"],
-    where: {
-      referal: { not: null },
-      deletedAt: null,
-    },
+    where: withTenantWhere(
+      {
+        referal: { not: null },
+        deletedAt: null,
+      },
+      tenantScope
+    ),
     _count: { id: true },
   });
 
@@ -52,10 +64,10 @@ export async function GET(request: Request) {
 
   if (!includeUser) return NextResponse.json(petugasWithReferral);
 
-  // Akun login ber-role petugas yang belum ter-link ke profil lapangan mana pun
+  // Akun login ber-role petugas pada tenant ini yang belum ter-link ke profil lapangan mana pun
   const linked = new Set(petugas.map((p) => p.userId).filter((x): x is number => x != null));
   const akun = await prisma.user.findMany({
-    where: { role: "petugas" },
+    where: withTenantWhere({ role: "petugas", aktif: true }, tenantScope),
     select: { id: true, nama: true, email: true },
     orderBy: { nama: "asc" },
   });
@@ -64,6 +76,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak menambah petugas mitra." }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { nama, noTelepon, email, foto, kelurahanId, jabatan, userId, zonaIds } = body;
@@ -75,6 +94,7 @@ export async function POST(request: Request) {
     const petugas = await prisma.petugas.create({
       omit: { trackingToken: true },
       data: {
+        tenantId: context.tenantId,
         nama,
         noTelepon,
         email,

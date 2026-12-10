@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
-import { getTenantFromRequest, buildTenantFilter } from "@/lib/tenant";
+import { getTenantFromRequest, resolveTenantByIdWithDbFallback, buildTenantFilter } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +18,21 @@ export async function GET(request: Request) {
     }
 
     const tenantCtx = await getTenantFromRequest(request);
-    if (!tenantCtx.isValid || tenantCtx.isCore) {
-      return NextResponse.json({ error: "Forbidden: Khusus portal tenant operasional" }, { status: 403 });
+    if (!tenantCtx.isValid) {
+      return NextResponse.json({ error: "Forbidden: Domain tenant tidak valid" }, { status: 403 });
     }
-    if (session.role !== "superadmin" && session.tenantId && session.tenantId !== tenantCtx.tenant.id) {
+
+    let effectiveTenantId = tenantCtx.tenant.id;
+    let effectiveIsPilot = tenantCtx.isPilot;
+
+    if (tenantCtx.isCore) {
+      if (session.role === "superadmin" || !session.tenantId || session.tenantId === "tenant-core-o2w") {
+        return NextResponse.json({ error: "Forbidden: Khusus portal tenant operasional" }, { status: 403 });
+      }
+      const mitraCfg = await resolveTenantByIdWithDbFallback(session.tenantId);
+      effectiveTenantId = session.tenantId;
+      effectiveIsPilot = mitraCfg?.slug === "upsheru";
+    } else if (session.role !== "superadmin" && session.tenantId && session.tenantId !== tenantCtx.tenant.id) {
       return NextResponse.json({ error: "Forbidden: Tenant mismatch" }, { status: 403 });
     }
 
@@ -29,7 +40,7 @@ export async function GET(request: Request) {
     const kelurahanParam = searchParams.get("kelurahan");
 
     const where: any = {
-      ...buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot),
+      ...buildTenantFilter(effectiveTenantId, effectiveIsPilot),
       status: "calon",
       deletedAt: null,
     };
