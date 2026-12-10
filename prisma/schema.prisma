@@ -176,6 +176,8 @@ model Pelanggan {
   status           String    @default("aktif") // aktif | calon | nonaktif | libur
   catatan          String?
   // Skema Pembayaran Kolektif: mandiri | kolektif_induk | kolektif_anggota
+  houseId          Int? // rumah (unit) aktif; null untuk data legacy
+  house            House?    @relation(fields: [houseId], references: [id], onDelete: SetNull)
   skemaBayar       String    @default("mandiri")
   indukKolektifId  Int?
   indukKolektif    Pelanggan? @relation("KolektifRelasi", fields: [indukKolektifId], references: [id], onDelete: SetNull)
@@ -206,6 +208,7 @@ model Pelanggan {
   liburSementara LiburSementara[]
   notifikasi     Notifikasi[]
   pesananPickup  PesananPickup[]
+  occupancies    Occupancy[]
 
   @@index([deletedAt])
   @@index([status])
@@ -213,6 +216,7 @@ model Pelanggan {
   @@index([wilayahId])
   @@index([skemaBayar])
   @@index([indukKolektifId])
+  @@index([houseId])
   tenantId     String?
   tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   @@index([tenantId])
@@ -389,6 +393,8 @@ model Tagihan {
   keterangan   String?
   pelangganId  Int
   pelanggan    Pelanggan @relation(fields: [pelangganId], references: [id])
+  houseId      Int? // snapshot rumah agar riwayat tetap terbaca saat penghuni berganti
+  house        House?    @relation(fields: [houseId], references: [id], onDelete: SetNull)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   deletedAt    DateTime? // soft delete
@@ -400,6 +406,7 @@ model Tagihan {
   @@index([status])
   @@index([deletedAt])
   @@index([pelangganId, deletedAt])
+  @@index([houseId])
   tenantId     String?
   tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   @@index([tenantId])
@@ -1221,6 +1228,10 @@ model Tenant {
   ledgers            TenantLedger[]
   payouts            TenantPayout[]
   kecamatanSlots     TenantKecamatanAllocation[]
+  estates            Estate[]
+  estateAreas        EstateArea[]
+  houses             House[]
+  occupancies        Occupancy[]
 
   @@index([slug])
   @@index([customDomain])
@@ -1427,12 +1438,15 @@ model TenantMembership {
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   role      String   @default("admin") // superadmin | admin | kasir | petugas
   aktif     Boolean  @default(true)
+  estateId  Int? // null = seluruh tenant; terisi = hanya estate tersebut
+  estate    Estate?  @relation(fields: [estateId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([userId, tenantId])
   @@index([tenantId])
   @@index([userId])
+  @@index([estateId])
 }
 
 model TenantSubscription {
@@ -1491,4 +1505,96 @@ model TenantKecamatanAllocation {
   @@unique([tenantId, kecamatanQuotaId])
   @@index([kecamatanQuotaId, status])
   @@index([tenantId, status])
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Modul Perumahan (additive). Perumahan adalah unit operasional di bawah tenant.
+// ────────────────────────────────────────────────────────────────────────────
+
+model Estate {
+  id        Int      @id @default(autoincrement())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  kode      String // unik per tenant, mis. "PERUMAHAN-01"
+  nama      String
+  alamat    String?
+  kota      String?
+  kecamatan String?
+  status    String   @default("aktif") // aktif | nonaktif | prospek
+  catatan   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  areas       EstateArea[]
+  houses      House[]
+  occupancies Occupancy[]
+  memberships TenantMembership[]
+
+  @@unique([tenantId, kode])
+  @@index([tenantId, status])
+}
+
+model EstateArea {
+  id        Int      @id @default(autoincrement())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  estateId  Int
+  estate    Estate   @relation(fields: [estateId], references: [id], onDelete: Cascade)
+  tipe      String   @default("blok") // blok | cluster | rt | rw | gang
+  nama      String
+  urutan    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  houses House[]
+
+  @@unique([estateId, nama])
+  @@index([tenantId, estateId])
+}
+
+model House {
+  id        Int        @id @default(autoincrement())
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  estateId  Int
+  estate    Estate     @relation(fields: [estateId], references: [id], onDelete: Cascade)
+  areaId    Int?
+  area      EstateArea? @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  kode      String // unik per tenant, mis. "A-12"
+  alamat    String?
+  latitude  Float?
+  longitude Float?
+  status    String     @default("aktif") // aktif | kosong | nonaktif
+  qrToken   String?    @unique // token opaque, dapat dicabut
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  occupancies Occupancy[]
+  pelanggan   Pelanggan[]
+  tagihan     Tagihan[]
+
+  @@unique([tenantId, kode])
+  @@index([tenantId, estateId, status])
+  @@index([areaId])
+}
+
+model Occupancy {
+  id          Int       @id @default(autoincrement())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  houseId     Int
+  house       House     @relation(fields: [houseId], references: [id], onDelete: Cascade)
+  estateId    Int?
+  estate      Estate?   @relation(fields: [estateId], references: [id], onDelete: SetNull)
+  pelangganId Int
+  pelanggan   Pelanggan @relation(fields: [pelangganId], references: [id], onDelete: Cascade)
+  mulai       DateTime  @default(now())
+  selesai     DateTime?
+  status      String    @default("aktif") // aktif | selesai
+  catatan     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, houseId, status])
+  @@index([pelangganId])
 }
