@@ -153,13 +153,28 @@ export const DEVICE_CONFIG = {
 /**
  * Membaca data kontak dari berkas CSV / JSON di server
  */
-export async function getKontrolContacts(): Promise<{
+export interface KontrolScope {
+  tenantId: string;
+  /** Pilot (upsheru) masih memiliki baris legacy ber-tenantId NULL. */
+  isPilot?: boolean;
+}
+
+function scopeWhere(scope: KontrolScope): Record<string, unknown> {
+  return scope.isPilot
+    ? { OR: [{ tenantId: scope.tenantId }, { tenantId: null }] }
+    : { tenantId: scope.tenantId };
+}
+
+export async function getKontrolContacts(scope: KontrolScope): Promise<{
   contacts: KontrolContact[];
   summary: DataKontrolSummary;
   devices: typeof DEVICE_CONFIG;
 }> {
-  // 1. Ambil data database Pelanggan secara LIVE
+  const tenantWhere = scopeWhere(scope);
+
+  // 1. Ambil data database Pelanggan secara LIVE (wajib ter-scope tenant)
   const allDbPelanggan = await prisma.pelanggan.findMany({
+    where: { ...tenantWhere, deletedAt: null },
     select: {
       id: true,
       nama: true,
@@ -183,11 +198,13 @@ export async function getKontrolContacts(): Promise<{
     if (nk) dbByKode.set(nk, p);
   }
 
-  // 2. Ambil data Petugas & User DB
+  // 2. Ambil data Petugas & User DB (ter-scope tenant)
   const dbPetugas = await prisma.petugas.findMany({
+    where: { ...tenantWhere, deletedAt: null },
     include: { user: { select: { id: true, nama: true, role: true, noTelepon: true } } },
   });
   const dbUsers = await prisma.user.findMany({
+    where: { tenantId: scope.tenantId },
     select: { id: true, nama: true, role: true, noTelepon: true },
   });
 
@@ -229,10 +246,13 @@ export async function getKontrolContacts(): Promise<{
     sourcePetugas: boolean;
   }>();
 
-  const adminCsvPaths = [
-    path.resolve('data/kontak-hp-admin-081400782617/kontak_mentah_hp_admin.csv'),
-    path.resolve('scratch/admin_phone_contacts.csv'),
-  ];
+  // Berkas CSV ini berisi kontak pribadi operator pilot; mitra lain tidak boleh membacanya.
+  const adminCsvPaths = scope.isPilot
+    ? [
+        path.resolve('data/kontak-hp-admin-081400782617/kontak_mentah_hp_admin.csv'),
+        path.resolve('scratch/admin_phone_contacts.csv'),
+      ]
+    : [];
   for (const p of adminCsvPaths) {
     if (fs.existsSync(p)) {
       const lines = fs.readFileSync(p, 'utf8').split(/\r?\n/).filter(l => l.trim().length > 0);
@@ -501,6 +521,7 @@ export async function sendBlastWaWithRouting(params: {
   customToken?: string;
   delayMs?: number;
   dryRun?: boolean;
+  scope: KontrolScope;
 }): Promise<{
   totalRequested: number;
   totalSent: number;
@@ -519,7 +540,11 @@ export async function sendBlastWaWithRouting(params: {
   const exclusionSet = new Set(Object.keys(KNOWN_STAFF_RECORD));
 
   // Verifikasi live registered DB untuk safety: jangan kirim blast pendaftaran ke yang sudah daftar!
-  const allDb = await prisma.pelanggan.findMany({ select: { noTelepon: true, kodePelanggan: true } });
+  // Ter-scope tenant agar status "sudah terdaftar" tidak diambil dari data tenant lain.
+  const allDb = await prisma.pelanggan.findMany({
+    where: scopeWhere(params.scope),
+    select: { noTelepon: true, kodePelanggan: true },
+  });
   const registeredSet = new Set<string>();
   for (const p of allDb) {
     const np = normalizePhone(p.noTelepon);

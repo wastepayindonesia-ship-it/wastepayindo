@@ -74,6 +74,7 @@ describe('sendBlastWaWithRouting - Smart Device Routing & Safety Rules', () => {
       ],
       messageTemplate: 'Halo {nama}, yuk langganan di {wilayah}',
       dryRun: true,
+      scope: { tenantId: 'tenant-pilot-upsheru', isPilot: true },
     });
 
     expect(result.totalRequested).toBe(3);
@@ -92,6 +93,7 @@ describe('sendBlastWaWithRouting - Smart Device Routing & Safety Rules', () => {
       ],
       messageTemplate: 'Halo {nama}',
       dryRun: true,
+      scope: { tenantId: 'tenant-pilot-upsheru', isPilot: true },
     });
 
     expect(result.totalRequested).toBe(1);
@@ -112,6 +114,7 @@ describe('sendBlastWaWithRouting - Smart Device Routing & Safety Rules', () => {
       messageTemplate: 'Halo {nama} di {wilayah}, daftar di {link_daftar}',
       senderMode: 'auto',
       dryRun: true,
+      scope: { tenantId: 'tenant-pilot-upsheru', isPilot: true },
     });
 
     expect(result.totalRequested).toBe(2);
@@ -128,6 +131,7 @@ describe('sendBlastWaWithRouting - Smart Device Routing & Safety Rules', () => {
       messageTemplate: 'Halo {nama}',
       senderMode: 'hp_admin',
       dryRun: true,
+      scope: { tenantId: 'tenant-pilot-upsheru', isPilot: true },
     });
     expect(resultAdmin.details[0].senderUsed).toBe(DEVICE_CONFIG.admin.phone);
 
@@ -136,6 +140,7 @@ describe('sendBlastWaWithRouting - Smart Device Routing & Safety Rules', () => {
       messageTemplate: 'Halo {nama}',
       senderMode: 'hp_petugas',
       dryRun: true,
+      scope: { tenantId: 'tenant-pilot-upsheru', isPilot: true },
     });
     expect(resultPetugas.details[0].senderUsed).toBe(DEVICE_CONFIG.petugas.phone);
   });
@@ -163,7 +168,7 @@ describe('getKontrolContacts - Aggregation and Live Database Matching', () => {
   });
 
   it('berhasil membaca data kontak dan menyajikan ringkasan kontrol', async () => {
-    const data = await getKontrolContacts();
+    const data = await getKontrolContacts({ tenantId: 'tenant-pilot-upsheru', isPilot: true });
     expect(data.contacts).toBeDefined();
     expect(Array.isArray(data.contacts)).toBe(true);
     expect(data.contacts.length).toBeGreaterThan(100);

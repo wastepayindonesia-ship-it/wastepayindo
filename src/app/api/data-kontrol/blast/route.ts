@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
-import { hasRole } from '@/lib/rbac';
+import { requireTenantContext } from '@/lib/tenant';
 import { sendBlastWaWithRouting } from '@/lib/data-kontrol-service';
 
 /**
@@ -8,9 +7,15 @@ import { sendBlastWaWithRouting } from '@/lib/data-kontrol-service';
  * Melakukan pengiriman blast WhatsApp ke calon pelanggan dengan routing nomor pengirim masing-masing.
  */
 export async function POST(request: Request) {
-  const user = await getSession();
-  if (!user || !hasRole(user, 'admin')) {
-    return NextResponse.json({ error: 'Akses ditolak. Memerlukan hak akses Admin/Superadmin.' }, { status: 403 });
+  const ctxResult = await requireTenantContext(request, 'admin');
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: 'Portal pusat tidak boleh mengirim blast atas nama mitra.' },
+      { status: 403 }
+    );
   }
 
   try {
@@ -32,6 +37,7 @@ export async function POST(request: Request) {
       customToken,
       delayMs: typeof delayMs === 'number' ? delayMs : 1500,
       dryRun: Boolean(dryRun),
+      scope: { tenantId: context.tenantId, isPilot: context.isPilot },
     });
 
     return NextResponse.json({

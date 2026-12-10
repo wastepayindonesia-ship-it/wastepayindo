@@ -1,20 +1,29 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
-import { hasRole } from '@/lib/rbac';
+import { requireTenantContext } from '@/lib/tenant';
 import { getKontrolContacts } from '@/lib/data-kontrol-service';
 
 /**
  * GET /api/data-kontrol
- * Mengambil rekap terpadu kontak HP Admin & HP Petugas yang dicocokkan LIVE terhadap database Pelanggan.
+ * Rekap kontak HP Admin & HP Petugas, dicocokkan LIVE terhadap database Pelanggan
+ * milik tenant aktif. Portal pusat tidak memiliki daftar kontak operasional.
  */
-export async function GET() {
-  const user = await getSession();
-  if (!user || !hasRole(user, 'admin')) {
-    return NextResponse.json({ error: 'Akses ditolak. Memerlukan hak akses Admin/Superadmin.' }, { status: 403 });
+export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, 'admin');
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: 'Portal pusat tidak memiliki daftar kontak operasional mitra.' },
+      { status: 403 }
+    );
   }
 
   try {
-    const data = await getKontrolContacts();
+    const data = await getKontrolContacts({
+      tenantId: context.tenantId,
+      isPilot: context.isPilot,
+    });
     return NextResponse.json(data);
   } catch (error) {
     console.error('Error fetching data-kontrol contacts:', error);
