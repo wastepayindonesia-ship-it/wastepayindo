@@ -270,6 +270,6 @@ describe("Production-Grade Multi-Tenant Security & Isolation Suite", () => {
     expect(pilot.isPilot).toBe(true);
     expect(pilot.isCore).toBe(false);
     expect(pilot.tenant.slug).toBe("upsheru");
-    expect(pilot.tenant.branding.namaMitra).toBe("UPS HERU");
+    expect(pilot.tenant.branding.namaMitra).toBe("wastepay.id");
   });
 });

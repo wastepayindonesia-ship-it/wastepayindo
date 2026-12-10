@@ -558,7 +558,7 @@ describe("seo module", () => {
 
   it("manifest: mengembalikan metadata PWA yang valid", () => {
     const m = manifest();
-    expect(m.name).toBe("UPS HERU WastePay - Pengelolaan Sampah Depok");
+    expect(m.name).toBe("wastepay.id - Pengelolaan Sampah Depok");
     expect(m.theme_color).toBe("#059669");
     expect(m.display).toBe("standalone");
     expect(m.icons?.length).toBeGreaterThan(0);

@@ -49,7 +49,7 @@ describe("WhatsApp Bot Service (Fonnte Integration)", () => {
     });
 
     expect(res.intent).toBe("MENU");
-    expect(res.reply).toContain("UPS HERU");
+    expect(res.reply).toContain("wastepay.id");
     expect(res.reply).toContain("Cek Tagihan & Bayar Online");
     expect(res.reply).toContain("Jadwal Penjemputan Sampah");
   });
@@ -495,7 +495,7 @@ describe("WhatsApp Bot Service (Fonnte Integration)", () => {
     });
 
     expect(res.intent).toBe("ADMIN");
-    expect(res.reply).toContain("Helpdesk & Admin Pusat UPS HERU");
+    expect(res.reply).toContain("Helpdesk & Admin Pusat wastepay.id");
     expect(res.reply).toContain("Bot otomatis dinonaktifkan sementara");
     expect(res.reply).toContain("#bot");
     expect(isTakeoverActive(sender)).toBe(true);
