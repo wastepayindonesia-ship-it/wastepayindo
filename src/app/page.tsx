@@ -105,10 +105,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: defaultBrand.isCustomBrand || !tenantCtx.isPilot
       ? `${brandName} - Pengelolaan & Retribusi Sampah Digital ${brandCity}`
-      : "UPS HERU - Jasa Angkut Sampah & Retribusi Digital Kota Depok",
+      : "wastepay.id - Jasa Angkut Sampah & Retribusi Digital Kota Depok",
     description: defaultBrand.isCustomBrand || !tenantCtx.isPilot
       ? `Solusi pengelolaan sampah terpadu ${brandName} (${brandCity}). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.`
-      : "Solusi pengelolaan sampah terpadu Kota Depok oleh UPS HERU (TPS 3R Kalibaru). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.",
+      : "Solusi pengelolaan sampah terpadu Kota Depok oleh wastepay.id (TPS 3R Kalibaru). Penjemputan terjadwal ke rumah warga, pelacakan armada live GPS, transparansi tarif retribusi, dan pembayaran digital via QRIS.",
     alternates: {
       canonical: "/",
     },

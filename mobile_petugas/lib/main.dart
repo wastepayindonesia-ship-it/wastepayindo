@@ -36,7 +36,7 @@ class WastePayPetugasApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AdminProvider()),
       ],
       child: MaterialApp(
-        title: 'UPS HERU Lapangan',
+        title: 'wastepay.id Lapangan',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const AuthGate(),

@@ -54,7 +54,7 @@ const LABEL_KATEGORI: Record<string, string> = {
 
 /**
  * /invoice-tagihan?invoice=INV/XXX/YYYYMM
- * Lembar Faktur Retribusi & Kuitansi Pembayaran Resmi — UPS HERU DEPOK
+ * Lembar Faktur Retribusi & Kuitansi Pembayaran Resmi — wastepay.id
  */
 export default async function InvoiceTagihanPage({
   searchParams,
@@ -146,7 +146,7 @@ export default async function InvoiceTagihanPage({
                 <div className="invoice-brand-logo-frame">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={perusahaan.logoUrl || "/ups-heru-logo.jpg"}
+                    src={perusahaan.logoUrl || "/images/wastepay-indonesia-logo.svg"}
                     alt={perusahaan.nama}
                     className="invoice-official-logo"
                   />

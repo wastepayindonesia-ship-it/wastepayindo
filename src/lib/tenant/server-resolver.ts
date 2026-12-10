@@ -41,17 +41,25 @@ export function dbTenantToConfig(t: any): TenantConfig {
 
   const primaryDomain = t.customDomain || t.subdomain || domains[0] || `${t.slug}.o2whero.com`;
 
+  const isPilot = t.slug === "upsheru";
+  const namaMitra = isPilot && /^ups[\s_-]*heru(?:\s+(?:kota\s+)?depok)?$/i.test(t.namaMitra || "")
+    ? "wastepay.id"
+    : t.namaMitra;
+  const logoUrl = isPilot && (!t.logoUrl || /\/ups-heru-logo\.jpg(?:$|[?#])/i.test(t.logoUrl))
+    ? "/images/wastepay-indonesia-logo.svg"
+    : t.logoUrl || "/images/o2w-logo.svg";
+
   return {
     id: t.id,
     slug: t.slug,
-    namaMitra: t.namaMitra,
+    namaMitra,
     tipe: t.slug === "o2w-core" ? "core" : t.slug === "upsheru" ? "mitra_percontohan" : "mitra_mandiri",
     domains,
     primaryDomain,
     branding: {
-      namaMitra: t.namaMitra,
-      tagline: t.catatan || `Unit Pengelolaan Sampah ${t.namaMitra}`,
-      logoUrl: t.logoUrl || (t.slug === "upsheru" ? "/ups-heru-logo.jpg" : "/images/o2w-logo.svg"),
+      namaMitra,
+      tagline: t.catatan || `Unit Pengelolaan Sampah ${namaMitra}`,
+      logoUrl,
       warnaTema: t.warnaTema || "#047857",
       alamat: t.alamat || undefined,
       kota: t.kota || "Indonesia",

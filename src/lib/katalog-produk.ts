@@ -150,7 +150,7 @@ export function formatRupiah(nominal: number): string {
 }
 
 /**
- * Menghasilkan link WhatsApp otomatis untuk pemesanan produk ke CS UPS HERU.
+ * Menghasilkan link WhatsApp otomatis untuk pemesanan produk ke CS wastepay.id.
  */
 export function getWaOrderUrl(
   produk: ProdukSampah,
@@ -158,7 +158,7 @@ export function getWaOrderUrl(
 ): string {
   const cleanPhone = adminPhone.replace(/[^0-9]/g, "");
   const pesan = [
-    `Halo Admin UPS HERU, saya ingin memesan produk daur ulang dari website:`,
+    `Halo Admin wastepay.id, saya ingin memesan produk daur ulang dari website:`,
     ``,
     `*Produk:* ${produk.nama}`,
     `*Harga:* ${formatRupiah(produk.harga)} / ${produk.satuan}`,

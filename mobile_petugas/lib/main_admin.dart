@@ -24,7 +24,7 @@ class WastePayAdminNativeApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UpdateProvider()),
       ],
       child: MaterialApp(
-        title: 'UPS HERU Admin',
+        title: 'wastepay.id Admin',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           brightness: Brightness.dark,

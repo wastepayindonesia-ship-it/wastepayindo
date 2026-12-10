@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">UPS HERU Admin</string>
-    <string name="title_activity_main">UPS HERU Admin</string>
+    <string name="app_name">wastepay.id Admin</string>
+    <string name="title_activity_main">wastepay.id Admin</string>
     <string name="package_name">id.o2whero.admin</string>
     <string name="custom_url_scheme">id.o2whero.admin</string>
     <!-- Konfigurasi notifikasi backoffice admin -->
-    <string name="capacitor_background_geolocation_notification_channel_name">Notifikasi UPS HERU Admin</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Notifikasi wastepay.id Admin</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
     <string name="capacitor_background_geolocation_notification_color">#0284c7</string>
 </resources>

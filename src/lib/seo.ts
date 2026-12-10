@@ -65,8 +65,7 @@ export const SITE_CONFIG = {
       "pengelolaan sampah depok",
       "retribusi sampah depok",
       "tps 3r depok",
-      "ups heru",
-      "upsheru",
+      "wastepay.id",
       "wastepay",
       "layanan angkut sampah depok",
       "jemput sampah depok",
@@ -134,7 +133,7 @@ export function generateLocalBusinessJsonLd() {
         legalName: SITE_CONFIG.legalName,
         alternateName: brand.isCustomBrand
           ? [brand.name, brand.shortName]
-          : ["UPS HERU Depok", "UPS HERU", "TPS 3R Kalibaru"],
+          : ["wastepay.id", "WastePay", "TPS 3R Kalibaru"],
         url: baseUrl,
       logo: `${baseUrl}${brand.logoUrl}`,
         image: `${baseUrl}/opengraph-image`,

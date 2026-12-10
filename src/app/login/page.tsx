@@ -180,11 +180,7 @@ export default function LoginPage() {
                     : "focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                 }`}
                 placeholder={
-                  isCore
-                    ? `admin@${defaultBrand.isCustomBrand ? "wastepayindonesia.com" : "upsheru.com"}`
-                    : defaultBrand.isCustomBrand
-                    ? "admin@wastepayindo.com atau 0812xxxx"
-                    : "petugas@upsheru.com atau 0812xxxx"
+                  isCore ? "Email super admin" : "Email petugas atau 0812xxxx"
                 }
               />
             </div>

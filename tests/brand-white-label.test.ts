@@ -48,11 +48,25 @@ describe("White-label branding: WastePay Indonesia", () => {
     expect(inv.email).toBe("kontak@wastepayindonesia.com");
   });
 
+  it("uses wastepay.id as the default display brand", () => {
+    delete process.env.NEXT_PUBLIC_BRAND_NAME;
+    delete process.env.NEXT_PUBLIC_BRAND_SHORT;
+    delete process.env.NEXT_PUBLIC_BRAND_LOGO;
+    const brand = getBrandConfig();
+    expect(brand.name).toBe("wastepay.id");
+    expect(brand.shortName).toBe("wastepay.id");
+    expect(brand.logoUrl).toBe("/images/wastepay-indonesia-logo.svg");
+    expect(manifest().short_name).toBe("wastepay.id");
+  });
+
   it("keeps upsheru.com pilot tenant isolated when explicitly queried", () => {
     process.env.NEXT_PUBLIC_BRAND_NAME = "WastePay Indonesia";
     const pilot = resolveTenantByHost("upsheru.com");
     expect(pilot.isValid).toBe(true);
     expect(pilot.tenant.slug).toBe("upsheru");
-    expect(pilot.tenant.branding.namaMitra).toBe("UPS HERU");
+    expect(pilot.tenant.branding.namaMitra).toBe("wastepay.id");
+    expect(pilot.tenant.branding.logoUrl).toBe("/images/wastepay-indonesia-logo.svg");
+    expect(pilot.isCore).toBe(false);
+    expect(resolveTenantByHost("wastepay.id").isCore).toBe(true);
   });
 });

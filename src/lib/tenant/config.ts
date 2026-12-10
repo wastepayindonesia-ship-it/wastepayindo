@@ -80,7 +80,7 @@ export const CORE_TENANT: TenantConfig = {
 export const PILOT_TENANT: TenantConfig = {
   id: "tenant-pilot-upsheru",
   slug: "upsheru",
-  namaMitra: "UPS HERU",
+  namaMitra: "wastepay.id",
   tipe: "mitra_percontohan",
   domains: [
     "upsheru.com",
@@ -89,9 +89,9 @@ export const PILOT_TENANT: TenantConfig = {
   ],
   primaryDomain: "upsheru.com",
   branding: {
-    namaMitra: "UPS HERU",
+    namaMitra: "wastepay.id",
     tagline: "Unit Pengelolaan & Retribusi Kebersihan (TPS 3R)",
-    logoUrl: "/ups-heru-logo.jpg",
+    logoUrl: "/images/wastepay-indonesia-logo.svg",
     warnaTema: "#047857", // Accessible Emerald green
     alamat: "Jl. Kandang Ayam, Kalibaru, Kec. Cilodong, Kota Depok, Jawa Barat 16414",
     kota: "Kota Depok",

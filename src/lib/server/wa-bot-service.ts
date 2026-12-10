@@ -672,7 +672,7 @@ export async function processIncomingWaMessage(
     const reply = [
       `Halo ${sapaanNama}! 👋`,
       ``,
-      `Mau berlangganan angkut sampah rutin UPS HERU?`,
+      `Mau berlangganan angkut sampah rutin wastepay.id?`,
       `Cukup klik link ini untuk daftar:`,
       `👉 *https://upsheru.com/daftar*`,
       ``,
@@ -710,7 +710,7 @@ export async function processIncomingWaMessage(
 
   if (isTarifTrigger) {
     const reply = [
-      `📍 *INFORMASI LAYANAN, WILAYAH & TARIF (COVERAGE AREA) — UPS HERU DEPOK* 🚛`,
+      `📍 *INFORMASI LAYANAN, WILAYAH & TARIF (COVERAGE AREA) — wastepay.id* 🚛`,
       ``,
       `Halo ${sapaanNama}! Wilayah layanan kami di Depok:`,
       `• Kelurahan Kalibaru, Kelurahan Kalimulya, Cilodong, Jatimulya & sekitarnya.`,
@@ -747,7 +747,7 @@ export async function processIncomingWaMessage(
     const reply = [
       `Halo ${sapaanNama}! 👋`,
       ``,
-      `Pesan Anda telah diteruskan ke tim *Helpdesk & Admin Pusat UPS HERU* 👨‍💼.`,
+      `Pesan Anda telah diteruskan ke tim *Helpdesk & Admin Pusat wastepay.id* 👨‍💼.`,
       `Silakan ketik pertanyaan atau keperluan Anda di sini ya, petugas kami akan segera membalas.`,
       ``,
       `💡 _Bot otomatis dinonaktifkan sementara untuk percakapan ini agar Anda dapat langsung dilayani oleh petugas kami tanpa gangguan pesan bot. Ketik *#bot* kapan saja untuk mengaktifkan bot kembali._`,
@@ -772,7 +772,7 @@ export async function processIncomingWaMessage(
       const reply = [
         `Halo ${sapaanNama}! 👋`,
         ``,
-        `Nomor WhatsApp Anda saat ini *belum terdaftar* di sistem layanan pengangkutan sampah *UPS HERU*.`,
+        `Nomor WhatsApp Anda saat ini *belum terdaftar* di sistem layanan pengangkutan sampah *wastepay.id*.`,
         ``,
         `👉 *Daftar Langganan Baru:*`,
         `*https://www.upsheru.com/daftar*`,
@@ -829,7 +829,7 @@ export async function processIncomingWaMessage(
         `ID Pelanggan: *${pelanggan.kodePelanggan || pelanggan.noTelepon}*`,
         `Zona: *${namaZona}*`,
         cetakKuitansiStr,
-        `Terima kasih atas partisipasi aktif Anda dalam menjaga kebersihan lingkungan bersama UPS HERU. 🙏`,
+        `Terima kasih atas partisipasi aktif Anda dalam menjaga kebersihan lingkungan bersama wastepay.id. 🙏`,
       ].filter(Boolean).join("\n");
 
       return { reply, intent: "TAGIHAN", pelangganId: pelanggan.id };
@@ -935,9 +935,9 @@ export async function processIncomingWaMessage(
     recordFullMenuSent(cleanSender);
 
     const reply = [
-      `🌿 *PUSAT INFORMASI & LAYANAN RESMI — UPS HERU DEPOK* 🚛`,
+      `🌿 *PUSAT INFORMASI & LAYANAN RESMI — wastepay.id* 🚛`,
       ``,
-      `Halo ${sapaanNama}! 👋 Selamat datang di layanan *UPS HERU*.`,
+      `Halo ${sapaanNama}! 👋 Selamat datang di layanan *wastepay.id*.`,
       ...(pelanggan ? [`📍 _Wilayah Layanan: ${namaZona}_\n`] : [``]),
       `Silakan pilih menu dengan mengetik *ANGKA* di bawah ini:`,
       ``,
