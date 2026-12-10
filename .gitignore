@@ -84,3 +84,12 @@ MCP-SETUP.md
 scripts/mcp-probe.mjs
 scratch/
 /public/uploads
+
+# Private signing material
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/key.properties
+**/keystore/
+/db_url.txt
