@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * Utilitas untuk menjadikan cv.herozerowaste@gmail.com sebagai Admin di upsheru.com (tenant-pilot-upsheru).
- * 
- * Penggunaan:
- *   node scripts/set-upsheru-admin.mjs [password_opsional]
+ * Explicit administrator provisioning for an existing tenant.
+ * Requires DATABASE_URL, TENANT_ADMIN_EMAIL, TENANT_ADMIN_PASSWORD,
+ * and TENANT_ADMIN_TENANT_ID in a private environment. Never commit them.
  */
 
 import fs from "node:fs";
@@ -31,9 +30,13 @@ if (!process.env.DATABASE_URL) {
   } catch {}
 }
 
-const TARGET_EMAIL = process.argv[2] || "cv.herozerowaste@gmail.com";
-const NEW_PASSWORD = process.argv[3] || "Hero2026!";
-const PILOT_TENANT_ID = "tenant-pilot-upsheru";
+const TARGET_EMAIL = process.env.TENANT_ADMIN_EMAIL?.trim();
+const NEW_PASSWORD = process.env.TENANT_ADMIN_PASSWORD;
+const PILOT_TENANT_ID = process.env.TENANT_ADMIN_TENANT_ID?.trim();
+if (!TARGET_EMAIL || !NEW_PASSWORD || NEW_PASSWORD.length < 16 || !PILOT_TENANT_ID) {
+  console.error("Required: TENANT_ADMIN_EMAIL, TENANT_ADMIN_PASSWORD (min 16 characters), TENANT_ADMIN_TENANT_ID.");
+  process.exit(1);
+}
 
 async function main() {
   const rawConn = (process.env.DATABASE_URL || "").trim().replace(/^["']|["']$/g, "");
@@ -58,14 +61,12 @@ async function main() {
       [TARGET_EMAIL]
     );
 
-    let hashedPassword = "$2b$12$3ztQ.y84FdNIeOqw7dDfPOXgJ2r.6mVtzUOFMWb63ns8aPSdOLeiK"; // default hash for "Hero2026!"
-    if (NEW_PASSWORD !== "Hero2026!") {
-      try {
-        const bcrypt = await import("bcryptjs").then((m) => m.default || m);
-        hashedPassword = await bcrypt.hash(NEW_PASSWORD, 12);
-      } catch {
-        console.warn("⚠️ bcryptjs tidak tersedia, menggunakan hash default");
-      }
+    const bcrypt = await import("bcryptjs").then((m) => m.default || m);
+    const hashedPassword = await bcrypt.hash(NEW_PASSWORD, 12);
+    const tenant = await client.query(`SELECT "id" FROM "Tenant" WHERE "id" = $1`, [PILOT_TENANT_ID]);
+    if (!tenant.rowCount) throw new Error("Tenant not found.");
+    if (existingRes.rows.some((row) => row.tenantId !== PILOT_TENANT_ID || row.role === "superadmin")) {
+      throw new Error("Refusing to reassign an account from another tenant or a superadmin.");
     }
     let userId;
 
@@ -80,20 +81,20 @@ async function main() {
       );
       console.log(`✅ User ${TARGET_EMAIL} (ID: ${userId}) berhasil di-update:`);
       console.log(`   - Role     : admin`);
-      console.log(`   - Tenant   : ${PILOT_TENANT_ID} (upsheru.com)`);
-      console.log(`   - Password : ${NEW_PASSWORD}`);
+      console.log(`   - Tenant   : ${PILOT_TENANT_ID} `);
+
     } else {
       const insertRes = await client.query(
         `INSERT INTO "User" ("email", "password", "nama", "role", "noTelepon", "aktif", "tenantId", "tokenVersion", "createdAt", "updatedAt")
-         VALUES ($1, $2, 'Admin UPS HERU', 'admin', '081400782617', true, $3, 1, NOW(), NOW())
+         VALUES ($1, $2, 'Admin Mitra', 'admin', '', true, $3, 1, NOW(), NOW())
          RETURNING "id";`,
         [TARGET_EMAIL, hashedPassword, PILOT_TENANT_ID]
       );
       userId = insertRes.rows[0].id;
       console.log(`✅ User baru ${TARGET_EMAIL} (ID: ${userId}) berhasil dibuat:`);
       console.log(`   - Role     : admin`);
-      console.log(`   - Tenant   : ${PILOT_TENANT_ID} (upsheru.com)`);
-      console.log(`   - Password : ${NEW_PASSWORD}`);
+      console.log(`   - Tenant   : ${PILOT_TENANT_ID} `);
+
     }
 
     await client.query(

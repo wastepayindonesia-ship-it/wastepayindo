@@ -28,10 +28,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("${projectDir}/keystore/o2w-release.p12")
-            storePassword = "o2whero2026"
-            keyAlias = "o2wlapangan"
-            keyPassword = "o2whero2026"
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "keystore/not-configured.p12")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
             storeType = "PKCS12"
             enableV1Signing = true
             enableV2Signing = true
