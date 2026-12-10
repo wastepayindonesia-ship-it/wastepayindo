@@ -1016,7 +1016,7 @@ export default function DetailPelangganPage() {
                       <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">{formatDate(k.createdAt)}</span>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                         k.status === "baru" ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800" :
-                        k.status === "diproses" ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800" :
+                        k.status === "proses" || k.status === "diproses" ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800" :
                         "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                       }`}>
                         {k.status.charAt(0).toUpperCase() + k.status.slice(1)}

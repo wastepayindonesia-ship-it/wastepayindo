@@ -193,6 +193,7 @@ export async function POST(request: Request) {
             ...tPelanggan,
             pelangganId: tagihan.pelanggan.id,
             noTelepon: tagihan.pelanggan.noTelepon,
+            tenantId: tagihan.tenantId ?? tagihan.pelanggan.tenantId ?? null,
           });
         }
 

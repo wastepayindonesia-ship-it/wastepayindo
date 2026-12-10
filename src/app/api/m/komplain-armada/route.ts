@@ -47,7 +47,7 @@ export async function GET(request: Request) {
 
     const statusFilter =
       statusParam === "aktif"
-        ? { in: ["baru", "proses", "diproses"] }
+        ? { in: ["baru", "proses", "diproses"] } // "diproses" = data legacy
         : statusParam === "selesai"
         ? "selesai"
         : undefined;

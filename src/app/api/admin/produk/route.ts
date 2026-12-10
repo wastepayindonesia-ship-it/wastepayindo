@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { requireTenantContext } from "@/lib/tenant";
 import { logAudit } from "@/lib/audit";
 import {
   getKatalogProduk,
@@ -12,27 +12,27 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "kasir");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
 
-  const list = await getKatalogProduk();
+  const list = await getKatalogProduk(context.isCore ? null : context.tenantId);
   return NextResponse.json({ success: true, data: list });
 }
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const ctxResult = await requireTenantContext(request, "admin");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    const session = context.user;
+    const settingTenantId = context.isCore ? null : context.tenantId;
 
     const body = await request.json();
 
     if (body.action === "reset") {
-      await saveKatalogProduk(DEFAULT_PRODUK_LIST);
+      await saveKatalogProduk(DEFAULT_PRODUK_LIST, settingTenantId);
       await logAudit(
         "update",
         "Pengaturan:KATALOG_PRODUK_JSON",
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const saved = await saveKatalogProduk(produkList);
+    const saved = await saveKatalogProduk(produkList, settingTenantId);
     if (!saved) {
       return NextResponse.json({ error: "Gagal menyimpan ke database" }, { status: 500 });
     }

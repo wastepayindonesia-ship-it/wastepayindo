@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import { updateTunggakan, hitungJatuhTempoKonsumen } from "@/lib/tagihan";
 import { generateNoInvoice } from "@/lib/invoice";
-import { resolveTenantByHost, buildTenantFilter } from "@/lib/tenant";
+import { resolveTenantByHost, buildTenantFilter, requireTenantContext, withTenantWhere } from "@/lib/tenant";
 import {
   buildTagihanWa,
   isWaEnabled,
@@ -260,14 +260,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   // Isolasi Core Hub vs Tenant: o2whero.com adalah platform SaaS Control Plane, bukan TPS3R operasional
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const tenantCtx = resolveTenantByHost(rawHost);
-  if (tenantCtx.isCore) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
     return NextResponse.json(
       { error: "Penerbitan tagihan retribusi warga harus dilakukan melalui portal tenant masing-masing (misal: upsheru.com/tagihan)." },
       { status: 403 }
     );
   }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+  const tenantId = context.tenantId;
 
   try {
     const body = await request.json();
@@ -275,8 +278,8 @@ export async function POST(request: Request) {
 
     // Hitung tarif untuk pelanggan tertentu
     async function getTarif(pelangganId: number): Promise<number> {
-      const pelanggan = await prisma.pelanggan.findUnique({
-        where: { id: pelangganId },
+      const pelanggan = await prisma.pelanggan.findFirst({
+        where: withTenantWhere({ id: pelangganId }, tenantScope),
         include: { paket: true },
       });
       if (!pelanggan) return 0;
@@ -308,6 +311,15 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Tagihan sudah ada untuk pelanggan ini" }, { status: 400 });
       }
 
+      // Pastikan pelanggan milik tenant aktif (cegah IDOR lintas tenant)
+      const pelangganOwned = await prisma.pelanggan.findFirst({
+        where: withTenantWhere({ id: pid, deletedAt: null }, tenantScope),
+        select: { id: true, createdAt: true },
+      });
+      if (!pelangganOwned) {
+        return NextResponse.json({ error: "Pelanggan tidak ditemukan" }, { status: 404 });
+      }
+
       // jumlah: string kosong/null/undefined → hitung otomatis; angka (termasuk 0) → pakai manual
       const jumlahDikirim = jumlah !== undefined && jumlah !== null && String(jumlah).trim() !== "";
       const tarif = jumlahDikirim ? parseFloat(jumlah) : await getTarif(pid);
@@ -316,14 +328,12 @@ export async function POST(request: Request) {
       }
 
       // Dapatkan data pelanggan untuk tanggal pendaftaran (Anniversary Billing)
-      const pelangganData = await prisma.pelanggan.findUnique({
-        where: { id: pid },
-        select: { createdAt: true },
-      });
+      const pelangganData = pelangganOwned;
       const jatuhTempo = hitungJatuhTempoKonsumen(pelangganData?.createdAt, bln, thn);
 
       const tagihan = await prisma.tagihan.create({
         data: {
+          tenantId,
           pelangganId: pid,
           bulan: bln,
           tahun: thn,
@@ -362,6 +372,7 @@ export async function POST(request: Request) {
           ),
           pelangganId: tagihan.pelanggan.id,
           noTelepon: tagihan.pelanggan.noTelepon,
+          tenantId: tagihan.tenantId ?? tenantId,
         });
       }
       return NextResponse.json(tagihan, { status: 201 });
@@ -370,7 +381,7 @@ export async function POST(request: Request) {
     // Generate tagihan for all active pelanggan
     if (bulan && tahun) {
       const pelangganAktif = await prisma.pelanggan.findMany({
-        where: { status: "aktif" },
+        where: withTenantWhere({ status: "aktif", deletedAt: null }, tenantScope),
         include: { paket: true },
       });
 
@@ -380,7 +391,7 @@ export async function POST(request: Request) {
       const thn = parseInt(tahun);
       const [existingAll, kategoriTarifAll] = await Promise.all([
         prisma.tagihan.findMany({
-          where: { bulan: bln, tahun: thn },
+          where: withTenantWhere({ bulan: bln, tahun: thn }, tenantScope),
           select: { pelangganId: true },
         }),
         prisma.kategoriTarif.findMany(),
@@ -409,6 +420,7 @@ export async function POST(request: Request) {
 
         await prisma.tagihan.create({
           data: {
+            tenantId,
             pelangganId: p.id,
             bulan: bln,
             tahun: thn,

@@ -7,6 +7,8 @@ export const KOMPLAIN_LABEL: Record<string, string> = {
 
 export const KOMPLAIN_WARNA: Record<string, string> = {
   baru: "#ff5c5c",
+  proses: "#f5a524",
+  // Alias legacy: data lama masih menyimpan "diproses".
   diproses: "#f5a524",
   selesai: "#b7e13c",
 };

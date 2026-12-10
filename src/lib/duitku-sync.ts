@@ -208,6 +208,7 @@ export async function syncDuitkuPayment(
                 ),
                 pelangganId: tagihan.pelanggan.id,
                 noTelepon: tagihan.pelanggan.noTelepon,
+                tenantId: tagihan.tenantId ?? null,
               });
             }
 
@@ -225,6 +226,7 @@ export async function syncDuitkuPayment(
               judul: tOwner.judul,
               pesan: tOwner.pesan,
               pelangganId: tagihan.pelanggan.id,
+              tenantId: tagihan.tenantId ?? null,
             });
           }
         } else if (isFinalFailedStatusCode(result.statusCode, source) && pembayaran.status === "pending") {
@@ -235,6 +237,7 @@ export async function syncDuitkuPayment(
               ...await templatePembayaranGagal(wa),
               pelangganId: tagihan.pelanggan.id,
               noTelepon: tagihan.pelanggan.noTelepon,
+              tenantId: tagihan.tenantId ?? null,
             });
           }
         }

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { requireTenantContext, buildTenantFilter, withTenantWhere } from "@/lib/tenant";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -16,19 +16,22 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Status tidak valid" }, { status: 400 });
   }
 
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const { resolveTenantByHost, buildTenantFilter } = await import("@/lib/tenant");
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const tenantFilter = buildTenantFilter(tenantCtx.tenant.id, tenantCtx.isPilot);
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  // Portal pusat (superadmin di host core) mengawasi seluruh tenant.
+  const tenantFilter = context.isCore
+    ? {}
+    : buildTenantFilter(context.tenantId, context.isPilot);
 
   // Scope wilayah: petugas hanya melihat komplain pelanggan di wilayahnya (PII terlindungi)
-  const session = await getSession();
+  const session = context.user;
   const where: Prisma.KomplainWhereInput = {
     ...tenantFilter,
     ...(status && status !== "semua" ? { status } : {}),
   };
 
-  if (session && session.role === "petugas" && !PETUGAS_SCOPE_ALL) {
+  if (session.role === "petugas" && !PETUGAS_SCOPE_ALL) {
     const kelurahanId = await getPetugasKelurahan(session.id);
     if (!kelurahanId) {
       return NextResponse.json({ error: "Akun belum ter-link ke kelurahan petugas" }, { status: 403 });
@@ -81,11 +84,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    // Defense-in-depth: butuh sesi (proxy sudah enforce level 10)
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    if (context.isCore) {
+      return NextResponse.json(
+        { error: "Portal pusat tidak memiliki komplain operasional." },
+        { status: 403 }
+      );
     }
+    const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+    const session = context.user;
 
     const body = await request.json();
     const { jenis, deskripsi, foto, pelangganId } = body;
@@ -94,7 +103,10 @@ export async function POST(request: Request) {
     if (!targetPelangganId && session.role === "petugas") {
       const kelurahanId = await getPetugasKelurahan(session.id);
       const fallbackPelanggan = await prisma.pelanggan.findFirst({
-        where: kelurahanId ? { kelurahanId, deletedAt: null } : { deletedAt: null },
+        where: withTenantWhere(
+          kelurahanId ? { kelurahanId, deletedAt: null } : { deletedAt: null },
+          tenantScope
+        ),
         select: { id: true },
       });
       if (fallbackPelanggan) {
@@ -111,15 +123,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ukuran foto terlalu besar (maks 2MB)" }, { status: 400 });
     }
 
+    // Pelanggan wajib milik tenant aktif (cegah IDOR lintas tenant)
+    const targetPelanggan = await prisma.pelanggan.findFirst({
+      where: withTenantWhere({ id: targetPelangganId, deletedAt: null }, tenantScope),
+      select: { id: true, kelurahanId: true, tenantId: true },
+    });
+    if (!targetPelanggan) {
+      return NextResponse.json({ error: "Pelanggan tidak ditemukan" }, { status: 404 });
+    }
+
     // Petugas hanya boleh membuat komplain untuk pelanggan di kelurahannya
     // (nonaktif sementara — PETUGAS_SCOPE_ALL = semua kelurahan).
     if (session.role === "petugas" && !PETUGAS_SCOPE_ALL) {
       const kelurahanId = await getPetugasKelurahan(session.id);
-      const target = await prisma.pelanggan.findUnique({
-        where: { id: targetPelangganId },
-        select: { kelurahanId: true },
-      });
-      if (!kelurahanId || !target || target.kelurahanId !== kelurahanId) {
+      if (!kelurahanId || targetPelanggan.kelurahanId !== kelurahanId) {
         return NextResponse.json(
           { error: "Pelanggan di luar wilayah Anda" },
           { status: 403 }
@@ -130,6 +147,7 @@ export async function POST(request: Request) {
     const savedFoto = await persistBase64Image(foto, "komplain");
     const komplain = await prisma.komplain.create({
       data: {
+        tenantId: targetPelanggan.tenantId ?? context.tenantId,
         jenis: jenis || "tidak_diangkut",
         deskripsi,
         foto: savedFoto || null,

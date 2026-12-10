@@ -5,9 +5,9 @@ import { ProdukSampah, DEFAULT_PRODUK_LIST, SETTING_KEY_KATALOG } from "@/lib/ka
  * Mengambil daftar produk aktif dari database setting (JSON format).
  * Fallback ke DEFAULT_PRODUK_LIST jika belum disetting di database.
  */
-export async function getKatalogProduk(): Promise<ProdukSampah[]> {
+export async function getKatalogProduk(tenantId?: string | null): Promise<ProdukSampah[]> {
   try {
-    const raw = await getPengaturanString(SETTING_KEY_KATALOG, "");
+    const raw = await getPengaturanString(SETTING_KEY_KATALOG, "", tenantId);
     if (!raw) {
       return DEFAULT_PRODUK_LIST;
     }
@@ -24,10 +24,13 @@ export async function getKatalogProduk(): Promise<ProdukSampah[]> {
 /**
  * Menyimpan daftar produk ke database.
  */
-export async function saveKatalogProduk(produkList: ProdukSampah[]): Promise<boolean> {
+export async function saveKatalogProduk(
+  produkList: ProdukSampah[],
+  tenantId?: string | null
+): Promise<boolean> {
   try {
     const jsonString = JSON.stringify(produkList, null, 2);
-    await setPengaturan(SETTING_KEY_KATALOG, jsonString);
+    await setPengaturan(SETTING_KEY_KATALOG, jsonString, tenantId);
     return true;
   } catch (error) {
     console.error("[katalog-produk] Gagal simpan katalog produk:", error);

@@ -1040,6 +1040,7 @@ export async function kirimReportPembayaran(params: {
   pesan: string;
   pelangganId?: number | null;
   createdById?: number | null;
+  tenantId?: string | null;
 }): Promise<void> {
   const targets = getPembayaranReportTargets();
   for (const target of targets) {
@@ -1051,6 +1052,7 @@ export async function kirimReportPembayaran(params: {
         noTelepon: target,
         pelangganId: params.pelangganId ?? null,
         createdById: params.createdById ?? null,
+        tenantId: params.tenantId ?? null,
       });
     } catch (err) {
       console.error(`[WA Report Pembayaran] Gagal kirim ke ${target}:`, err);
@@ -1067,6 +1069,7 @@ export async function kirimReportPembayaranApp(params: {
   pesan: string;
   pelangganId?: number | null;
   createdById?: number | null;
+  tenantId?: string | null;
 }): Promise<void> {
   const targets = getPembayaranAppReportTargets();
   for (const target of targets) {
@@ -1078,6 +1081,7 @@ export async function kirimReportPembayaranApp(params: {
         noTelepon: target,
         pelangganId: params.pelangganId ?? null,
         createdById: params.createdById ?? null,
+        tenantId: params.tenantId ?? null,
       });
     } catch (err) {
       console.error(`[WA Report Pembayaran App] Gagal kirim ke ${target}:`, err);
@@ -1094,6 +1098,7 @@ export async function kirimReportPendaftaran(params: {
   pesan: string;
   pelangganId?: number | null;
   createdById?: number | null;
+  tenantId?: string | null;
 }): Promise<void> {
   const targets = getPendaftaranReportTargets();
   for (const target of targets) {
@@ -1105,6 +1110,7 @@ export async function kirimReportPendaftaran(params: {
         noTelepon: target,
         pelangganId: params.pelangganId ?? null,
         createdById: params.createdById ?? null,
+        tenantId: params.tenantId ?? null,
       });
     } catch (err) {
       console.error(`[WA Report Pendaftaran] Gagal kirim ke ${target}:`, err);
@@ -1121,6 +1127,7 @@ export async function kirimReportOwner(params: {
   pesan: string;
   pelangganId?: number | null;
   createdById?: number | null;
+  tenantId?: string | null;
 }): Promise<void> {
   return kirimReportPembayaran(params);
 }
@@ -1134,6 +1141,7 @@ export async function kirimReportPengaduan(params: {
   pesan: string;
   pelangganId?: number | null;
   createdById?: number | null;
+  tenantId?: string | null;
 }): Promise<void> {
   const targets = getPengaduanReportPhones();
   for (const noHp of targets) {
@@ -1145,6 +1153,7 @@ export async function kirimReportPengaduan(params: {
         noTelepon: noHp,
         pelangganId: params.pelangganId ?? null,
         createdById: params.createdById ?? null,
+        tenantId: params.tenantId ?? null,
       });
     } catch (err) {
       console.error(`[WA Report Pengaduan] Gagal kirim ke ${noHp}:`, err);
@@ -1156,6 +1165,8 @@ export type TargetWa = {
   pelangganId: number;
   nama: string;
   noTelepon: string | null;
+  /** Tenant pemilik target; dipakai agar record notifikasi tersimpan ter-scope. */
+  tenantId?: string | null;
 };
 
 export type BlastWaLink = {
@@ -1181,7 +1192,7 @@ export async function kirimBlastWa(
   targets: TargetWa[],
   tipe: string,
   buatPesan: (t: TargetWa) => Promise<{ judul: string; pesan: string }>,
-  opts?: { createdById?: number | null; autoSend?: boolean }
+  opts?: { createdById?: number | null; autoSend?: boolean; tenantId?: string | null }
 ): Promise<BlastWaResult> {
   const hasil: BlastWaResult = { terkirim: 0, pending: 0, gagal: 0, failures: [], links: [] };
   const delay = blastDelayMs();
@@ -1196,6 +1207,7 @@ export async function kirimBlastWa(
       noTelepon: t.noTelepon,
       createdById: opts?.createdById ?? null,
       autoSend: opts?.autoSend,
+      tenantId: opts?.tenantId ?? t.tenantId ?? null,
     });
     if (r.status === "terkirim") hasil.terkirim++;
     else if (r.status === "pending") {

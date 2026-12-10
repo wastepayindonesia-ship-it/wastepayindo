@@ -521,6 +521,7 @@ export async function POST(request: Request) {
       pesan: tDiterima.pesan,
       noTelepon: pelanggan.noTelepon,
       pelangganId: pelanggan.id,
+      tenantId: pelanggan.tenantId ?? activeTenantId ?? null,
     });
 
     // WA report ke Owner & Helpdesk: pendaftaran baru masuk

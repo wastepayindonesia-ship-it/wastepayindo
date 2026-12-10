@@ -10,14 +10,63 @@ import { tetapkanJadwalDanPetugasPelanggan } from "@/lib/penugasan-jadwal";
 import { kirimNotifikasi, templatePendaftaranDisetujui } from "@/lib/wa";
 import { ensureArmadaRuteSchema, ensureKolektifSchema } from "@/lib/db-patch";
 import { persistBase64Image } from "@/lib/server/media-storage";
+import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback, matchesTenantScope } from "@/lib/tenant";
+
+type TenantAccessResult =
+  | { error: NextResponse; effectiveTenantId?: never }
+  | { error: null; effectiveTenantId: string };
+
+async function checkPelangganTenantAccess(
+  request: Request,
+  session: { role: string; tenantId?: string | null },
+  recordTenantId: string | null | undefined
+): Promise<TenantAccessResult> {
+  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  const tenantCtx = await resolveTenantWithDbFallback(rawHost);
+
+  if (session.role === "superadmin") {
+    const resolvedId =
+      recordTenantId ||
+      (session.tenantId && session.tenantId !== "tenant-core-o2w" ? session.tenantId : null) ||
+      (!tenantCtx.isCore && tenantCtx.tenant.id !== "tenant-unresolved" ? tenantCtx.tenant.id : null) ||
+      "tenant-pilot-upsheru";
+    return { error: null, effectiveTenantId: resolvedId };
+  }
+
+  let effectiveTenantId = tenantCtx.tenant.id;
+  let effectiveIsPilot = tenantCtx.isPilot;
+  if (tenantCtx.isCore) {
+    if (!session.tenantId || session.tenantId === "tenant-core-o2w") {
+      return {
+        error: NextResponse.json({ error: "Forbidden: Akun mitra belum terikat ke tenant aktif" }, { status: 403 }),
+      };
+    }
+    const mitraCfg = await resolveTenantByIdWithDbFallback(session.tenantId);
+    effectiveTenantId = session.tenantId;
+    effectiveIsPilot = mitraCfg?.slug === "upsheru";
+  }
+  if (!matchesTenantScope(recordTenantId, { tenantId: effectiveTenantId, isPilot: effectiveIsPilot })) {
+    return {
+      error: NextResponse.json({ error: "Forbidden: Pelanggan bukan milik organisasi tenant Anda" }, { status: 403 }),
+    };
+  }
+  return { error: null, effectiveTenantId: recordTenantId || effectiveTenantId };
+}
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await getSession(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   await ensureArmadaRuteSchema();
   await ensureKolektifSchema();
-  const id = parseInt((await params).id);
+  const id = parseInt((await params).id, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    return NextResponse.json({ error: "ID pelanggan tidak valid" }, { status: 400 });
+  }
   const pelanggan = await prisma.pelanggan.findUnique({
     where: { id },
     include: {
@@ -57,15 +106,8 @@ export async function GET(
     return NextResponse.json({ error: "Pelanggan tidak ditemukan" }, { status: 404 });
   }
 
-  const session = await getSession();
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const { resolveTenantByHost } = await import("@/lib/tenant");
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const currentTenantId = session?.tenantId || tenantCtx.tenant.id;
-  const recordTenantId = pelanggan.tenantId ?? "tenant-pilot-upsheru";
-  if (session && session.role !== "superadmin" && !tenantCtx.isCore && recordTenantId !== currentTenantId) {
-    return NextResponse.json({ error: "Forbidden: Pelanggan bukan milik organisasi tenant Anda" }, { status: 403 });
-  }
+  const tenantAccess = await checkPelangganTenantAccess(request, session, pelanggan.tenantId);
+  if (tenantAccess.error) return tenantAccess.error;
 
   // Scope kelurahan: petugas hanya boleh melihat pelanggan di kelurahannya sendiri
   // (nonaktif sementara — PETUGAS_SCOPE_ALL = semua kelurahan).
@@ -93,7 +135,10 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const id = parseInt((await params).id);
+    const id = parseInt((await params).id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json({ error: "ID pelanggan tidak valid" }, { status: 400 });
+    }
     const body = await request.json();
     const {
       nama,
@@ -117,22 +162,18 @@ export async function PUT(
       catatan,
     } = body;
 
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const { resolveTenantByHost } = await import("@/lib/tenant");
-    const tenantCtx = resolveTenantByHost(rawHost);
-    const currentTenantId = session.tenantId || tenantCtx.tenant.id;
     const targetPelanggan = await prisma.pelanggan.findUnique({ where: { id } });
     if (!targetPelanggan) {
       return NextResponse.json({ error: "Pelanggan tidak ditemukan" }, { status: 404 });
     }
-    const recordTenantId = targetPelanggan.tenantId ?? "tenant-pilot-upsheru";
-    if (session.role !== "superadmin" && !tenantCtx.isCore && recordTenantId !== currentTenantId) {
-      return NextResponse.json({ error: "Forbidden: Pelanggan bukan milik organisasi tenant Anda" }, { status: 403 });
-    }
+    const tenantAccess = await checkPelangganTenantAccess(request, session, targetPelanggan.tenantId);
+    if (tenantAccess.error) return tenantAccess.error;
+    const recordTenantId = targetPelanggan.tenantId ?? tenantAccess.effectiveTenantId;
+    const currentTenantId = recordTenantId;
 
     // Normalisasi dan deteksi perubahan No. Telepon / WhatsApp & Kode Pelanggan
     let newPhone: string | undefined = undefined;
@@ -443,6 +484,7 @@ export async function PUT(
               pesan: tmpl.pesan,
               pelangganId: pelanggan.id,
               noTelepon: pelanggan.noTelepon,
+              tenantId: pelanggan.tenantId ?? recordTenantId ?? null,
             });
           }
         }
@@ -459,6 +501,7 @@ export async function PUT(
           pesan: tDisetujui.pesan,
           noTelepon: pelanggan.noTelepon,
           pelangganId: pelanggan.id,
+          tenantId: pelanggan.tenantId ?? recordTenantId ?? null,
         });
       } catch (errWa) {
         console.error("Gagal kirim WA approval:", errWa);
@@ -536,18 +579,12 @@ export async function DELETE(
       return NextResponse.json({ error: "Pelanggan tidak ditemukan" }, { status: 404 });
     }
 
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const { resolveTenantByHost } = await import("@/lib/tenant");
-    const tenantCtx = resolveTenantByHost(rawHost);
-    const currentTenantId = session.tenantId || tenantCtx.tenant.id;
-    const recordTenantId = pelanggan.tenantId ?? "tenant-pilot-upsheru";
-    if (session.role !== "superadmin" && !tenantCtx.isCore && recordTenantId !== currentTenantId) {
-      return NextResponse.json({ error: "Forbidden: Pelanggan bukan milik organisasi tenant Anda" }, { status: 403 });
-    }
+    const tenantAccess = await checkPelangganTenantAccess(request, session, pelanggan.tenantId);
+    if (tenantAccess.error) return tenantAccess.error;
 
     const now = new Date();
 

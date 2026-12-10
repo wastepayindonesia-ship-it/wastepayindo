@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 import { isWaEnabled, kirimWhatsApp, templateKonfirmasiPengangkutanPelanggan } from "@/lib/wa";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +24,15 @@ function rentangHariIni() {
  */
 export async function GET(request: Request) {
   try {
-    const session = await getSession();
-    if (!session || session.role !== "petugas") {
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    if (context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak memiliki laporan pengangkutan." }, { status: 403 });
+    }
+    const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+    const session = context.user;
+    if (session.role !== "petugas") {
       return NextResponse.json({ error: "Hanya petugas lapangan" }, { status: 403 });
     }
     const profil = await prisma.petugas.findUnique({
@@ -44,11 +51,14 @@ export async function GET(request: Request) {
     }
 
     const pelanggan = await prisma.pelanggan.findFirst({
-      where: {
-        kodePelanggan: { equals: kode, mode: "insensitive" },
-        deletedAt: null,
-        ...(kelurahanId ? { kelurahanId } : {}),
-      },
+      where: withTenantWhere(
+        {
+          kodePelanggan: { equals: kode, mode: "insensitive" as const },
+          deletedAt: null,
+          ...(kelurahanId ? { kelurahanId } : {}),
+        },
+        tenantScope
+      ),
       select: {
         id: true,
         nama: true,
@@ -80,13 +90,20 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const session = await getSession();
-    if (!session || session.role !== "petugas") {
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    if (context.isCore) {
+      return NextResponse.json({ error: "Portal pusat tidak memiliki laporan pengangkutan." }, { status: 403 });
+    }
+    const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+    const session = context.user;
+    if (session.role !== "petugas") {
       return NextResponse.json({ error: "Hanya petugas lapangan" }, { status: 403 });
     }
     const profil = await prisma.petugas.findUnique({
       where: { userId: session.id },
-      select: { id: true, nama: true },
+      select: { id: true, nama: true, tenantId: true },
     });
     if (!profil) {
       return NextResponse.json({ error: "Akun belum ter-link ke profil petugas" }, { status: 403 });
@@ -105,11 +122,14 @@ export async function POST(request: Request) {
     }
 
     const pelanggan = await prisma.pelanggan.findFirst({
-      where: {
-        kodePelanggan: { equals: kode, mode: "insensitive" },
-        deletedAt: null,
-        ...(kelurahanId ? { kelurahanId } : {}),
-      },
+      where: withTenantWhere(
+        {
+          kodePelanggan: { equals: kode, mode: "insensitive" as const },
+          deletedAt: null,
+          ...(kelurahanId ? { kelurahanId } : {}),
+        },
+        tenantScope
+      ),
       select: { id: true, nama: true, kodePelanggan: true },
     });
     if (!pelanggan) {
@@ -143,6 +163,7 @@ export async function POST(request: Request) {
       longitude: body.longitude ? parseFloat(body.longitude) : null,
       kendaraanId,
       petugasId: profil.id,
+      tenantId: profil.tenantId ?? context.tenantId,
     };
 
     const { start, end } = rentangHariIni();

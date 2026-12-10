@@ -4,11 +4,22 @@ import { logAudit } from "@/lib/audit";
 import { toBoolean } from "@/lib/utils";
 import { ensureArmadaRuteSchema } from "@/lib/db-patch";
 import { sinkronkanPelangganRute } from "@/lib/rute-sync";
+import { requireTenantContext, withTenantWhere } from "@/lib/tenant";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const ctxResult = await requireTenantContext(request, "petugas");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak memiliki daftar rute mitra." }, { status: 403 });
+  }
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
+  const whereRute = withTenantWhere({}, tenantScope);
+
   try {
     await ensureArmadaRuteSchema();
     const rute = await prisma.rute.findMany({
+      where: whereRute,
       include: {
         kelurahan: { select: { id: true, nama: true, kecamatan: true } },
         kelurahans: { select: { id: true, nama: true, kecamatan: true } },
@@ -25,6 +36,7 @@ export async function GET() {
     console.warn("Primary rute query error, attempting Tier 2 fallback:", err);
     try {
       const ruteBase = await prisma.rute.findMany({
+        where: whereRute,
         select: {
           id: true,
           nama: true,
@@ -54,6 +66,7 @@ export async function GET() {
       console.warn("Tier 2 fallback failed, attempting Tier 3 minimal fallback:", fallbackErr);
       try {
         const minimalRute = await prisma.rute.findMany({
+          where: whereRute,
           select: {
             id: true,
             nama: true,
@@ -88,6 +101,13 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: "Portal pusat tidak menambah rute mitra." }, { status: 403 });
+  }
+
   try {
     await ensureArmadaRuteSchema();
 
@@ -172,6 +192,7 @@ export async function POST(request: Request) {
     try {
       rute = await prisma.rute.create({
         data: {
+          tenantId: context.tenantId,
           nama: String(nama).trim(),
           hari: String(hari).trim(),
           jam: jam ? String(jam).trim() : null,
@@ -208,6 +229,7 @@ export async function POST(request: Request) {
       try {
         const ruteT2 = await prisma.rute.create({
           data: {
+            tenantId: context.tenantId,
             nama: String(nama).trim(),
             hari: String(hari).trim(),
             jam: jam ? String(jam).trim() : null,
@@ -245,6 +267,7 @@ export async function POST(request: Request) {
         // TIER 3: Fallback ke kolom dasar skema legacy (kelurahanId, zonaId, petugasId, tanpa join table M:N)
         const ruteT3 = await prisma.rute.create({
           data: {
+            tenantId: context.tenantId,
             nama: String(nama).trim(),
             hari: String(hari).trim(),
             jam: jam ? String(jam).trim() : null,

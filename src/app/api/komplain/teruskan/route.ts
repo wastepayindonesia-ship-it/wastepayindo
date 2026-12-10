@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // Update status komplain menjadi "diproses" jika dipilih
+    // Update status komplain menjadi "proses" jika dipilih
     let newStatus = komplain.status;
     let newTanggapan = komplain.tanggapan;
     if (autoUpdateStatus) {
@@ -197,9 +197,9 @@ export async function POST(request: Request) {
         ? `${komplain.tanggapan}\n${catatanTanggapan}`
         : catatanTanggapan;
 
-      // Ubah status ke diproses jika masih baru
+      // Ubah status ke proses jika masih baru
       if (komplain.status === "baru") {
-        newStatus = "diproses";
+        newStatus = "proses";
       }
 
       await prisma.komplain.update({

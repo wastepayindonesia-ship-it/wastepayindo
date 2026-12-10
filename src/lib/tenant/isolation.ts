@@ -94,6 +94,26 @@ export function assertTenantOwnership<T extends { tenantId?: string | null }>(
 }
 
 /**
+ * Varian ketat: record tanpa `tenantId` (data legacy) diperlakukan sebagai BUKAN milik tenant mana pun.
+ * Dipakai pada resource finansial agar baris NULL tidak dapat diubah/dihapus lintas tenant.
+ */
+export function assertStrictTenantOwnership<T extends { tenantId?: string | null }>(
+  record: T | null | undefined,
+  expectedTenantId: string,
+  entityName = "Data"
+): asserts record is T & { tenantId: string } {
+  if (!record) {
+    throw new TenantIsolationError(404, `${entityName} tidak ditemukan.`);
+  }
+  if (!record.tenantId) {
+    throw new TenantIsolationError(403, `Akses ditolak: ${entityName} tidak terikat ke organisasi tenant Anda.`);
+  }
+  if (record.tenantId !== expectedTenantId) {
+    throw new TenantIsolationError(403, `Akses ditolak: ${entityName} bukan milik organisasi tenant Anda.`);
+  }
+}
+
+/**
  * Helper error response untuk menangani TenantIsolationError secara seragam di API route
  */
 export function handleTenantError(err: unknown): NextResponse {

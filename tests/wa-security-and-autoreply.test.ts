@@ -8,6 +8,12 @@ vi.mock("../src/lib/auth", () => ({
 
 vi.mock("../src/lib/prisma", () => ({
   prisma: {
+    user: {
+      findUnique: vi.fn(),
+    },
+    tenantMembership: {
+      findUnique: vi.fn(),
+    },
     pengaturan: {
       findMany: vi.fn(),
       upsert: vi.fn(),
@@ -100,6 +106,12 @@ describe("WhatsApp Security & Auto-Reply Stop Fixes", () => {
         nama: "Admin",
         role: "admin",
       });
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: 1,
+        tenantId: "tenant-pilot-upsheru",
+        role: "admin",
+        aktif: true,
+      } as never);
       vi.mocked(prisma.pengaturan.findMany).mockResolvedValue([
         { key: "WA_TEMPLATE_TAGIHAN_BARU", value: "Halo [NAMA]" } as never,
       ]);

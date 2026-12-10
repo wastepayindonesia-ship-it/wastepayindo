@@ -4,6 +4,7 @@ import { getPengaturanString, setPengaturan } from "@/lib/pengaturan";
 import { getSession } from "@/lib/auth";
 import { getBrandConfig } from "@/lib/brand";
 import { getSiteUrl } from "@/lib/seo";
+import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback, buildTenantFilter, withTenantWhere } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -211,16 +212,48 @@ async function callGemini(
   return { text: "", source: "fallback", errorDetail: lastError };
 }
 
+const archiveByTenant = new Map<string, ReportArchiveItem[]>();
+
+function getTenantArchive(tenantKey: string): ReportArchiveItem[] {
+  let list = archiveByTenant.get(tenantKey);
+  if (!list) {
+    list = mockReportArchive.map((item) => ({ ...item }));
+    archiveByTenant.set(tenantKey, list);
+  }
+  return list;
+}
+
+async function resolveAiScope(req: NextRequest, session: any) {
+  const rawHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+  const tenantCtx = await resolveTenantWithDbFallback(rawHost);
+  if (tenantCtx.isCore && session?.role === "superadmin") {
+    return { isCore: true, tenantId: "tenant-core-o2w", isPilot: false, tenantFilter: {} };
+  }
+  let effectiveTenantId = tenantCtx.tenant.id;
+  let effectiveIsPilot = tenantCtx.isPilot;
+  if (tenantCtx.isCore && session?.tenantId && session.tenantId !== "tenant-core-o2w") {
+    const mitraCfg = await resolveTenantByIdWithDbFallback(session.tenantId);
+    effectiveTenantId = session.tenantId;
+    effectiveIsPilot = mitraCfg?.slug === "upsheru";
+  }
+  return {
+    isCore: false,
+    tenantId: effectiveTenantId,
+    isPilot: effectiveIsPilot,
+    tenantFilter: buildTenantFilter(effectiveTenantId, effectiveIsPilot),
+  };
+}
+
 /**
  * Single source of truth untuk metrik operasional dan keuangan
  */
 async function getLiveTenantStats(req: NextRequest, session: any) {
-  const rawHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
-  const { resolveTenantByHost } = await import("@/lib/tenant");
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const tenantId = !tenantCtx.isCore ? tenantCtx.tenant.id : (session?.tenantId || tenantCtx.tenant.id);
-
-  const tenantScope = tenantCtx.isCore && session?.role === "superadmin" ? {} : { tenantId };
+  const scope = await resolveAiScope(req, session);
+  const tenantScope = scope.tenantFilter;
+  const archive = getTenantArchive(scope.tenantId);
+  const now = new Date();
+  const bulanIni = now.getMonth() + 1;
+  const tahunIni = now.getFullYear();
 
   const [
     totalPelanggan,
@@ -231,28 +264,28 @@ async function getLiveTenantStats(req: NextRequest, session: any) {
     tunggakanSum,
     kasBulanIniSum,
   ] = await Promise.all([
-    prisma.pelanggan.count({ where: { status: "aktif", ...tenantScope } }).catch(() => 0),
-    prisma.komplain.count({ where: { status: { in: ["baru", "diproses"] }, ...tenantScope } }).catch(() => 0),
-    prisma.tagihan.count({ where: { status: { in: ["belum_bayar", "tunggakan"] }, ...tenantScope } }).catch(() => 0),
-    tenantCtx.isCore ? prisma.tenant.count().catch(() => 1) : Promise.resolve(1),
-    prisma.tagihan.count({ where: { status: "lunas", ...tenantScope } }).catch(() => 0),
+    prisma.pelanggan.count({ where: { status: "aktif", deletedAt: null, ...tenantScope } }).catch(() => 0),
+    prisma.komplain.count({ where: { status: { in: ["baru", "proses"] }, ...tenantScope } }).catch(() => 0),
+    prisma.tagihan.count({ where: { status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null, ...tenantScope } }).catch(() => 0),
+    scope.isCore ? prisma.tenant.count().catch(() => 1) : Promise.resolve(1),
+    prisma.tagihan.count({ where: { status: "lunas", bulan: bulanIni, tahun: tahunIni, deletedAt: null, ...tenantScope } }).catch(() => 0),
     prisma.tagihan.aggregate({
-      where: { status: { in: ["belum_bayar", "tunggakan"] }, ...tenantScope },
+      where: { status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null, ...tenantScope },
       _sum: { jumlah: true },
     }).catch(() => ({ _sum: { jumlah: 0 } })),
     prisma.tagihan.aggregate({
-      where: { status: "lunas", ...tenantScope },
+      where: { status: "lunas", bulan: bulanIni, tahun: tahunIni, deletedAt: null, ...tenantScope },
       _sum: { jumlah: true },
     }).catch(() => ({ _sum: { jumlah: 0 } })),
   ]);
 
-  const kasBulanIniEstimasi = kasBulanIniSum._sum.jumlah || (transaksiLunasCount * 40000);
-  const tunggakanEstimasi = tunggakanSum._sum.jumlah || (tagihanBelumBayar * 40000);
+  const kasBulanIniEstimasi = kasBulanIniSum._sum.jumlah ?? 0;
+  const tunggakanEstimasi = tunggakanSum._sum.jumlah ?? 0;
   const totalBills = transaksiLunasCount + tagihanBelumBayar;
   const kolektibilitasPersen = totalBills > 0 ? Math.round((transaksiLunasCount / totalBills) * 100) : 100;
 
-  const pendingReviewCount = mockReportArchive.filter((r) => r.status === "PENDING_REVIEW").length;
-  const archivedCount = mockReportArchive.filter((r) => r.status === "ARCHIVED").length;
+  const pendingReviewCount = archive.filter((r) => r.status === "PENDING_REVIEW").length;
+  const archivedCount = archive.filter((r) => r.status === "ARCHIVED").length;
 
   return {
     totalPelanggan,
@@ -273,7 +306,9 @@ export async function GET(req: NextRequest) {
     let dbKey = "";
     try {
       dbKey = await getPengaturanString("GEMINI_API_KEY", "");
-    } catch {}
+    } catch {
+      // non-fatal
+    }
 
     const effectiveKey = (process.env.GEMINI_API_KEY || dbKey || "").trim();
     const hasEnvGeminiKey = Boolean(effectiveKey && effectiveKey.length > 5);
@@ -283,14 +318,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const stats = await getLiveTenantStats(req, session);
+    const [scope, stats] = await Promise.all([
+      resolveAiScope(req, session),
+      getLiveTenantStats(req, session),
+    ]);
+    const reportArchive = getTenantArchive(scope.tenantId);
 
     return NextResponse.json({
       success: true,
       stats,
       hasGeminiKey: hasEnvGeminiKey,
       geminiModel: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
-      reportArchive: mockReportArchive,
+      reportArchive,
       guardrails: {
         mode: "INTERNAL_REPORTING_ONLY",
         whatsappEnabled: false,
@@ -328,10 +367,13 @@ export async function POST(req: NextRequest) {
       year: "numeric",
     });
 
+    const scope = await resolveAiScope(req, session);
+    const tenantArchive = getTenantArchive(scope.tenantId);
+
     // ACTION: ARCHIVE & VALIDATE REPORT (Sahkan & Arsipkan — Tanpa Kirim WhatsApp)
     if (action === "archive_report" || action === "approve_item") {
       const { id } = payload;
-      const item = mockReportArchive.find((q) => q.id === id);
+      const item = tenantArchive.find((q) => q.id === id);
 
       if (!item) {
         return NextResponse.json({ success: false, error: "Laporan tidak ditemukan" }, { status: 404 });
@@ -346,7 +388,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         message: `Laporan "${item.title}" berhasil disahkan dan dipindahkan ke Arsip Terverifikasi.`,
-        updatedArchive: mockReportArchive,
+        updatedArchive: tenantArchive,
         stats: liveStats,
       });
     }
@@ -354,15 +396,15 @@ export async function POST(req: NextRequest) {
     // ACTION: REJECT / DELETE REPORT DRAFT
     if (action === "delete_report" || action === "reject_item") {
       const { id } = payload;
-      const index = mockReportArchive.findIndex((q) => q.id === id);
+      const index = tenantArchive.findIndex((q) => q.id === id);
       if (index !== -1) {
-        mockReportArchive.splice(index, 1);
+        tenantArchive.splice(index, 1);
       }
       const liveStats = await getLiveTenantStats(req, session);
       return NextResponse.json({
         success: true,
         message: "Draf laporan berhasil dihapus dari antrean review.",
-        updatedArchive: mockReportArchive,
+        updatedArchive: tenantArchive,
         stats: liveStats,
       });
     }
@@ -370,7 +412,7 @@ export async function POST(req: NextRequest) {
     // ACTION: UPDATE DRAFT CONTENT
     if (action === "update_draft") {
       const { id, newText, newTitle } = payload;
-      const item = mockReportArchive.find((q) => q.id === id);
+      const item = tenantArchive.find((q) => q.id === id);
       if (item) {
         item.content = newText;
         if (newTitle) item.title = newTitle;
@@ -379,7 +421,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         message: "Perubahan isi draf laporan berhasil disimpan.",
-        updatedArchive: mockReportArchive,
+        updatedArchive: tenantArchive,
       });
     }
 
@@ -400,13 +442,13 @@ export async function POST(req: NextRequest) {
         createdAt: "Baru saja",
       };
 
-      mockReportArchive.unshift(newItem);
+      tenantArchive.unshift(newItem);
       const liveStats = await getLiveTenantStats(req, session);
 
       return NextResponse.json({
         success: true,
         message: `Laporan "${newItem.title}" berhasil disimpan ke Pusat Review Laporan!`,
-        updatedArchive: mockReportArchive,
+        updatedArchive: tenantArchive,
         newItem,
         stats: liveStats,
       });
@@ -522,22 +564,24 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
       const { skillId, agentId } = payload || {};
       const liveStats = await getLiveTenantStats(req, session);
 
-      // Ambil data pendukung dari DB
+      // Ambil data pendukung dari DB (wajib ter-scope tenant)
+      // Portal pusat (superadmin) tidak di-scope; mitra selalu ter-scope ke tenant-nya.
+      const aiTenantScope = scope.isCore ? undefined : { tenantId: scope.tenantId, isPilot: scope.isPilot };
       const [sampleUnpaid, sampleKomplain, sampleDrivers] = await Promise.all([
         prisma.tagihan.findMany({
-          where: { status: { in: ["belum_bayar", "tunggakan"] } },
+          where: withTenantWhere({ status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null }, aiTenantScope),
           take: 6,
           include: { pelanggan: { select: { nama: true, noTelepon: true, alamat: true } } },
           orderBy: { createdAt: "desc" },
         }).catch(() => []),
         prisma.komplain.findMany({
-          where: { status: { in: ["baru", "diproses"] } },
+          where: withTenantWhere({ status: { in: ["baru", "proses"] } }, aiTenantScope),
           take: 5,
           include: { pelanggan: { select: { nama: true, alamat: true } } },
           orderBy: { createdAt: "desc" },
         }).catch(() => []),
         prisma.petugas.findMany({
-          where: { aktif: true },
+          where: withTenantWhere({ aktif: true }, aiTenantScope),
           take: 4,
           select: { nama: true, jabatan: true },
         }).catch(() => []),
@@ -680,6 +724,7 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
         .split(/\s+/)
         .filter((w: string) => w.length >= 3 && !stopWords.has(w));
 
+      const chatTenantScope = scope.isCore ? undefined : { tenantId: scope.tenantId, isPilot: scope.isPilot };
       let matchedCustomers: any[] = [];
       if (searchTerms.length > 0) {
         const orConditions = searchTerms.slice(0, 3).map((term: string) => ({
@@ -692,7 +737,7 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
         }));
 
         matchedCustomers = await prisma.pelanggan.findMany({
-          where: { OR: orConditions.flatMap(c => c.OR) },
+          where: withTenantWhere({ OR: orConditions.flatMap(c => c.OR) }, chatTenantScope),
           take: 5,
           include: {
             tagihan: {
@@ -713,23 +758,24 @@ ATURAN INTEGRITAS DATA KETAT (STRICT DATA INTEGRITY INVARIANT):
         recentKomplain,
         activePetugas,
       ] = await Promise.all([
-        prisma.pelanggan.count({ where: { status: "aktif" } }).catch(() => 1245),
-        prisma.tagihan.count({ where: { status: { in: ["belum_bayar", "tunggakan"] } } }).catch(() => 78),
-        prisma.komplain.count({ where: { status: { in: ["baru", "diproses"] } } }).catch(() => 0),
-        prisma.tagihan.count({ where: { status: "lunas" } }).catch(() => 1731),
+        prisma.pelanggan.count({ where: withTenantWhere({ status: "aktif", deletedAt: null }, chatTenantScope) }).catch(() => 1245),
+        prisma.tagihan.count({ where: withTenantWhere({ status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null }, chatTenantScope) }).catch(() => 78),
+        prisma.komplain.count({ where: withTenantWhere({ status: { in: ["baru", "proses"] } }, chatTenantScope) }).catch(() => 0),
+        prisma.tagihan.count({ where: withTenantWhere({ status: "lunas", deletedAt: null }, chatTenantScope) }).catch(() => 1731),
         prisma.tagihan.findMany({
-          where: { status: { in: ["belum_bayar", "tunggakan"] } },
+          where: withTenantWhere({ status: { in: ["belum_bayar", "tunggakan"] }, deletedAt: null }, chatTenantScope),
           take: 6,
           include: { pelanggan: { select: { nama: true, noTelepon: true, alamat: true, kodePelanggan: true } } },
           orderBy: { createdAt: "desc" },
         }).catch(() => []),
         prisma.komplain.findMany({
+          where: withTenantWhere({}, chatTenantScope),
           take: 4,
           orderBy: { createdAt: "desc" },
           include: { pelanggan: { select: { nama: true, alamat: true } } },
         }).catch(() => []),
         prisma.petugas.findMany({
-          where: { aktif: true },
+          where: withTenantWhere({ aktif: true }, chatTenantScope),
           take: 5,
           select: { nama: true, noTelepon: true, jabatan: true },
         }).catch(() => []),

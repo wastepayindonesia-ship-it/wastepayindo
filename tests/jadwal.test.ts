@@ -31,6 +31,9 @@ vi.mock("../src/lib/prisma", () => {
         updateMany: vi.fn(),
         upsert: vi.fn(),
       },
+      pelanggan: {
+        findUnique: vi.fn(),
+      },
     },
   };
 });
@@ -38,6 +41,8 @@ vi.mock("../src/lib/prisma", () => {
 describe("penugasan-jadwal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: pelanggan legacy tanpa tenant (perilaku lama tetap jalan).
+    (prisma.pelanggan.findUnique as any).mockResolvedValue({ tenantId: null });
   });
 
   it("DAFTAR_HARI: berisi 7 hari baku dalam bahasa Indonesia", () => {
@@ -62,7 +67,7 @@ describe("penugasan-jadwal", () => {
   });
 
   it("tetapkanJadwalDanPetugasPelanggan: berhasil menetapkan jadwal multi-hari dengan ruteId yang ada", async () => {
-    (prisma.rute.findUnique as any).mockResolvedValue({
+    (prisma.rute.findFirst as any).mockResolvedValue({
       id: 5,
       nama: "Rute Armada 1",
       hari: "Senin, Kamis",
@@ -100,6 +105,7 @@ describe("penugasan-jadwal", () => {
         },
       },
       create: {
+        tenantId: null,
         pelangganId: 10,
         ruteId: 5,
         hari: "Senin",

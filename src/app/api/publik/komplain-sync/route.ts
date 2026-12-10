@@ -280,7 +280,7 @@ export async function POST(request: Request) {
           let rawStatus = upd.status || komplain.status;
           let newStatus = rawStatus;
           if (rawStatus === "proses" || rawStatus === "tunda_kapasitas" || rawStatus === "kendala_akses") {
-            newStatus = "diproses";
+            newStatus = "proses";
           } else if (rawStatus === "selesai") {
             newStatus = "selesai";
           }

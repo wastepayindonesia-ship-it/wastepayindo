@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { getPengaturanNumber, getPengaturanString, setPengaturan } from '@/lib/pengaturan';
-import { getTenantFromRequest, buildTenantFilter } from '@/lib/tenant';
+import { getTenantFromRequest, buildTenantFilter, requireTenantContext, withTenantWhere } from '@/lib/tenant';
 import {
   DEFAULT_IMG_RUMAH_TANGGA,
   DEFAULT_IMG_NIAGA,
@@ -46,31 +46,37 @@ import {
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function handlePengaturanGet(request: Request): Promise<NextResponse> {
-  const session = await getSession(request);
-  const rbac = assertAuthorizedRole(session, ['superadmin', 'admin']);
-  if (!rbac.authorized) {
-    return NextResponse.json({ error: rbac.error }, { status: rbac.status, headers: buildCorsHeaders(request) });
+  const ctxResult = await requireTenantContext(request, 'admin');
+  if (!ctxResult.success) {
+    return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
   }
+  const { context } = ctxResult;
+  // Pengaturan selalu dibaca dari scope tenant aktif (superadmin pusat memakai kunci global).
+  const settingTenantId = context.isCore ? null : context.tenantId;
 
-  const pajakDaerahRate = await getPengaturanNumber('PAJAK_DAERAH_RATE', 0);
-  const dendaRate = await getPengaturanNumber('DENDA_KETERLAMBATAN_RATE', 0);
-  const batasBulanStop = await getPengaturanNumber('BATAS_BULAN_STOP_ANGKUT', 2);
-  const biayaAdmin = await getPengaturanNumber('BIAYA_ADMIN', 1500);
+  const pajakDaerahRate = await getPengaturanNumber('PAJAK_DAERAH_RATE', 0, settingTenantId);
+  const dendaRate = await getPengaturanNumber('DENDA_KETERLAMBATAN_RATE', 0, settingTenantId);
+  const batasBulanStop = await getPengaturanNumber('BATAS_BULAN_STOP_ANGKUT', 2, settingTenantId);
+  const biayaAdmin = await getPengaturanNumber('BIAYA_ADMIN', 1500, settingTenantId);
   const waTemplateTagihan = await getPengaturanString(
     'WA_TEMPLATE_TAGIHAN',
-    'Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah CV Tiga Putra Semesta (UPS HERU) untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.'
+    'Halo Bpk/Ibu *{nama}* ({kode_pelanggan}),\n\nBerikut rincian tagihan retribusi sampah CV Tiga Putra Semesta (UPS HERU) untuk periode *{bulan}*:\n\n• Tarif Pokok: *{nominal_pokok}*\n• Pajak Daerah ({pajak_persen}%): *{pajak_daerah}*\n• Denda Keterlambatan: *{denda}*\n----------------------------------\n*Total Tagihan: {total_tagihan}*\n\nJatuh tempo: *{jatuh_tempo}*\nLink pembayaran & rincian: {link_pembayaran}\n\nTerima kasih atas partisipasi Anda dalam menjaga kebersihan lingkungan.',
+    settingTenantId
   );
   const landingImgRumahTangga = await getPengaturanString(
     'LANDING_IMG_RUMAH_TANGGA',
-    DEFAULT_IMG_RUMAH_TANGGA
+    DEFAULT_IMG_RUMAH_TANGGA,
+    settingTenantId
   );
   const landingImgNiaga = await getPengaturanString(
     'LANDING_IMG_NIAGA',
-    DEFAULT_IMG_NIAGA
+    DEFAULT_IMG_NIAGA,
+    settingTenantId
   );
   const landingImgRtRw = await getPengaturanString(
     'LANDING_IMG_RT_RW',
-    DEFAULT_IMG_RT_RW
+    DEFAULT_IMG_RT_RW,
+    settingTenantId
   );
 
   return NextResponse.json(
@@ -89,37 +95,38 @@ export async function handlePengaturanGet(request: Request): Promise<NextRespons
 }
 
 export async function handlePengaturanPost(request: Request): Promise<NextResponse> {
-  const session = await getSession(request);
-  const rbac = assertAuthorizedRole(session, ['superadmin', 'admin']);
-  if (!rbac.authorized) {
-    return NextResponse.json({ error: rbac.error }, { status: rbac.status, headers: buildCorsHeaders(request) });
+  const ctxResult = await requireTenantContext(request, 'admin');
+  if (!ctxResult.success) {
+    return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
   }
+  const { context } = ctxResult;
+  const settingTenantId = context.isCore ? null : context.tenantId;
 
   try {
     const body = await request.json();
     if (typeof body.PAJAK_DAERAH_RATE !== 'undefined') {
-      await setPengaturan('PAJAK_DAERAH_RATE', String(body.PAJAK_DAERAH_RATE));
+      await setPengaturan('PAJAK_DAERAH_RATE', String(body.PAJAK_DAERAH_RATE), settingTenantId);
     }
     if (typeof body.DENDA_KETERLAMBATAN_RATE !== 'undefined') {
-      await setPengaturan('DENDA_KETERLAMBATAN_RATE', String(body.DENDA_KETERLAMBATAN_RATE));
+      await setPengaturan('DENDA_KETERLAMBATAN_RATE', String(body.DENDA_KETERLAMBATAN_RATE), settingTenantId);
     }
     if (typeof body.BATAS_BULAN_STOP_ANGKUT !== 'undefined') {
-      await setPengaturan('BATAS_BULAN_STOP_ANGKUT', String(body.BATAS_BULAN_STOP_ANGKUT));
+      await setPengaturan('BATAS_BULAN_STOP_ANGKUT', String(body.BATAS_BULAN_STOP_ANGKUT), settingTenantId);
     }
     if (typeof body.BIAYA_ADMIN !== 'undefined') {
-      await setPengaturan('BIAYA_ADMIN', String(body.BIAYA_ADMIN));
+      await setPengaturan('BIAYA_ADMIN', String(body.BIAYA_ADMIN), settingTenantId);
     }
     if (typeof body.WA_TEMPLATE_TAGIHAN !== 'undefined') {
-      await setPengaturan('WA_TEMPLATE_TAGIHAN', String(body.WA_TEMPLATE_TAGIHAN));
+      await setPengaturan('WA_TEMPLATE_TAGIHAN', String(body.WA_TEMPLATE_TAGIHAN), settingTenantId);
     }
     if (typeof body.LANDING_IMG_RUMAH_TANGGA !== 'undefined') {
-      await setPengaturan('LANDING_IMG_RUMAH_TANGGA', String(body.LANDING_IMG_RUMAH_TANGGA));
+      await setPengaturan('LANDING_IMG_RUMAH_TANGGA', String(body.LANDING_IMG_RUMAH_TANGGA), settingTenantId);
     }
     if (typeof body.LANDING_IMG_NIAGA !== 'undefined') {
-      await setPengaturan('LANDING_IMG_NIAGA', String(body.LANDING_IMG_NIAGA));
+      await setPengaturan('LANDING_IMG_NIAGA', String(body.LANDING_IMG_NIAGA), settingTenantId);
     }
     if (typeof body.LANDING_IMG_RT_RW !== 'undefined') {
-      await setPengaturan('LANDING_IMG_RT_RW', String(body.LANDING_IMG_RT_RW));
+      await setPengaturan('LANDING_IMG_RT_RW', String(body.LANDING_IMG_RT_RW), settingTenantId);
     }
 
     return NextResponse.json({ success: true }, { headers: buildCorsHeaders(request) });
@@ -136,10 +143,16 @@ export async function handlePengaturanPost(request: Request): Promise<NextRespon
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function handleAbsensiGet(request: Request): Promise<NextResponse> {
-  const session = await getSession(request);
-  if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: buildCorsHeaders(request) });
+  const ctxResult = await requireTenantContext(request, 'petugas');
+  if (!ctxResult.success) {
+    return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
   }
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: 'Portal pusat tidak memiliki absensi lapangan.' }, { status: 403, headers: buildCorsHeaders(request) });
+  }
+  const session = context.user;
+  const tenantScope = { tenantId: context.tenantId, isPilot: context.isPilot };
 
   const petugas = await prisma.petugas.findUnique({ where: { userId: session.id } });
   if (session.role.toLowerCase() === 'petugas' && !petugas) {
@@ -149,7 +162,10 @@ export async function handleAbsensiGet(request: Request): Promise<NextResponse> 
     );
   }
 
-  const where = session.role.toLowerCase() === 'petugas' ? { petugasId: petugas?.id } : {};
+  const where = withTenantWhere(
+    session.role.toLowerCase() === 'petugas' ? { petugasId: petugas?.id } : {},
+    tenantScope
+  );
 
   const absensiList = await prisma.absensi.findMany({
     where,
@@ -188,8 +204,16 @@ export async function handleAbsensiGet(request: Request): Promise<NextResponse> 
 }
 
 export async function handleAbsensiPost(request: Request): Promise<NextResponse> {
-  const session = await getSession(request);
-  if (!session || session.role.toLowerCase() !== 'petugas') {
+  const ctxResult = await requireTenantContext(request, 'petugas');
+  if (!ctxResult.success) {
+    return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
+  }
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json({ error: 'Portal pusat tidak memiliki absensi lapangan.' }, { status: 403, headers: buildCorsHeaders(request) });
+  }
+  const session = context.user;
+  if (session.role.toLowerCase() !== 'petugas') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: buildCorsHeaders(request) });
   }
 
@@ -243,6 +267,7 @@ export async function handleAbsensiPost(request: Request): Promise<NextResponse>
 
     const created = await prisma.absensi.create({
       data: {
+        tenantId: petugas.tenantId ?? context.tenantId,
         petugasId: petugas.id,
         lokasiMasuk: lokasiData,
         status: 'hadir',
@@ -533,14 +558,13 @@ export async function handlePetaPinsGet(request: Request): Promise<NextResponse>
   const zonaId = zonaIdParam ? parseInt(zonaIdParam, 10) : null;
 
   try {
-    const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-    const { resolveTenantByHost } = await import("@/lib/tenant");
-    const tenantCtx = resolveTenantByHost(rawHost);
-    const session = await getSession(request);
-    const effectiveTenantId = !tenantCtx.isCore
-      ? tenantCtx.tenant.id
-      : (session?.tenantId || tenantCtx.tenant.id);
-    const targetTenantId = tenantCtx.isCore && session?.role === "superadmin" ? null : effectiveTenantId;
+    const ctxResult = await requireTenantContext(request, 'petugas');
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+
+    // Superadmin di portal pusat melihat seluruh tenant; mitra selalu ter-scope.
+    const isSuperadminCore = context.isCore && context.user.role === 'superadmin';
+    const targetTenantId = isSuperadminCore ? null : context.tenantId;
 
     const pins = await getLightweightMapPins(
       isNaN(zonaId || NaN) ? null : zonaId,
@@ -567,26 +591,26 @@ export async function handlePetaPinsGet(request: Request): Promise<NextResponse>
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function handlePelangganExportGet(request: Request): Promise<Response> {
-  const session = await getSession(request);
-  const rbac = assertAuthorizedRole(session, ['superadmin', 'admin', 'kasir']);
-  if (!rbac.authorized) {
-    return NextResponse.json({ error: rbac.error }, { status: rbac.status, headers: buildCorsHeaders(request) });
+  const ctxResult = await requireTenantContext(request, 'kasir');
+  if (!ctxResult.success) {
+    return NextResponse.json({ error: ctxResult.error }, { status: ctxResult.status, headers: buildCorsHeaders(request) });
+  }
+  const { context } = ctxResult;
+  if (context.isCore) {
+    return NextResponse.json(
+      { error: 'Portal pusat tidak memiliki ekspor pelanggan operasional.' },
+      { status: 403, headers: buildCorsHeaders(request) }
+    );
   }
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
   const kelurahanId = searchParams.get('kelurahanId');
 
-  const whereClause: any = { deletedAt: null };
-  const rawHost = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const { resolveTenantByHost } = await import("@/lib/tenant");
-  const tenantCtx = resolveTenantByHost(rawHost);
-  const effectiveTenantId = !tenantCtx.isCore
-    ? tenantCtx.tenant.id
-    : (session?.tenantId || tenantCtx.tenant.id);
-  if (!tenantCtx.isCore && effectiveTenantId) {
-    whereClause.tenantId = effectiveTenantId;
-  }
+  const whereClause: any = withTenantWhere(
+    { deletedAt: null },
+    { tenantId: context.tenantId, isPilot: context.isPilot }
+  );
 
   if (status) whereClause.status = status;
   if (kelurahanId && !isNaN(parseInt(kelurahanId, 10))) {

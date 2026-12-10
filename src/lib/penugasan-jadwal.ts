@@ -60,12 +60,20 @@ export async function tetapkanJadwalDanPetugasPelanggan({
   const zid = zonaId ? Number(zonaId) : null;
   const kid = kelurahanId ? Number(kelurahanId) : null;
 
+  // Turunkan tenant dari pelanggan agar rute/jadwal yang dibuat otomatis tidak yatim tenant
+  const pelangganRow = await prisma.pelanggan.findUnique({
+    where: { id: pelangganId },
+    select: { tenantId: true },
+  });
+  const tenantId = pelangganRow?.tenantId ?? null;
+  const tenantWhere = tenantId ? { tenantId } : {};
+
   // 2. Tentukan atau cari Rute Armada
   let targetRuteId: number | null = ruteId ? Number(ruteId) : null;
 
   if (targetRuteId) {
-    const existingRute = await prisma.rute.findUnique({
-      where: { id: targetRuteId },
+    const existingRute = await prisma.rute.findFirst({
+      where: { id: targetRuteId, ...tenantWhere },
     });
     if (existingRute) {
       // Sinkronisasi armada atau petugas jika berbeda
@@ -93,6 +101,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
       where: {
         kendaraanId: kidArmada,
         aktif: true,
+        ...tenantWhere,
         ...(zid ? { zonaId: zid } : {}),
         ...(kid ? { kelurahanId: kid } : {}),
       },
@@ -100,7 +109,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
 
     if (!ruteMatch) {
       ruteMatch = await prisma.rute.findFirst({
-        where: { kendaraanId: kidArmada, aktif: true },
+        where: { kendaraanId: kidArmada, aktif: true, ...tenantWhere },
       });
     }
 
@@ -136,6 +145,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
 
       const newRute = await prisma.rute.create({
         data: {
+          tenantId,
           nama: ruteNama,
           hari: hariList.length > 0 ? hariList.join(", ") : "Senin, Kamis",
           jam: finalJam,
@@ -165,6 +175,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
       where: {
         petugasId: pid,
         aktif: true,
+        ...tenantWhere,
         ...(zid ? { OR: [{ zonaId: zid }, { zonas: { some: { id: zid } } }] } : {}),
         ...(kid ? { OR: [{ kelurahanId: kid }, { kelurahans: { some: { id: kid } } }] } : {}),
       },
@@ -172,7 +183,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
 
     if (!ruteMatch) {
       ruteMatch = await prisma.rute.findFirst({
-        where: { petugasId: pid, aktif: true },
+        where: { petugasId: pid, aktif: true, ...tenantWhere },
       });
     }
 
@@ -203,6 +214,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
 
       const newRute = await prisma.rute.create({
         data: {
+          tenantId,
           nama: ruteNama,
           hari: hariList.length > 0 ? hariList.join(", ") : "Senin, Kamis",
           jam: finalJam,
@@ -222,6 +234,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
     const ruteZona = await prisma.rute.findFirst({
       where: {
         aktif: true,
+        ...tenantWhere,
         OR: [{ zonaId: zid }, { zonas: { some: { id: zid } } }],
       },
     });
@@ -234,6 +247,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
       });
       const newRute = await prisma.rute.create({
         data: {
+          tenantId,
           nama: `Rute Area ${zona?.nama || `Zona ${zid}`}`,
           hari: hariList.length > 0 ? hariList.join(", ") : "Senin, Kamis",
           jam: finalJam,
@@ -273,6 +287,7 @@ export async function tetapkanJadwalDanPetugasPelanggan({
           },
         },
         create: {
+          tenantId,
           pelangganId,
           ruteId: targetRuteId,
           hari: h,

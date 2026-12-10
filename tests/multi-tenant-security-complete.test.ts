@@ -13,6 +13,7 @@ import {
   scopeTenantWhere,
   scopeTenantCreate,
   assertTenantOwnership,
+  assertStrictTenantOwnership,
   TenantIsolationError,
 } from "../src/lib/tenant/isolation";
 import { encryptCredential, decryptCredential } from "../src/lib/credential-vault";
@@ -81,6 +82,20 @@ describe("Production-Grade Multi-Tenant Security & Isolation Suite", () => {
     expect(() => {
       assertTenantOwnership(paymentTenantB, TENANT_A_ID, "Pembayaran");
     }).toThrowError(/bukan milik organisasi tenant Anda/);
+  });
+
+  // 3b. Baris legacy tanpa tenantId (NULL) tidak boleh lolos pada resource finansial
+  it("Requirement 3b: strict ownership rejects legacy rows without tenantId", () => {
+    const legacyPayment = { id: 902, jumlah: 50000, tenantId: null };
+
+    expect(() => {
+      assertStrictTenantOwnership(legacyPayment, TENANT_A_ID, "Pembayaran");
+    }).toThrowError(/tidak terikat ke organisasi tenant Anda/);
+
+    const ownedPayment = { id: 903, jumlah: 50000, tenantId: TENANT_A_ID };
+    expect(() => {
+      assertStrictTenantOwnership(ownedPayment, TENANT_A_ID, "Pembayaran");
+    }).not.toThrow();
   });
 
   // 4. Tenant A cannot access Tenant B attachments (Upload Segmentation)

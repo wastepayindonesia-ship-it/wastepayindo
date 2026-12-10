@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { logAudit } from "@/lib/audit";
 import { recordCommissionLedgerTx } from "@/lib/commission";
-import { getSession } from "@/lib/auth";
 import { getPetugasKelurahan, PETUGAS_SCOPE_ALL } from "@/lib/scope";
 import {
   buildTagihanWa,
@@ -15,7 +14,12 @@ import {
   templatePembayaranGagal,
 } from "@/lib/wa";
 import { hitungRincian, labelMetodePembayaran } from "@/lib/invoice";
-import { requireRole } from "@/lib/server-rbac";
+import {
+  requireTenantContext,
+  assertStrictTenantOwnership,
+  handleTenantError,
+  TenantIsolationError,
+} from "@/lib/tenant";
 
 class PaymentConflictError extends Error {}
 
@@ -27,10 +31,10 @@ type Params = { params: Promise<{ id: string }> };
  */
 export async function GET(request: Request, { params }: Params) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const ctxResult = await requireTenantContext(request, "petugas");
+    if (!ctxResult.success) return ctxResult.response;
+    const { context } = ctxResult;
+    const session = context.user;
 
     const { id } = await params;
     const numId = parseInt(id, 10);
@@ -69,6 +73,10 @@ export async function GET(request: Request, { params }: Params) {
     if (!pembayaran) {
       return NextResponse.json({ error: "Pembayaran tidak ditemukan" }, { status: 404 });
     }
+    // Baris legacy tanpa tenantId tidak boleh dianggap milik tenant mana pun.
+    if (session.role !== "superadmin") {
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
+    }
 
     // Petugas scope check
     if (session.role === "petugas" && !PETUGAS_SCOPE_ALL) {
@@ -96,6 +104,7 @@ export async function GET(request: Request, { params }: Params) {
 
     return NextResponse.json({ ...pembayaran, buktiBayar: normalizedBukti });
   } catch (error) {
+    if (error instanceof TenantIsolationError) return handleTenantError(error);
     console.error("Gagal mengambil detail pembayaran:", error);
     return NextResponse.json({ error: "Gagal mengambil data pembayaran" }, { status: 500 });
   }
@@ -107,9 +116,10 @@ export async function GET(request: Request, { params }: Params) {
  * DELETE /api/pembayaran/[id] — hapus pembayaran & batalkan status lunas jika perlu
  */
 export async function PUT(request: Request, { params }: Params) {
-  const auth = await requireRole(request, "admin");
-  if (auth instanceof NextResponse) return auth;
-  const session = auth.user;
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const session = context.user;
   try {
     const { id } = await params;
     const { status, catatan } = await request.json();
@@ -127,6 +137,9 @@ export async function PUT(request: Request, { params }: Params) {
     });
     if (!pembayaran) {
       return NextResponse.json({ error: "Pembayaran tidak ditemukan" }, { status: 404 });
+    }
+    if (session.role !== "superadmin") {
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
     }
 
     if (pembayaran.status !== "pending") {
@@ -270,6 +283,7 @@ export async function PUT(request: Request, { params }: Params) {
                 ...templateData,
                 pelangganId: tagihan.pelanggan.id,
                 noTelepon: tagihan.pelanggan.noTelepon,
+                tenantId: pembayaran.tenantId ?? tagihan.tenantId ?? null,
               });
             } else if (status === "ditolak" && tagihan.status !== "lunas") {
               // Jangan kirim notifikasi pembayaran gagal jika tagihan sebenarnya sudah LUNAS (misal dibayar via metode lain)
@@ -281,6 +295,7 @@ export async function PUT(request: Request, { params }: Params) {
                   ...templateData,
                   pelangganId: tagihan.pelanggan.id,
                   noTelepon: tagihan.pelanggan.noTelepon,
+                  tenantId: pembayaran.tenantId ?? tagihan.tenantId ?? null,
                 });
               }
             }
@@ -312,6 +327,7 @@ export async function PUT(request: Request, { params }: Params) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof TenantIsolationError) return handleTenantError(error);
     if (error instanceof PaymentConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }
@@ -323,6 +339,10 @@ export async function PUT(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
+  const ctxResult = await requireTenantContext(request, "admin");
+  if (!ctxResult.success) return ctxResult.response;
+  const { context } = ctxResult;
+  const session = context.user;
   try {
     const { id } = await params;
     const pembayaran = await prisma.pembayaran.findUnique({
@@ -330,6 +350,9 @@ export async function DELETE(request: Request, { params }: Params) {
     });
     if (!pembayaran) {
       return NextResponse.json({ error: "Pembayaran tidak ditemukan" }, { status: 404 });
+    }
+    if (session.role !== "superadmin") {
+      assertStrictTenantOwnership(pembayaran, context.tenantId, "Pembayaran");
     }
 
     // Jangan izinkan hapus pembayaran gateway (Duitku) yang sudah terverifikasi:
@@ -376,7 +399,8 @@ export async function DELETE(request: Request, { params }: Params) {
     );
 
     return NextResponse.json({ message: "Pembayaran dihapus" });
-  } catch {
+  } catch (error) {
+    if (error instanceof TenantIsolationError) return handleTenantError(error);
     return NextResponse.json({ error: "Gagal menghapus pembayaran" }, { status: 500 });
   }
 }

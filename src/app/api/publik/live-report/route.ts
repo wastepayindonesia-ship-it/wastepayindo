@@ -41,7 +41,8 @@ const KOMPLAIN_JENIS: Record<string, string> = {
 
 const KOMPLAIN_STATUS: Record<string, string> = {
   baru: "baru",
-  diproses: "diproses",
+  proses: "proses",
+  diproses: "proses",
   selesai: "selesai",
 };
 

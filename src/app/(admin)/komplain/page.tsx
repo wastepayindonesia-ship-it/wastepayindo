@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/components/Toast";
+import { useUser } from "@/hooks/useUser";
 import { X, Send, CheckCircle, MessageSquare, Clock, AlertCircle } from "lucide-react";
 import { getBrandConfig } from "@/lib/brand";
 
@@ -51,6 +52,8 @@ const GRUP_PENGADUAN_ID = "120363430666363149@g.us";
 const GRUP_PENGADUAN_NAMA = `Grup WhatsApp ${getBrandConfig().name.toUpperCase()} PENGADUAN`;
 
 export default function KomplainPage() {
+  const { user } = useUser();
+  const canHandleKomplain = user?.role !== "petugas";
   const { showToast } = useToast();
   const [komplain, setKomplain] = useState<Komplain[]>([]);
   const [petugasList, setPetugasList] = useState<Petugas[]>([]);
@@ -363,7 +366,7 @@ export default function KomplainPage() {
           {[
             { id: "semua", label: "Semua", count: komplain.length },
             { id: "baru", label: "Baru", count: komplain.filter((k) => k.status === "baru").length },
-            { id: "diproses", label: "Diproses", count: komplain.filter((k) => k.status === "diproses").length },
+            { id: "proses", label: "Diproses", count: komplain.filter((k) => k.status === "proses").length },
             { id: "selesai", label: "Selesai", count: komplain.filter((k) => k.status === "selesai").length },
           ].map((tab) => (
             <button
@@ -476,7 +479,7 @@ export default function KomplainPage() {
                           className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
                             k.status === "baru"
                               ? "bg-rose-50 text-rose-700 border border-rose-200"
-                              : k.status === "diproses"
+                              : k.status === "proses" || k.status === "diproses"
                               ? "bg-amber-50 text-amber-700 border border-amber-200"
                               : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           }`}
@@ -547,7 +550,7 @@ export default function KomplainPage() {
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                         k.status === "baru"
                           ? "bg-rose-50 text-rose-700 border border-rose-200"
-                          : k.status === "diproses"
+                          : k.status === "proses"
                           ? "bg-amber-50 text-amber-700 border border-amber-200"
                           : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                       }`}
@@ -585,26 +588,28 @@ export default function KomplainPage() {
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
                     <span className="text-[11px] text-slate-400">{formatDate(k.createdAt)}</span>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => openForwardModal(k)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-sm transition"
-                      >
-                        <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                          <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.669-.699c.969.54 1.771.814 2.791.814 3.18 0 5.766-2.587 5.767-5.767.001-3.18-2.585-5.766-5.767-5.767zm7.502 5.766c-.001 4.14-3.364 7.503-7.502 7.503-1.282 0-2.482-.323-3.539-.893l-4.492 1.178 1.198-4.377c-.636-1.096-.97-2.355-.97-3.411 0-4.14 3.363-7.503 7.503-7.503 4.139 0 7.502 3.363 7.502 7.502z" />
-                        </svg>
-                        <span>Teruskan WA</span>
-                      </button>
-
-                      {k.status !== "selesai" && (
+                    {canHandleKomplain && (
+                      <div className="flex items-center gap-2">
                         <button
-                          onClick={() => setShowResolve(k)}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs border border-slate-200 transition"
+                          onClick={() => openForwardModal(k)}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-sm transition"
                         >
-                          Selesaikan
+                          <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                            <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.669-.699c.969.54 1.771.814 2.791.814 3.18 0 5.766-2.587 5.767-5.767.001-3.18-2.585-5.766-5.767-5.767zm7.502 5.766c-.001 4.14-3.364 7.503-7.502 7.503-1.282 0-2.482-.323-3.539-.893l-4.492 1.178 1.198-4.377c-.636-1.096-.97-2.355-.97-3.411 0-4.14 3.363-7.503 7.503-7.503 4.139 0 7.502 3.363 7.502 7.502z" />
+                          </svg>
+                          <span>Teruskan WA</span>
                         </button>
-                      )}
-                    </div>
+
+                        {k.status !== "selesai" && (
+                          <button
+                            onClick={() => setShowResolve(k)}
+                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs border border-slate-200 transition"
+                          >
+                            Selesaikan
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -885,7 +890,7 @@ export default function KomplainPage() {
                     onChange={(e) => setFormResolve({ ...formResolve, status: e.target.value })}
                     className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-medium text-slate-900 dark:text-zinc-100"
                   >
-                    <option value="diproses">Diproses</option>
+                    <option value="proses">Diproses</option>
                     <option value="selesai">Selesai</option>
                   </select>
                 </div>

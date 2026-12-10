@@ -10,11 +10,11 @@ export interface LayananImages {
   rtRw: string;
 }
 
-export async function getLayananImages(): Promise<LayananImages> {
+export async function getLayananImages(tenantId?: string | null): Promise<LayananImages> {
   const [rumahTangga, niaga, rtRw] = await Promise.all([
-    getPengaturanString("LANDING_IMG_RUMAH_TANGGA", DEFAULT_IMG_RUMAH_TANGGA),
-    getPengaturanString("LANDING_IMG_NIAGA", DEFAULT_IMG_NIAGA),
-    getPengaturanString("LANDING_IMG_RT_RW", DEFAULT_IMG_RT_RW),
+    getPengaturanString("LANDING_IMG_RUMAH_TANGGA", DEFAULT_IMG_RUMAH_TANGGA, tenantId),
+    getPengaturanString("LANDING_IMG_NIAGA", DEFAULT_IMG_NIAGA, tenantId),
+    getPengaturanString("LANDING_IMG_RT_RW", DEFAULT_IMG_RT_RW, tenantId),
   ]);
 
   return {
