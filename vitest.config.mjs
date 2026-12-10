@@ -3,7 +3,7 @@ import path from "path";
 
 export default defineConfig({
   test: {
-    exclude: ["**/node_modules/**", "**/pi-dev/**", "**/dist/**"],
+    exclude: ["**/node_modules/**", "**/pi-dev/**", "**/dist/**", "**/.agents/**"],
     fileParallelism: false,
     maxConcurrency: 1,
   },
