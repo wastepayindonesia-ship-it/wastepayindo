@@ -140,3 +140,12 @@ android/app/*.keystore
 # public/apk release binary excluded from git to prevent 50MB Vercel limit
 /public/apk/*.apk
 google_contacts_pelanggan_terbaru.*
+
+# Private signing material and local secret files (all modules)
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/key.properties
+**/keystore/
+/db_url.txt

@@ -68,24 +68,23 @@ export async function GET(
     // Default Fallback Initializer jika record belum pernah dibuat
     let waConfig = tenant.waConfig;
     if (!waConfig) {
-      const isPilot = tenant.slug === "upsheru";
       waConfig = await prisma.tenantWhatsAppConfig.create({
         data: {
           tenantId: tenant.id,
           gatewayMode: "dedicated_mitra",
           provider: "fonnte",
-          waNumber1: isPilot ? "081400782617" : tenant.noTelepon || "",
-          waApiKey1: isPilot ? "yZeWGJymbrnTpub2x5rL" : "",
+          waNumber1: tenant.noTelepon || "",
+          waApiKey1: "",
           waLabel1: "Nomor Utama (Bot & Tagihan)",
-          waNumber2: isPilot ? "085716251003" : "",
+          waNumber2: "",
           waApiKey2: "",
           waLabel2: "Nomor CS & Pengaduan",
           adminPhone: tenant.noTelepon || "",
           ownerPhone: "",
-          waGroupTagihan: isPilot ? "120363432695009362@g.us" : "",
-          waGroupPengaduan: isPilot ? "120363430666363149@g.us" : "",
+          waGroupTagihan: "",
+          waGroupPengaduan: "",
           blastDelayMs: 1500,
-          autoSendEnabled: true,
+          autoSendEnabled: false,
         },
       });
     }
