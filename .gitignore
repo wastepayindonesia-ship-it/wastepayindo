@@ -149,3 +149,7 @@ google_contacts_pelanggan_terbaru.*
 **/key.properties
 **/keystore/
 /db_url.txt
+
+# ad-hoc credential/hash probing scripts
+/cek-*.mjs
+/cek-*.js
