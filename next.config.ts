@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   output: process.env.VERCEL === '1' ? undefined : 'standalone',
   poweredByHeader: false,
+  outputFileTracingRoot: process.cwd(),
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
