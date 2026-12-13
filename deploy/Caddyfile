@@ -1,0 +1,24 @@
+{
+    admin off
+}
+
+{$WASTEPAY_HOST} {
+    # No customer URI, IP, Cookie or Authorization access logging by default.
+    request_body {
+        max_size 8MB
+    }
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        Strict-Transport-Security "max-age=63072000; includeSubDomains"
+        -Server
+    }
+    @legacy path /uploads /uploads/*
+    respond @legacy 404
+    reverse_proxy wastepay:3000 {
+        header_up Host {host}
+        header_up X-Forwarded-Host {host}
+        flush_interval -1
+    }
+}
