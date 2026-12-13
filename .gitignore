@@ -1,0 +1,168 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# build apk output
+/dist/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+# Template lingkungan (bukan nilai asli) — boleh di-commit.
+!.env.example
+!.env.staging.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+/src/generated/prisma
+
+# local database (sqlite)
+/dev.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db
+# Operational exports are never source inputs (does not untrack history).
+/data/
+*.sqlite
+*.sqlite3
+*.vcf
+*.sql.bz2
+*.sql.xz
+
+# server & app logs
+*.log
+/.server_log.txt
+
+# screenshot artifacts (root only)
+/invoice-page.png
+/landing-*.png
+/peta-*.png
+/splynx-dashboard.png
+
+# dev/debug artifacts (root only)
+/check.ts
+/check_img.py
+/convert_to_bmp.py
+/inject_svg.py
+/vectorize.py
+/replace-peta.js
+/skylite-dm.html
+/potrace/
+/potrace.zip
+.vercel
+/pi-dev/
+
+# AI IDE & tools
+.cursor/
+.gemini/
+.agents/
+.pi/
+.mcp.json
+MCP-SETUP.md
+scripts/mcp-probe.mjs
+scratch/
+/public/uploads
+/public/marketplace-images
+/.private-media/
+
+# root ad-hoc scripts, tests & credential files
+/run_sql.js
+/test_*.js
+/test_*.ts
+/test-*.js
+/check_*.js
+/check_*.ts
+/check-*.js
+/get-envs*.js
+/set-vercel-*.js
+/fix-*.js
+/fix_*.js
+/patch_*.js
+/delete-*.js
+/delete-*.mjs
+/activate_all.js
+/fetch-events.js
+/clear-denda.ts
+/query_*.ts
+/generate_dashboard.py
+/modernize_ui.py
+/patch.js
+/replace.js
+/rewrite_popup.js
+/test.json
+/vercel_deps.json
+/*.py
+/chat*.txt
+*.bak
+/*.png
+/audit_*.md
+
+
+
+# Security & Credentials Hardening (Audit Forensik)
+/backups/
+.env
+.env.*
+!.env.example
+!.env.staging.example
+check_*.js
+test_db*.js
+*.sql.gz
+*.sql.zst
+*.dump
+android/key.properties
+android/local.properties
+android/app/*.jks
+android/app/*.keystore
+# public/apk release binary excluded from git to prevent 50MB Vercel limit
+/public/apk/*.apk
+google_contacts_pelanggan_terbaru.*
+
+# Private signing material and local secret files (all modules)
+*.p12
+*.pfx
+*.jks
+*.keystore
+**/key.properties
+**/keystore/
+/db_url.txt
+
+# ad-hoc credential/hash probing scripts
+/cek-*.mjs
+/cek-*.js
+
+# Disposable PostgreSQL cluster untuk test integrasi RLS (lokal saja)
+/.pgtest/

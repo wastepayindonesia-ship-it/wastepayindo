@@ -1,0 +1,33 @@
+# Ignore heavy non-web assets from Vercel deployments (prevents 50MB file size limits)
+public/apk/
+android/
+ios/
+mobile_petugas/
+*.apk
+*.aab
+
+# Local/private artifacts are never deployment inputs. Defense in depth only:
+# these exclusions do not sanitize a Git push or replace source/history review.
+.env*
+**/.env*
+data/
+backups/
+scratch/
+.private-media/
+.pgtest/
+.claude/
+public/uploads/
+public/marketplace-images/
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.dump
+**/*.bak
+**/*.sql.gz
+**/*.sql.zst
+**/*.log
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.keystore
+**/*.jks
