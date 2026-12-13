@@ -1,0 +1,4 @@
+import Link from 'next/link';
+export default function RestrictedLoginPage() {
+  return <main><header><p>WastePay.id · Audit UI</p><h1>Masuk ke WastePay</h1><p>Autentikasi dan database belum dibuka pada checkpoint ini. Jangan masukkan kredensial nyata. Form dinonaktifkan; tidak ada akun demo yang dibuat.</p></header><section aria-label="Pratinjau formulir login"><fieldset disabled><legend>Pratinjau saja — bukan autentikasi aktif</legend><label htmlFor="email">Email</label><input id="email" type="email" autoComplete="off" placeholder="Email akun" /><label htmlFor="password">Kata sandi</label><input id="password" type="password" autoComplete="off" placeholder="Kata sandi" /><p><button type="button" disabled>Login belum tersedia</button></p></fieldset></section><Link href="/preview-audit">Kembali ke status audit</Link></main>;
+}
