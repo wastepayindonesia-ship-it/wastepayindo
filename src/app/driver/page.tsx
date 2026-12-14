@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import { isReadOnlyDatabasePolicy } from '@/lib/db/policy';
 import { redirect } from 'next/navigation';
 import { withTenantRequest } from '@/lib/tenant/authorized-request';
 import { activeDriverTaskWhere, driverTaskDto, driverTaskSelect } from '@/lib/server/driver-assignment';
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 async function reportTask(form: FormData) {
   'use server';
-  if (process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1') redirect('/driver?error=readonly');
+  if (isReadOnlyDatabasePolicy()) redirect('/driver?error=readonly');
   const h = new Headers(await headers());
   h.set('content-type', 'application/json');
   const result = await handleDriverTaskReport(new Request('https://localhost/api/pengangkutan/lapor', {
@@ -26,7 +27,7 @@ export default async function DriverWorkspacePage({ searchParams }: { searchPara
   });
   if (!result.ok || !result.data) redirect('/login?error=akses');
   const { error } = await searchParams;
-  const readOnly = process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1';
+  const readOnly = isReadOnlyDatabasePolicy();
   return <main className="mx-auto max-w-3xl space-y-6 p-6">
     <header><h1 className="text-2xl font-bold">Tugas Driver</h1><p>Hanya assignment aktif hari ini. Data keuangan dan kontak pelanggan tidak tersedia.</p></header>
     <nav aria-label="Navigasi driver"><a className="underline" href="/driver" aria-current="page">Tugas aktif</a></nav>

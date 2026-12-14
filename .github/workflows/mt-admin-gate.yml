@@ -1,0 +1,20 @@
+name: MT-ADMIN mandatory acceptance
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mt-admin-evidence:
+    name: MT-ADMIN release evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # No install hooks, secrets, database, seeding, deployment or external integrations.
+      - name: Require complete six-principal isolated Preview evidence
+        run: node scripts/check-mt-admin-gate.mjs

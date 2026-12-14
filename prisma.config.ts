@@ -2,6 +2,16 @@
 // npm install --save-dev prisma dotenv
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import { isManagedReadOnlyDatabasePolicy, isReadOnlyDatabasePolicy } from './src/lib/db/policy';
+
+const rawMigrationUrl = process.env['DATABASE_MIGRATION_URL']?.trim();
+const migrationUrl = rawMigrationUrl ? rawMigrationUrl : undefined;
+if (isManagedReadOnlyDatabasePolicy() && migrationUrl) {
+  const query = new URLSearchParams(migrationUrl.includes('?') ? migrationUrl.slice(migrationUrl.indexOf('?') + 1) : '');
+  if (query.getAll('schema').length !== 1 || query.get('schema') !== 'wastepay_data') {
+    throw new Error('Managed offline migrations require the explicit private schema');
+  }
+}
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -13,7 +23,7 @@ export default defineConfig({
     // Offline migration credentials never belong in application runtime env.
     // In the cutover contract, missing migration credentials must not silently
     // reuse a runtime/legacy owner URL. `prisma generate` needs no connection.
-    url: process.env['DATABASE_MIGRATION_URL'] ||
-      (process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1' ? undefined : process.env['DIRECT_URL'] || process.env['DATABASE_URL']),
+    url: migrationUrl ||
+      (isReadOnlyDatabasePolicy() ? undefined : process.env['DIRECT_URL'] || process.env['DATABASE_URL']),
   },
 });

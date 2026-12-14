@@ -1,3 +1,5 @@
+import { expectedReadOnlyReceipt, isReadOnlyDatabasePolicy } from './db/policy.mjs';
+
 /** Early audit deployments never inherit access to a sensitive shared database.
  * This is an availability fence, NOT a replacement for membership/RLS checks.
  * Vercel Preview cannot opt out using a weaker environment flag. VPS operators
@@ -5,12 +7,14 @@
  */
 export function isApprovedReadOnlyDeployment(): boolean {
   return process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-readonly' &&
-    process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1' &&
-    process.env.WASTEPAY_CUTOVER_RECEIPT === 'p0-readonly-v1';
+    isReadOnlyDatabasePolicy() &&
+    process.env.WASTEPAY_CUTOVER_RECEIPT === expectedReadOnlyReceipt();
 }
 
 export function isRestrictedAuditDeployment(): boolean {
-  return (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment()) ||
+  return ((process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-readonly' ||
+      (process.env.NODE_ENV === 'production' && isReadOnlyDatabasePolicy())) && !isApprovedReadOnlyDeployment()) ||
+    (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment()) ||
     process.env.WASTEPAY_DEPLOYMENT_MODE === 'audit' || process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-shell';
 }
 

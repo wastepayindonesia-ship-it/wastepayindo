@@ -2,6 +2,7 @@ import "@/lib/server-only-guard";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { createPgPool } from "@/lib/pg-pool";
+import { applicationDatabaseSchema, isManagedReadOnlyDatabasePolicy, isReadOnlyDatabasePolicy } from './policy';
 
 /**
  * Pemisahan database client per fungsi (D2/D3.0 — B9).
@@ -84,7 +85,7 @@ export class DatabaseCredentialError extends Error {
  * pengembangan lokal tidak terhenti.
  */
 export function getCredentialMode(): CredentialMode {
-  if (process.env.NODE_ENV === "production") return "isolated";
+  if (process.env.NODE_ENV === "production" || isReadOnlyDatabasePolicy()) return "isolated";
 
   const raw = process.env.WASTEPAY_DB_CREDENTIAL_MODE?.trim().toLowerCase();
   if (raw === "isolated") return "isolated";
@@ -234,7 +235,9 @@ function createClientForRole(role: RoleName): PrismaClient {
 
   const groups: Record<RoleName, string> = { runtime: 'wastepay_app_runtime', identity: 'wastepay_identity', admin: 'wastepay_admin', core: 'wastepay_core', worker: 'wastepay_worker' };
   const pool = createPgPool(url, ROLE_POOL_MAX[role], groups[role]);
-  const adapter = new PrismaPg(pool);
+  const adapter = isManagedReadOnlyDatabasePolicy()
+    ? new PrismaPg(pool, { schema: applicationDatabaseSchema() })
+    : new PrismaPg(pool);
   return new PrismaClient({ adapter });
 }
 

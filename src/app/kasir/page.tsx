@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import { isReadOnlyDatabasePolicy } from '@/lib/db/policy';
 import { redirect } from 'next/navigation';
 import { withTenantRequest } from '@/lib/tenant/authorized-request';
 import { POST as recordPayment } from '@/app/api/pembayaran/route';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 async function recordCash(form: FormData) {
   'use server';
-  if (process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1') redirect('/kasir?result=denied');
+  if (isReadOnlyDatabasePolicy()) redirect('/kasir?result=denied');
   const h = new Headers(await headers());
   h.set('content-type', 'application/json');
   const result = await recordPayment(new Request('https://localhost/api/pembayaran', { method: 'POST', headers: h,
@@ -30,7 +31,7 @@ export default async function CashierWorkspacePage({ searchParams }: { searchPar
   });
   if (!result.ok || !result.data) redirect('/login?error=akses');
   const query = await searchParams;
-  const readOnly = process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1';
+  const readOnly = isReadOnlyDatabasePolicy();
   return <main className="mx-auto max-w-4xl space-y-6 p-6">
     <header><h1 className="text-2xl font-bold">Kasir</h1><p>Tagihan dalam estate penugasan. Penerimaan tunai menunggu verifikasi Admin Mitra; kasir tidak dapat menyetujui pembayarannya sendiri.</p></header>
     {readOnly && <p role="status">Mode baca saja. Pencatatan dan verifikasi pembayaran belum diaktifkan.</p>}

@@ -1,0 +1,19 @@
+# LOCAL VALIDATION ONLY — NOT APPROVED FOR PRODUCTION
+# Isolated disposable PostgreSQL 17 + Node verification container image.
+# Never mount production .env files or connect to remote/Supabase endpoints.
+FROM postgres:17-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl ca-certificates gnupg \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+ENV NODE_ENV=test
+ENV WASTEPAY_RLS_TEST=1
+ENV DATABASE_URL=""
+ENV DIRECT_URL=""
+ENV DATABASE_RUNTIME_URL=""
+ENV DATABASE_MIGRATION_URL=""

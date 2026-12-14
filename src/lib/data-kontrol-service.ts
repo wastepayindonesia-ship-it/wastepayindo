@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { isReadOnlyDatabasePolicy } from './db/policy';
 import { prisma } from './prisma';
 
 import { getKontrolPrivateConfig } from '@/lib/server/kontrol-private-config';
@@ -519,7 +520,7 @@ export async function sendBlastWaWithRouting(params: {
 }> {
   const { targets, messageTemplate, senderMode = 'auto', dryRun = false, delayMs = 1500 } = params;
   if (!dryRun && (process.env.WASTEPAY_WA_EXECUTION_ENABLED !== 'yes' ||
-      process.env.WASTEPAY_DB_POLICY_VERSION === 'readonly-v1' || process.env.VERCEL_ENV === 'preview')) {
+      isReadOnlyDatabasePolicy() || process.env.VERCEL_ENV === 'preview')) {
     throw new Error('Pengiriman WhatsApp belum diotorisasi.');
   }
 

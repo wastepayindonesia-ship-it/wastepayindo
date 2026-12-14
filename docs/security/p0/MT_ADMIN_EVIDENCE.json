@@ -1,0 +1,21 @@
+{
+  "gate": "MT-ADMIN",
+  "schemaVersion": 2,
+  "productionChanges": false,
+  "destructiveTestsDisposableOnly": true,
+  "hostedSeed": false,
+  "checks": [
+    { "id": "identity-membership-session", "status": "OPEN" },
+    { "id": "six-distinct-principals", "status": "OPEN" },
+    { "id": "restricted-database-rls", "status": "OPEN" },
+    { "id": "bidirectional-resource-ownership", "status": "OPEN" },
+    { "id": "active-assignment-minimum-dto", "status": "OPEN" },
+    { "id": "api-crud-bulk-search", "status": "OPEN" },
+    { "id": "dashboard-navigation-direct-routing", "status": "OPEN" },
+    { "id": "billing-commission-reporting", "status": "OPEN" },
+    { "id": "private-media-export-cache", "status": "OPEN" },
+    { "id": "cross-tenant-regressions", "status": "OPEN" },
+    { "id": "protected-preview-safety", "status": "OPEN" },
+    { "id": "owner-live-audit", "status": "OPEN" }
+  ]
+}

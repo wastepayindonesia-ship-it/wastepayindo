@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import type { Pool } from "pg";
+import { applicationDatabaseSchema, isManagedReadOnlyDatabasePolicy, isReadOnlyDatabasePolicy } from "@/lib/db/policy";
+import { isRestrictedAuditDeployment } from "@/lib/deployment-access";
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import { createPgPool } from "@/lib/pg-pool";
 import { TenantConfig } from "./types";
@@ -27,12 +29,17 @@ const poolCache = globalForTenantPrisma.tenantPoolCache;
  * Membuat PrismaClient terisolasi untuk Tenant dengan Database mandiri (Database-per-Tenant)
  */
 function createDedicatedTenantPrisma(connectionString: string): PrismaClient {
+  if (isRestrictedAuditDeployment() || isReadOnlyDatabasePolicy()) {
+    throw new Error('Dedicated tenant database access is disabled in restricted or read-only deployment');
+  }
   const cleanConn = connectionString
     .replace(/([?&])sslmode=[^&]*&?/g, "$1")
     .replace(/[?&]$/, "");
   const pool = createPgPool(connectionString, 2);
 
-  const adapter = new PrismaPg(pool);
+  const adapter = isManagedReadOnlyDatabasePolicy()
+    ? new PrismaPg(pool, { schema: applicationDatabaseSchema() })
+    : new PrismaPg(pool);
   const client = new PrismaClient({ adapter });
 
   poolCache.set(cleanConn, pool);

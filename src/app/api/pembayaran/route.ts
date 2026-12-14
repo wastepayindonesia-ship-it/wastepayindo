@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
+import { isReadOnlyDatabasePolicy } from '@/lib/db/policy';
 import { withTenantRequest } from '@/lib/tenant/authorized-request';
 import { logAudit } from '@/lib/audit';
 import { recordCommissionLedgerTx } from '@/lib/commission';
@@ -34,6 +35,9 @@ async function readPayment(request: Request): Promise<Record<string, unknown> | 
 }
 
 export async function POST(request: Request) {
+  if (isReadOnlyDatabasePolicy()) {
+    return json(403, { error: 'Kapabilitas belum diaktifkan dalam mode baca saja.' });
+  }
   try {
     const result = await withTenantRequest(request, 'kasir', async (tx, context) => {
       if (context.isCore || context.estateScope === 'deny') return json(403, { error: 'Scope pembayaran ditolak' });

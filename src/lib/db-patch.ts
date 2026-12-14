@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { applicationDatabaseSchema } from "@/lib/db/policy";
 
 /**
  * Schema readiness check — READ ONLY (SEC-16).
@@ -83,21 +84,22 @@ type ColumnRow = { table_name: string; column_name: string };
 type NameRow = { name: string };
 
 async function inspectSchema(): Promise<readonly string[]> {
+  const schema = applicationDatabaseSchema();
   const [columnRows, tableRows, indexRows] = await Promise.all([
     prisma.$queryRaw<ColumnRow[]>`
       SELECT table_name, column_name
       FROM information_schema.columns
-      WHERE table_schema = 'public'
+      WHERE table_schema = ${schema}
     `,
     prisma.$queryRaw<NameRow[]>`
       SELECT table_name AS name
       FROM information_schema.tables
-      WHERE table_schema = 'public'
+      WHERE table_schema = ${schema}
     `,
     prisma.$queryRaw<NameRow[]>`
       SELECT indexname AS name
       FROM pg_indexes
-      WHERE schemaname = 'public'
+      WHERE schemaname = ${schema}
     `,
   ]);
 
