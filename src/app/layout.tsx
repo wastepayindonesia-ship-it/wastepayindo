@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Urbanist } from "next/font/google";
+import localFont from 'next/font/local';
 import { headers } from "next/headers";
 import "./globals.css";
 import { resolveTenantByHost, getPrimaryOperationalTenant } from "@/lib/tenant";
@@ -7,22 +7,24 @@ import { getBrandConfig } from "@/lib/brand";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/Toast";
 
-const inter = Inter({
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
+  weight: '100 900',
   variable: "--font-inter",
-  subsets: ["latin"],
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
+const jetbrains = localFont({
+  src: './fonts/jetbrains-mono-latin.woff2',
+  weight: '100 800',
   variable: "--font-jetbrains",
-  subsets: ["latin"],
   display: "swap",
 });
 
-const urbanist = Urbanist({
+const urbanist = localFont({
+  src: './fonts/urbanist-latin.woff2',
   variable: "--font-urbanist",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: '100 900',
   display: "swap",
 });
 

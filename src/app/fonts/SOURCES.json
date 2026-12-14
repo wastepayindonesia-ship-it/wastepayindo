@@ -1,0 +1,35 @@
+{
+  "purpose": "Reviewed public SIL OFL font assets; no customer media or external build-time font dependency.",
+  "fonts": [
+    {
+      "name": "inter",
+      "family": "Inter",
+      "weightRange": "100..900",
+      "source": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2",
+      "stylesheet": "https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt",
+      "bytes": 48368,
+      "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+    },
+    {
+      "name": "jetbrains-mono",
+      "family": "JetBrains Mono",
+      "weightRange": "100..800",
+      "source": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD7OwE.woff2",
+      "stylesheet": "https://fonts.googleapis.com/css2?family=JetBrains%20Mono:wght@100..800&display=swap",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/OFL.txt",
+      "bytes": 40404,
+      "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+    },
+    {
+      "name": "urbanist",
+      "family": "Urbanist",
+      "weightRange": "100..900",
+      "source": "https://fonts.gstatic.com/s/urbanist/v18/L0x-DF02iFML4hGCyMqlbS0.woff2",
+      "stylesheet": "https://fonts.googleapis.com/css2?family=Urbanist:wght@100..900&display=swap",
+      "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/urbanist/OFL.txt",
+      "bytes": 27752,
+      "sha256": "7981ef90c246352c7c217081b8d9337b9c95e9d17ae126bf56b0d3753d1e5ffb"
+    }
+  ]
+}

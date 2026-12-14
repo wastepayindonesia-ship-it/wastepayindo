@@ -24,6 +24,13 @@ PATTERNS = {
     'contact_candidate': re.compile(rb'(?<!\d)(?:\+?628|08)\d{8,12}(?!\d)|[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}'),
 }
 LIMIT = 2 * 1024 * 1024
+# Public, SIL-OFL font bytes verified from fonts.gstatic.com; not a generic
+# binary exception. Provenance and licences ship beside the immutable assets.
+PUBLIC_FONTS = {
+    b'src/app/fonts/inter-latin.woff2': '7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90',
+    b'src/app/fonts/jetbrains-mono-latin.woff2': '18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e',
+    b'src/app/fonts/urbanist-latin.woff2': '7981ef90c246352c7c217081b8d9337b9c95e9d17ae126bf56b0d3753d1e5ffb',
+}
 
 
 def audit(ref, tip_only):
@@ -44,6 +51,7 @@ def audit(ref, tip_only):
         return [k for k, pat in PATTERNS.items() if pat.search(blob)]
 
     reviewed_contacts = set()
+    reviewed_fonts = set()
     for tree in trees:
         # Only contact candidates may be reviewed, never keys, credential URIs,
         # restricted paths, symlinks or binaries. Bind review to exact blob bytes.
@@ -76,12 +84,20 @@ def audit(ref, tip_only):
             elif mode not in (b'100644', b'100755'):
                 counts['non_regular'] += 1
             else:
-                findings = content(oid, int(size))
+                if path in PUBLIC_FONTS:
+                    font = git('cat-file', 'blob', oid)
+                    if font.startswith(b'wOF2') and hashlib.sha256(font).hexdigest() == PUBLIC_FONTS[path]:
+                        reviewed_fonts.add(oid)
+                        findings = []
+                    else:
+                        findings = ['font_review']
+                else:
+                    findings = content(oid, int(size))
                 if 'contact_candidate' in findings and hashlib.sha256(git('cat-file', 'blob', oid)).hexdigest() in allowed:
                     reviewed_contacts.add(oid)
                     findings = [f for f in findings if f != 'contact_candidate']
                 counts.update(findings)
-    return {'head': head, 'trees': len(trees), 'path_versions': len({item[:3] for item in seen}), 'reviewed_contact_blobs': len(reviewed_contacts), 'findings': dict(sorted(counts.items()))}
+    return {'head': head, 'trees': len(trees), 'path_versions': len({item[:3] for item in seen}), 'reviewed_contact_blobs': len(reviewed_contacts), 'reviewed_public_font_blobs': len(reviewed_fonts), 'findings': dict(sorted(counts.items()))}
 
 
 if __name__ == '__main__':
