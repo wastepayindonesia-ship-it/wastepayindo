@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { verifySessionToken } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/secret";
 import { auditRequestDisposition, isRestrictedAuditDeployment, isApprovedReadOnlyDeployment, readOnlyRequestAllowed } from '@/lib/deployment-access';
+import { demoRouteAllowed, isDemoPath } from '@/lib/demo/config';
 import { extractOrigin, isSameOriginRequest } from "@/lib/csrf";
 import { ROLE_HIERARCHY, type Role } from "@/lib/rbac";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
@@ -438,6 +439,13 @@ function getRoleLevel(role: string): number {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isDemoPath(pathname)) {
+    const response = demoRouteAllowed(new URL(request.url), request.method) ? NextResponse.next()
+      : NextResponse.json({ error: 'Demo tidak tersedia.' }, { status: 404 });
+    response.headers.set('Cache-Control', 'private, no-store');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return response;
+  }
   // Run before host resolution, authentication, cron exemptions or public API
   // handling: even read endpoints can write or contact a customer/provider.
   if (isRestrictedAuditDeployment()) {
