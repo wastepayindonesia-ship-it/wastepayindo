@@ -30,7 +30,7 @@ export function DemoLogin() {
       const a = await fetch('/api/demo/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, username, password, work }) });
       if (!a.ok) throw new Error();
       const { path } = await a.json();
-      if (typeof path !== 'string' || !/^\/demo\/[a-z-]+$/.test(path)) throw new Error();
+      if (typeof path !== 'string' || !/^\/(platform|mitra-dashboard|operasional|kasir|driver|portal)$/.test(path)) throw new Error();
       window.location.replace(path);
     } catch { setError('Tidak dapat masuk. Periksa kredensial demo lalu coba lagi.'); }
     finally { setBusy(false); }

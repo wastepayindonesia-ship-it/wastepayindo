@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ workspace: st
   if (!key) notFound();
   const jar = await cookies();
   const session = readSession(key, jar.get(SESSION_COOKIE)?.value);
-  if (!session) redirect('/demo/login');
+  if (!session) redirect('/login');
   if (!workspaceAllowed(session.role, (await params).workspace)) notFound();
   const events = readState(key, session, jar.get(STATE_COOKIE)?.value);
   return <DemoWorkspace title={ROLE_LABELS[session.role]} token={csrf(key, session)} sections={events ? workspaceData(session.role, events) : []} stateInvalid={!events} />;

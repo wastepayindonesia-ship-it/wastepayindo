@@ -28,9 +28,9 @@ export function DemoWorkspace({ title, token, sections, stateInvalid }: { title:
     setBusy(true); setMessage('');
     try {
       const res = await fetch(`/api/demo/${prompt.endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Demo-CSRF': token }, body: JSON.stringify(prompt.event ?? {}) });
-      if (res.status === 401) { window.location.replace('/demo/login'); return; }
+      if (res.status === 401) { window.location.replace('/login'); return; }
       if (!res.ok) throw new Error();
-      if (prompt.endpoint === 'logout') { window.location.replace('/demo/login'); return; }
+      if (prompt.endpoint === 'logout') { window.location.replace('/login'); return; }
       dialog.current?.close(); setFailure(false); setMessage('Perubahan simulasi tersimpan di sesi ini.'); router.refresh();
     } catch { dialog.current?.close(); setFailure(true); setMessage('Aksi ditolak atau belum tersimpan. Muat ulang jika diperlukan.'); }
     finally { setBusy(false); }

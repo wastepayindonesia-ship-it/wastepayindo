@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { configuredAppMode, DEMO_PAGE_PATHS } from './src/lib/demo/mode.mjs';
+
+const isDemoBuild = process.env.WASTEPAY_APP_MODE === 'demo';
+if (isDemoBuild && (configuredAppMode() !== 'demo' || process.env.CAPACITOR_BUILD === 'true')) {
+  throw new Error('Demo build requires isolated configuration; review environment scopes.');
+}
 
 // Build/start fail-closed if legacy uploads are packaged under Next's public
 // origin. This checks existence (including empty directories and symlinks), not
@@ -35,6 +41,9 @@ const isCapacitorBuild = process.env.CAPACITOR_BUILD === "true";
 const isVercelBuild = process.env.VERCEL === "1";
 
 const nextConfig: NextConfig = {
+  // This non-secret build marker prevents swapping runtime modes on an artifact
+  // built with the other profile's redirects and browser CSP.
+  env: { WASTEPAY_BUILD_PROFILE: isDemoBuild ? 'demo' : 'non-demo' },
   // Bound build concurrency on local devices and the existing deployment tier.
   experimental: { cpus: 1, webpackMemoryOptimizations: true },
   // Aktifkan static export hanya saat mem-build bundle APK Android,
@@ -79,6 +88,7 @@ const nextConfig: NextConfig = {
   },
 
   async redirects() {
+    if (isDemoBuild) return [];
     return [
       {
         source: "/pembayaran",
@@ -119,6 +129,10 @@ const nextConfig: NextConfig = {
   },
 
   async rewrites() {
+    if (isDemoBuild) return {
+      beforeFiles: DEMO_PAGE_PATHS.map(source => ({ source, destination: `/demo${source}` })),
+      afterFiles: [], fallback: [],
+    };
     return {
       // Customer media historically lived under public/uploads. Block before
       // Next's filesystem handler; a proxy/CDN/object origin must independently
@@ -152,9 +166,9 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://images.unsplash.com https://*.unsplash.com https://images.duitku.com https://api.qrserver.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.supabase.co https://*.susercontent.com https://*.shopee.co.id https://upsheru.com https://*.upsheru.com https://o2whero.com https://*.o2whero.com https://raw.githubusercontent.com",
+              isDemoBuild ? "img-src 'self' data:" : "img-src 'self' data: blob: https://images.unsplash.com https://*.unsplash.com https://images.duitku.com https://api.qrserver.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.supabase.co https://*.susercontent.com https://*.shopee.co.id https://upsheru.com https://*.upsheru.com https://o2whero.com https://*.o2whero.com https://raw.githubusercontent.com",
               "font-src 'self' data:",
-              "connect-src 'self' https://sandbox.duitku.com https://passport.duitku.com https://api.qrserver.com https://*.supabase.co https://*.project-osrm.org router.project-osrm.org https://*.tile.openstreetmap.org",
+              isDemoBuild ? "connect-src 'self'" : "connect-src 'self' https://sandbox.duitku.com https://passport.duitku.com https://api.qrserver.com https://*.supabase.co https://*.project-osrm.org router.project-osrm.org https://*.tile.openstreetmap.org",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",

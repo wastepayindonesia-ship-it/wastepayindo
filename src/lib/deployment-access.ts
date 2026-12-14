@@ -12,7 +12,8 @@ export function isApprovedReadOnlyDeployment(): boolean {
 }
 
 export function isRestrictedAuditDeployment(): boolean {
-  return ((process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-readonly' ||
+  return process.env.WASTEPAY_APP_MODE === 'demo' ||
+    ((process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-readonly' ||
       (process.env.NODE_ENV === 'production' && isReadOnlyDatabasePolicy())) && !isApprovedReadOnlyDeployment()) ||
     (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment()) ||
     process.env.WASTEPAY_DEPLOYMENT_MODE === 'audit' || process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-shell';

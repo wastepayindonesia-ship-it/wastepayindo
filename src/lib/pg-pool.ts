@@ -1,5 +1,6 @@
 import { Pool, type PoolConfig, type PoolClient } from "pg";
 import { isRestrictedAuditDeployment } from './deployment-access';
+import { configuredAppMode } from './demo/config';
 import {
   READONLY_ATTESTATION_SQL,
   MANAGED_READONLY_ATTESTATION_SQL,
@@ -50,6 +51,9 @@ export function createPgPool(
   securityOptions?: PoolSecurityOptions
 ): Pool {
   if (isRestrictedAuditDeployment()) throw new Error('Database access disabled in restricted audit deployment');
+  if ((process.env.WASTEPAY_APP_MODE !== undefined || process.env.NODE_ENV === 'production' || process.env.WASTEPAY_BUILD_PROFILE === 'demo') && configuredAppMode() !== 'live') {
+    throw new Error('Database access disabled: live mode is not available');
+  }
   const trimmed = rawConnectionString?.trim();
   let connectionString = trimmed;
   if (trimmed) {

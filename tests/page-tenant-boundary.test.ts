@@ -40,7 +40,8 @@ describe('MT-ADMIN page-tenant-boundary contracts', () => {
 
   it('locks disallowed pages, unknown hosts, application-shell, and audit mode in proxy', async () => {
     vi.stubEnv('NODE_ENV', 'test');
-    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_ENV', undefined);
+    vi.stubEnv('WASTEPAY_APP_MODE', 'live');
     vi.stubEnv('WASTEPAY_DEPLOYMENT_MODE', 'application-readonly');
     vi.stubEnv('WASTEPAY_DB_POLICY_VERSION', 'managed-readonly-v3');
     vi.stubEnv('WASTEPAY_CUTOVER_RECEIPT', 'p0-managed-readonly-v3');

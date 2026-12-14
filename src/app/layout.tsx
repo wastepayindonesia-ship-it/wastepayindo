@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import { resolveTenantByHost, getPrimaryOperationalTenant } from "@/lib/tenant/config";
 import { getBrandConfig } from "@/lib/brand";
-import { demoOrigin } from '@/lib/demo/config';
+import { demoCanonicalOrigin } from '@/lib/demo/config';
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/Toast";
 
@@ -32,15 +32,12 @@ const urbanist = localFont({
 import { getSiteUrl, SITE_CONFIG } from "@/lib/seo";
 
 async function resolveLayoutTenant() {
-  // An explicitly enabled demo Preview never emits the primary live origin as its metadata fallback.
-  const deployment = process.env.VERCEL_URL;
-  const validDeployment = deployment && /^[a-z0-9-]+\.vercel\.app$/.test(deployment);
-  const previewOrigin = validDeployment && demoOrigin(process.env, new URL(`https://${deployment}`)) ? `https://${deployment}` : null;
+  if (process.env.WASTEPAY_APP_MODE === 'demo') return { isCore: false };
   try {
     const h = await headers();
     const host = h.get("x-forwarded-host") || h.get("host") || "";
     const ctx = resolveTenantByHost(host);
-    if (ctx.isValid || ctx.isCore) return previewOrigin ? { ...ctx, baseUrl: previewOrigin } : ctx;
+    if (ctx.isValid || ctx.isCore) return ctx;
   } catch {
     // static / capacitor fallback
   }
@@ -50,8 +47,8 @@ async function resolveLayoutTenant() {
     isCore: false,
     isPilot: true,
     isValid: true,
-    currentHost: previewOrigin ? new URL(previewOrigin).hostname : primaryTenant.primaryDomain,
-    baseUrl: previewOrigin ?? getSiteUrl(),
+    currentHost: primaryTenant.primaryDomain,
+    baseUrl: getSiteUrl(),
   };
 }
 
@@ -67,7 +64,13 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  if (process.env.WASTEPAY_APP_MODE === 'demo') {
+    const origin = demoCanonicalOrigin(process.env);
+    return { ...(origin ? { metadataBase: new URL(origin) } : {}), title: 'WastePay Demo',
+      description: 'WASTEPAY DEMO — DATA SIMULASI', robots: { index: false, follow: false }, icons: '/images/wastepay-indonesia-logo.svg' };
+  }
   const ctx = await resolveLayoutTenant();
+  if (!('baseUrl' in ctx)) return {};
   const baseUrl = ctx.baseUrl || getSiteUrl();
 
   if (ctx.isCore) {

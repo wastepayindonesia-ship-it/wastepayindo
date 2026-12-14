@@ -3,7 +3,7 @@ import { Socket } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET, POST } from '../src/app/api/demo/[action]/route';
-import { DEMO_ROLES, WORKSPACES, demoRouteAllowed, workspaceAllowed } from '../src/lib/demo/config';
+import { configuredAppMode, DEMO_ROLES, WORKSPACES, demoRouteAllowed, workspaceAllowed } from '../src/lib/demo/config';
 import { complaints, customers, estates, fleet, invoices, marketplace, officers, partners, payments, pickups, processing, routes } from '../src/lib/demo/fixtures';
 import { csrf, loadDemoKeys, makeChallenge, newSession, readSession, seal, SESSION_COOKIE, STATE_COOKIE } from '../src/lib/demo/security';
 import { acceptEvent, replay, settlement, workspaceData } from '../src/lib/demo/simulation';
@@ -17,8 +17,8 @@ const secret = randomBytes(32).toString('hex');
 const passwords = Object.fromEntries(DEMO_ROLES.map(role => [role, randomBytes(24).toString('base64url')]));
 let hashes: string;
 const origin = 'https://demo-test.vercel.app';
-const base = { VERCEL: '1', VERCEL_ENV: 'preview', NODE_ENV: 'production', VERCEL_URL: 'demo-test.vercel.app',
-  WASTEPAY_DEPLOYMENT_MODE: 'audit', WASTEPAY_DEMO_ENABLED: 'true', NEXT_PUBLIC_APPLICATION_LOCKED: 'true' } as const;
+const base = { VERCEL: '1', VERCEL_ENV: 'production', NODE_ENV: 'production', VERCEL_URL: 'demo-test.vercel.app',
+  WASTEPAY_APP_MODE: 'demo', WASTEPAY_DEMO_ORIGIN: origin, WASTEPAY_DEPLOYMENT_MODE: 'audit', NEXT_PUBLIC_APPLICATION_LOCKED: 'true' } as const;
 function env() { for (const [k, v] of Object.entries({ ...base, WASTEPAY_DEMO_SESSION_SECRET: secret, WASTEPAY_DEMO_PASSWORD_HASHES: hashes })) vi.stubEnv(k, v); }
 function req(path: string, body: unknown, c = '', header?: string, referer = origin) {
   return new NextRequest(origin + path, { method: 'POST', headers: { origin: referer, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', cookie: c, ...(header ? { 'x-demo-csrf': header } : {}) }, body: JSON.stringify(body) });
@@ -40,18 +40,44 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.clearAllMocks(); 
 afterAll(() => vi.unstubAllEnvs());
 
 describe('demo environment and server boundary', () => {
-  it('requires explicit locked audit Preview and verified exact deployment URL', () => {
-    const url = new URL(origin + '/demo/login');
+  it('admits only explicit locked demo mode, on the correct origin in Production and Preview', () => {
+    const url = new URL(origin + '/login');
     expect(demoRouteAllowed(url, 'GET', base)).toBe(true);
-    for (const patch of [{ VERCEL_ENV: 'production' }, { WASTEPAY_DEMO_ENABLED: undefined }, { WASTEPAY_DEPLOYMENT_MODE: 'application-readonly' }, { NEXT_PUBLIC_APPLICATION_LOCKED: 'false' }, { VERCEL: undefined }]) {
+    expect(demoRouteAllowed(url, 'GET', { ...base, VERCEL_ENV: 'preview', WASTEPAY_DEMO_ORIGIN: undefined })).toBe(true);
+    for (const patch of [{ WASTEPAY_APP_MODE: undefined }, { WASTEPAY_APP_MODE: 'DEMO' }, { WASTEPAY_APP_MODE: 'live' },
+      { WASTEPAY_DEMO_ENABLED: 'true' }, { WASTEPAY_DEMO_ORIGIN: undefined }, { WASTEPAY_DEMO_ORIGIN: `${origin}/login` },
+      { WASTEPAY_DEPLOYMENT_MODE: 'application-readonly' }, { NEXT_PUBLIC_APPLICATION_LOCKED: 'false' }, { VERCEL: undefined },
+      { DATABASE_URL: '' }, { WASTEPAYINDO_SUPABASE_URL: '' }, { CRON_SECRET: '' }, { WA_API_KEY: '' }]) {
       expect(demoRouteAllowed(url, 'GET', { ...base, ...patch })).toBe(false);
     }
-    expect(demoRouteAllowed(new URL('https://other.vercel.app/demo/login'), 'GET', base)).toBe(false);
+    expect(demoRouteAllowed(new URL('https://other.vercel.app/login'), 'GET', base)).toBe(false);
     expect(demoRouteAllowed(new URL(origin + '/api/demo/payments'), 'POST', base)).toBe(false);
     expect(demoRouteAllowed(url, 'POST', base)).toBe(false);
-    const local = { ...base, VERCEL: undefined, VERCEL_ENV: undefined, NODE_ENV: 'test', WASTEPAY_DEMO_LOCAL_ONLY: 'true' } as const;
-    expect(demoRouteAllowed(new URL('http://localhost/demo/login'), 'GET', local)).toBe(true);
-    expect(demoRouteAllowed(new URL('http://localhost/demo/login'), 'GET', { ...local, NODE_ENV: 'production' })).toBe(false);
+    const local = { ...base, VERCEL: undefined, VERCEL_ENV: undefined, WASTEPAY_DEMO_ORIGIN: undefined, NODE_ENV: 'test', WASTEPAY_DEMO_LOCAL_ONLY: 'true' } as const;
+    expect(demoRouteAllowed(new URL('http://localhost/login'), 'GET', local)).toBe(true);
+    expect(demoRouteAllowed(new URL('http://localhost/login'), 'GET', { ...local, NODE_ENV: 'production' })).toBe(false);
+    expect(configuredAppMode({ WASTEPAY_APP_MODE: 'live' })).toBe('live');
+    expect(configuredAppMode({ WASTEPAY_APP_MODE: 'live', VERCEL_ENV: 'production' })).toBeNull();
+    expect(configuredAppMode({ WASTEPAY_APP_MODE: 'live', WASTEPAY_DEMO_SESSION_SECRET: '' })).toBeNull();
+    expect(configuredAppMode({ WASTEPAY_APP_MODE: 'live', NODE_ENV: 'production' })).toBeNull();
+    expect(configuredAppMode({ WASTEPAY_APP_MODE: 'live', WASTEPAY_DEPLOYMENT_MODE: 'invalid' })).toBeNull();
+  });
+  it('admits canonical demo pages and does not expose the internal paths', async () => {
+    env();
+    for (const path of ['/login', ...Object.values(WORKSPACES).map(w => `/${w}`)]) {
+      const r = await proxy(new NextRequest(origin + path));
+      expect(r.headers.get('x-middleware-next')).toBe('1');
+      expect((await proxy(new NextRequest(`${origin}/demo${path}`))).status).toBe(404);
+    }
+    expect((await proxy(new NextRequest(`${origin}/api/health`))).status).toBe(200);
+    vi.stubEnv('WASTEPAY_APP_MODE', undefined);
+    vi.stubEnv('WASTEPAY_DEPLOYMENT_MODE', 'normal');
+    expect((await proxy(new NextRequest(`${origin}/login`))).status).toBe(503);
+    vi.stubEnv('WASTEPAY_APP_MODE', 'demo');
+    vi.stubEnv('WASTEPAY_DEPLOYMENT_MODE', 'audit');
+    vi.stubEnv('DATABASE_URL', 'unconfigured');
+    expect((await proxy(new NextRequest(`${origin}/login`))).status).toBe(503);
+    expect(mocks.auth).not.toHaveBeenCalled(); expect(mocks.pool).not.toHaveBeenCalled();
   });
   it('rejects missing server-only configuration', async () => {
     env(); vi.stubEnv('WASTEPAY_DEMO_SESSION_SECRET', '');
@@ -75,7 +101,7 @@ describe('demo credentials and signed session', () => {
     const c = await GET(new NextRequest(origin + '/api/demo/challenge'));
     const challenge = (await c.json()).challenge, username = `demo.${role}`, password = passwords[role];
     const r = await POST(req('/api/demo/login', { challenge, username, password, work: proof(challenge, username, password) }));
-    expect(r.status).toBe(200); expect(await r.json()).toEqual({ path: `/demo/${WORKSPACES[role]}` });
+    expect(r.status).toBe(200); expect(await r.json()).toEqual({ path: `/${WORKSPACES[role]}` });
     const s = r.cookies.get(SESSION_COOKIE)!;
     expect(s).toMatchObject({ httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
     expect(readSession(loadDemoKeys()!.key, s.value)?.role).toBe(role);
@@ -125,6 +151,20 @@ describe('synthetic scope and server-validated simulations', () => {
     expect(driverRows.length).toBeGreaterThan(0); expect(driverRows.every(r => pickups.find(j => j.id === r.id)?.officer === 'd-001')).toBe(true);
     const customerInvoices = workspaceData('pelanggan', []).find(s => s.key === 'tagihan')!.rows;
     expect(customerInvoices.map(r => r.id)).toEqual(invoices.filter(i => i.customer === 'c-001').map(i => i.id));
+  });
+  it.each(DEMO_ROLES)('runs an offered synthetic workflow and resets it for %s', async role => {
+    env();
+    const key = loadDemoKeys()!.key, token = newSession(key, role), session = readSession(key, token)!;
+    const offered = workspaceData(role, []).flatMap(section => section.rows).find(row => row.actions?.length)!;
+    const event = { a: offered.actions![0].a, id: offered.id };
+    const cookie = `${SESSION_COOKIE}=${token}`, proof = csrf(key, session);
+    const result = await POST(req('/api/demo/mutate', event, cookie, proof));
+    expect(result.status).toBe(200);
+    const state = result.cookies.get(STATE_COOKIE)?.value;
+    expect(readState(key, session, state)).toEqual([event]);
+    expect(workspaceData(role, [event])).not.toEqual(workspaceData(role, []));
+    const reset = await POST(req('/api/demo/reset', {}, `${cookie}; ${STATE_COOKIE}=${state}`, proof));
+    expect(reset.cookies.get(STATE_COOKIE)?.maxAge).toBe(0);
   });
   it('denies cross-tenant, cross-customer and unassigned-driver writes and role injection', () => {
     expect(acceptEvent('admin', [], { a: 'review', id: 'c-002' })).toBeNull();

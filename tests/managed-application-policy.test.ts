@@ -122,6 +122,7 @@ function textContent(node: unknown): string {
 function stubApprovedManagedReadOnly() {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('VERCEL_ENV', '');
+  vi.stubEnv('WASTEPAY_APP_MODE', 'live');
   vi.stubEnv('WASTEPAY_DEPLOYMENT_MODE', 'application-readonly');
   vi.stubEnv('WASTEPAY_DB_POLICY_VERSION', 'managed-readonly-v2');
   vi.stubEnv('WASTEPAY_CUTOVER_RECEIPT', 'p0-managed-readonly-v2');

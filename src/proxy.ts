@@ -4,7 +4,8 @@ import type { NextRequest } from "next/server";
 import { verifySessionToken } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/secret";
 import { auditRequestDisposition, isRestrictedAuditDeployment, isApprovedReadOnlyDeployment, readOnlyRequestAllowed } from '@/lib/deployment-access';
-import { demoRouteAllowed, isDemoPath } from '@/lib/demo/config';
+import { configuredAppMode, demoRequestUrl, demoRouteAllowed, isDemoPath } from '@/lib/demo/config';
+import { loadDemoKeys } from '@/lib/demo/security';
 import { extractOrigin, isSameOriginRequest } from "@/lib/csrf";
 import { ROLE_HIERARCHY, type Role } from "@/lib/rbac";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
@@ -439,12 +440,31 @@ function getRoleLevel(role: string): number {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (isDemoPath(pathname)) {
-    const response = demoRouteAllowed(new URL(request.url), request.method) ? NextResponse.next()
-      : NextResponse.json({ error: 'Demo tidak tersedia.' }, { status: 404 });
+  const mode = configuredAppMode();
+  if (mode === 'demo') {
+    const url = demoRequestUrl(request.url, request.headers.get('host'));
+    let response: NextResponse;
+    if (!demoRouteAllowed(url, request.method)) {
+      response = NextResponse.json({ error: 'Rute demo tidak tersedia.' }, { status: pathname.startsWith('/api/') && !isDemoPath(pathname) ? 503 : 404 });
+    } else if (!loadDemoKeys()) {
+      response = NextResponse.json({ error: 'Demo belum dikonfigurasi.' }, { status: 503 });
+    } else if (pathname === '/') {
+      response = NextResponse.redirect(new URL('/login', url));
+    } else {
+      response = NextResponse.next();
+    }
     response.headers.set('Cache-Control', 'private, no-store');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return response;
+  }
+  if (isDemoPath(pathname)) return new NextResponse(null, { status: 404 });
+  // A legacy audit-only deployment is not an implicit live deployment. Do not
+  // allow the application's shell/readonly exceptions to grant it live access.
+  const legacyAudit = process.env.WASTEPAY_BUILD_PROFILE !== 'demo' && process.env.WASTEPAY_APP_MODE === undefined && process.env.WASTEPAY_DEMO_ENABLED === undefined &&
+    (process.env.WASTEPAY_DEPLOYMENT_MODE === 'audit' || (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment())) &&
+    process.env.WASTEPAY_DEPLOYMENT_MODE !== 'application-shell';
+  if (mode !== 'live' && !legacyAudit) {
+    return NextResponse.json({ error: 'Mode aplikasi belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
   }
   // Run before host resolution, authentication, cron exemptions or public API
   // handling: even read endpoints can write or contact a customer/provider.

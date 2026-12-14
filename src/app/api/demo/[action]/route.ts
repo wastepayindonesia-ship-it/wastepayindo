@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { demoRouteAllowed, WORKSPACES } from '@/lib/demo/config';
+import { demoRequestUrl, demoRouteAllowed, WORKSPACES } from '@/lib/demo/config';
 import { authenticate, csrf, loadDemoKeys, makeChallenge, newSession, proofValid, readSession, same, SESSION_COOKIE, SESSION_SECONDS, STATE_COOKIE } from '@/lib/demo/security';
 import { readState, signState } from '@/lib/demo/state';
 import { acceptEvent } from '@/lib/demo/simulation';
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   return config ? reply({ challenge: makeChallenge(config.key) }) : err(503, 'Demo belum dikonfigurasi.');
 }
 export async function POST(request: NextRequest) {
-  const url = new URL(request.url);
+  const url = demoRequestUrl(request.url, request.headers.get('host'));
   if (!demoRouteAllowed(url, 'POST')) return err(404, 'Demo tidak tersedia.');
   const config = loadDemoKeys();
   if (!config) return err(503, 'Demo belum dikonfigurasi.');
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     try { role = await authenticate(config, username, password); } catch { return err(503, 'Demo belum dapat masuk.'); }
     finally { verifying--; }
     if (!role) return denied();
-    const r = reply({ path: `/demo/${WORKSPACES[role]}` });
+    const r = reply({ path: `/${WORKSPACES[role]}` });
     r.cookies.set(SESSION_COOKIE, newSession(config.key, role), { ...cookie, maxAge: SESSION_SECONDS });
     r.cookies.set(STATE_COOKIE, '', { ...cookie, maxAge: 0 });
     return r;
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   if (!session) return denied();
   if (!same(csrf(config.key, session), request.headers.get('x-demo-csrf') ?? '')) return err(403, 'Token permintaan ditolak.');
   if (url.pathname === '/api/demo/logout') {
-    const r = reply({ path: '/demo/login' });
+    const r = reply({ path: '/login' });
     r.cookies.set(SESSION_COOKIE, '', { ...cookie, maxAge: 0 });
     r.cookies.set(STATE_COOKIE, '', { ...cookie, maxAge: 0 });
     return r;
