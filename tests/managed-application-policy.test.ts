@@ -247,9 +247,24 @@ describe('managed-readonly-v2 application policy & security invariants', () => {
     expect(queries[0].sql).toContain('c.relrowsecurity AND c.relforcerowsecurity');
     expect(queries[0].params).toEqual(['wastepay_app_runtime']);
 
-    // Attestation query error fails closed without leaking underlying DB detail
+    // Previously failed pool stays permanently quarantined even if DB later reports safe
     await new Promise<void>((resolve) => {
       verify(
+        {
+          query: async () => ({ rows: [{ safe: true }] }),
+        },
+        (err) => {
+          expect(err?.message).toBe('Restricted database attestation failed');
+          resolve();
+        }
+      );
+    });
+
+    // Attestation query error fails closed without leaking underlying DB detail
+    createPgPool('postgresql://127.0.0.1:5432/local', 5, 'wastepay_app_runtime');
+    const errorVerify = mocks.poolConfigs[mocks.poolConfigs.length - 1].verify as typeof verify;
+    await new Promise<void>((resolve) => {
+      errorVerify(
         {
           query: async () => {
             throw new Error('sensitive relation detail');
@@ -262,9 +277,11 @@ describe('managed-readonly-v2 application policy & security invariants', () => {
       );
     });
 
-    // Passing DB attestation succeeds
+    // Passing DB attestation succeeds on healthy pool
+    createPgPool('postgresql://127.0.0.1:5432/local', 5, 'wastepay_app_runtime');
+    const healthyVerify = mocks.poolConfigs[mocks.poolConfigs.length - 1].verify as typeof verify;
     await new Promise<void>((resolve) => {
-      verify(
+      healthyVerify(
         {
           query: async () => ({ rows: [{ safe: true }] }),
         },
@@ -274,6 +291,28 @@ describe('managed-readonly-v2 application policy & security invariants', () => {
         }
       );
     });
+
+    // Attestation query timeout fails closed without leaking underlying detail
+    const timeoutPool = createPgPool('postgresql://127.0.0.1:5432/local', 5, 'wastepay_app_runtime', {
+      attestationTimeoutMs: 15,
+    });
+    const timeoutConfig = mocks.poolConfigs[mocks.poolConfigs.length - 1];
+    const timeoutVerify = timeoutConfig.verify as (
+      client: { query: (sql: string, params: unknown[]) => Promise<{ rows: Array<{ safe?: boolean }> }> },
+      done: (err?: Error) => void
+    ) => void;
+    await new Promise<void>((resolve) => {
+      timeoutVerify(
+        {
+          query: () => new Promise(() => {}),
+        },
+        (err) => {
+          expect(err?.message).toBe('Restricted database attestation failed');
+          resolve();
+        }
+      );
+    });
+    expect(timeoutPool).toBeDefined();
 
     // Missing or invalid expectedGroup throws fail-closed
     expect(() => createPgPool('postgresql://127.0.0.1:5432/local', 5, 'wastepay_migration')).toThrow(

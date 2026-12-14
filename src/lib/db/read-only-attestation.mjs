@@ -312,7 +312,9 @@ export const MANAGED_READONLY_V3_ATTESTATION_SQL = `SELECT
          AND NOT has_schema_privilege('public', n.oid, 'CREATE')
          AND NOT has_schema_privilege('wastepay_migration', n.oid, 'CREATE')
          AND NOT has_schema_privilege('wastepay_authorizer', n.oid, 'CREATE')
-         AND NOT has_schema_privilege(current_user, n.oid, 'CREATE'))
+         AND NOT has_schema_privilege(current_user, n.oid, 'CREATE')
+         AND NOT EXISTS(SELECT 1 FROM pg_roles gr WHERE gr.rolname = ANY(${READONLY_GROUPS_SQL_ARRAY})
+              AND has_schema_privilege(gr.oid, n.oid, 'CREATE')))
   AND EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_roles r ON r.oid = c.relowner
        WHERE n.nspname = 'wastepay_authz' AND c.relname = 'cutover_receipt' AND c.relkind = 'r'
          AND c.relrowsecurity AND c.relforcerowsecurity AND r.rolname = 'wastepay_authorizer'
@@ -385,13 +387,14 @@ export const MANAGED_READONLY_V3_ATTESTATION_SQL = `SELECT
        WHERE n.nspname = 'wastepay_data' AND c.relname = 'User' AND c.relkind = 'r' AND (
          ($1 <> 'wastepay_identity' AND (has_column_privilege(current_user, c.oid, 'password', 'SELECT')
               OR has_column_privilege(current_user, c.oid, 'tokenVersion', 'SELECT')))
-         OR EXISTS(SELECT 1 FROM pg_roles gr WHERE gr.rolname IN ('wastepay_app_runtime','wastepay_core','wastepay_customer_read','wastepay_operations_read','wastepay_cashier_read','wastepay_driver_read')
+         OR EXISTS(SELECT 1 FROM pg_roles gr WHERE gr.rolname IN ('wastepay_app_runtime','wastepay_admin','wastepay_core','wastepay_worker','wastepay_authorizer','wastepay_customer_read','wastepay_operations_read','wastepay_cashier_read','wastepay_driver_read')
               AND (has_column_privilege(gr.oid, c.oid, 'password', 'SELECT') OR has_column_privilege(gr.oid, c.oid, 'tokenVersion', 'SELECT')))
        ))
   AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
        WHERE n.nspname = 'wastepay_data' AND c.relname = 'Pelanggan' AND c.relkind = 'r' AND (
          has_column_privilege('wastepay_driver_read', c.oid, 'noTelepon', 'SELECT')
          OR has_column_privilege('wastepay_cashier_read', c.oid, 'noTelepon', 'SELECT')
+         OR has_column_privilege('wastepay_operations_read', c.oid, 'noTelepon', 'SELECT')
          OR has_column_privilege('wastepay_customer_read', c.oid, 'noTelepon', 'SELECT')
        ))
   AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

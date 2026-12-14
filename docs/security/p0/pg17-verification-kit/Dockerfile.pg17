@@ -10,6 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
+WORKDIR /opt/wastepay-deps
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts && chown -R postgres:postgres /opt/wastepay-deps
+
 WORKDIR /workspace
 ENV NODE_ENV=test
 ENV WASTEPAY_RLS_TEST=1

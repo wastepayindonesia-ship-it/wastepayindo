@@ -25,7 +25,8 @@ DECLARE
   rname text;
 BEGIN
   FOREACH rname IN ARRAY ARRAY[
-    'wastepay_app_runtime','wastepay_customer_read','wastepay_operations_read','wastepay_cashier_read','wastepay_driver_read'
+    'wastepay_app_runtime','wastepay_identity','wastepay_admin','wastepay_core','wastepay_worker',
+    'wastepay_customer_read','wastepay_operations_read','wastepay_cashier_read','wastepay_driver_read'
   ]
   LOOP
     EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA wastepay_data FROM %I', rname);

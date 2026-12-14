@@ -837,6 +837,14 @@ describe.skipIf(!ENABLED)('Phase 6: Live PostgreSQL 18.7 P0 Remediation & 26 Adv
       `REVOKE SELECT ("noTelepon") ON wastepay_data."Pelanggan" FROM wastepay_driver_read`
     );
     await assertViolationRejected(
+      `GRANT SELECT ("noTelepon") ON wastepay_data."Pelanggan" TO wastepay_operations_read`,
+      `REVOKE SELECT ("noTelepon") ON wastepay_data."Pelanggan" FROM wastepay_operations_read`
+    );
+    await assertViolationRejected(
+      `GRANT SELECT (password) ON wastepay_data."User" TO wastepay_admin`,
+      `REVOKE SELECT (password) ON wastepay_data."User" FROM wastepay_admin`
+    );
+    await assertViolationRejected(
       `GRANT UPDATE (nama) ON wastepay_data."Pelanggan" TO wastepay_app_runtime`,
       `REVOKE UPDATE (nama) ON wastepay_data."Pelanggan" FROM wastepay_app_runtime`
     );
@@ -948,6 +956,10 @@ describe.skipIf(!ENABLED)('Phase 6: Live PostgreSQL 18.7 P0 Remediation & 26 Adv
       await assertViolationRejected(
         `GRANT CREATE ON SCHEMA wastepay_authz TO wastepay_migration`,
         `REVOKE CREATE ON SCHEMA wastepay_authz FROM wastepay_migration`
+      );
+      await assertViolationRejected(
+        `GRANT CREATE ON SCHEMA wastepay_authz TO wastepay_driver_read`,
+        `REVOKE CREATE ON SCHEMA wastepay_authz FROM wastepay_driver_read`
       );
 
       // Scenarios 20-26: Real behavioral tenant isolation, actor binding, driver assignment, sensitive columns, pool cleanup & maxUses drift
@@ -1086,12 +1098,13 @@ describe.skipIf(!ENABLED)('Phase 6: Live PostgreSQL 18.7 P0 Remediation & 26 Adv
       await idC.end();
     }
 
-    // Scenario 26b: Mid-pool drift + maxUses=25 recycle triggers fresh verify() rejection
-    const driftPool = createPgPool(v3SocketUrl('app_runtime_login'), 1, 'wastepay_app_runtime');
+    // Scenario 26b: Mid-pool drift + maxUses=25 recycle triggers fresh verify() rejection even when bounded revalidation window is wider
+    const driftPool = createPgPool(v3SocketUrl('app_runtime_login'), 1, 'wastepay_app_runtime', {
+      revalidateCheckouts: 30,
+      revalidateMs: 60000,
+    });
     createdPools.push(driftPool);
     expect((await driftPool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
-    // Introduce catalog drift while the physical connection is warm in driftPool;
-    // existing open connection completes up to maxUses (25), then use #26 MUST re-verify and reject!
     await execV3(DB_V3, `GRANT INSERT ON wastepay_data."Pelanggan" TO wastepay_app_runtime`);
     try {
       for (let i = 2; i <= 25; i++) {
@@ -1101,8 +1114,100 @@ describe.skipIf(!ENABLED)('Phase 6: Live PostgreSQL 18.7 P0 Remediation & 26 Adv
     } finally {
       await execV3(DB_V3, `REVOKE INSERT ON wastepay_data."Pelanggan" FROM wastepay_app_runtime`);
     }
+  }, 90_000);
 
-    // Also verify 90_CONTAINMENT_ROLLBACK.sql tightens access fail-closed (never restores insecure policy)
+  it('enforces bounded checkout revalidation, permanent drift quarantine, concurrent failure isolation, restart recovery, and server-side statement_timeout', async () => {
+    stubManagedV3();
+
+    // 1. Role revocation after successful attestation triggers quarantine within bounded checkout limit (<= 5)
+    const revPool = createPgPool(v3SocketUrl('app_runtime_login'), 2, 'wastepay_app_runtime');
+    createdPools.push(revPool);
+    expect((await revPool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+    await execV3(DB_V3, `REVOKE wastepay_app_runtime FROM app_runtime_login`);
+    let sawRevokeReject = false;
+    try {
+      for (let i = 0; i < 6; i++) {
+        try {
+          await revPool.query('SELECT 1');
+        } catch (err) {
+          expect((err as Error).message).toBe('Restricted database attestation failed');
+          sawRevokeReject = true;
+          break;
+        }
+      }
+      expect(sawRevokeReject).toBe(true);
+    } finally {
+      await execV3(DB_V3, `GRANT wastepay_app_runtime TO app_runtime_login WITH INHERIT TRUE, SET FALSE, ADMIN FALSE`);
+    }
+    // Quarantined pool stays permanently locked even after underlying grant is restored
+    await expect(revPool.query('SELECT 1')).rejects.toThrow('Restricted database attestation failed');
+
+    // 2. RLS disabled on a previously attested connection (revalidateCheckouts: 1 = zero inter-checkout window)
+    const rlsPool = createPgPool(v3SocketUrl('app_runtime_login'), 1, 'wastepay_app_runtime', { revalidateCheckouts: 1 });
+    createdPools.push(rlsPool);
+    expect((await rlsPool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+    await execV3(DB_V3, `ALTER TABLE wastepay_data."Tagihan" DISABLE ROW LEVEL SECURITY`);
+    try {
+      await expect(rlsPool.query('SELECT 1')).rejects.toThrow('Restricted database attestation failed');
+    } finally {
+      await execV3(DB_V3, `ALTER TABLE wastepay_data."Tagihan" ENABLE ROW LEVEL SECURITY`);
+    }
+
+    // 3. Receipt modification during reuse (bounded checkouts: 1) + concurrent pending request failure isolation
+    const concPool = createPgPool(v3SocketUrl('app_runtime_login'), 2, 'wastepay_app_runtime', { revalidateCheckouts: 1 });
+    createdPools.push(concPool);
+    expect((await concPool.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+    await execV3(
+      DB_V3,
+      `ALTER TABLE wastepay_authz.cutover_receipt DROP CONSTRAINT cutover_receipt_policy_version_check;
+       UPDATE wastepay_authz.cutover_receipt SET policy_version = 'p0-managed-readonly-v2';`
+    );
+    try {
+      const concurrentResults = await Promise.allSettled(
+        Array.from({ length: 6 }, () => concPool.query('SELECT 1'))
+      );
+      expect(concurrentResults.every((r) => r.status === 'rejected')).toBe(true);
+      for (const r of concurrentResults) {
+        if (r.status === 'rejected') {
+          expect((r.reason as Error).message).toBe('Restricted database attestation failed');
+        }
+      }
+    } finally {
+      await execV3(
+        DB_V3,
+        `UPDATE wastepay_authz.cutover_receipt SET policy_version = 'p0-managed-readonly-v3';
+         ALTER TABLE wastepay_authz.cutover_receipt ADD CONSTRAINT cutover_receipt_policy_version_check CHECK (policy_version = 'p0-managed-readonly-v3');`
+      );
+    }
+
+    // 4. Server-side role ALTER ROLE statement_timeout survives even without startup options (transaction pooler parity check)
+    const rawNoOpt = new pg.Client({ host: v3Cluster.socketDir, port: v3Cluster.port, user: 'app_runtime_login', database: DB_V3 });
+    await rawNoOpt.connect();
+    try {
+      const toRes = await rawNoOpt.query(`SHOW statement_timeout`);
+      expect(toRes.rows[0].statement_timeout).toBe('10s');
+    } finally {
+      await rawNoOpt.end();
+    }
+
+    // 5. Ambient PGHOST/PGUSER fallback blocked immediately when connection string is missing (zero DNS/socket dial)
+    vi.stubEnv('PGHOST', v3Cluster.socketDir);
+    vi.stubEnv('PGUSER', 'postgres');
+    const missingPool = createPgPool(undefined, 1, 'wastepay_app_runtime');
+    createdPools.push(missingPool);
+    await expect(missingPool.query('SELECT 1')).rejects.toThrow('Restricted database attestation failed');
+
+    // 6. Connection termination recovery (simulated backend drop on healthy pool): next checkout re-establishes and re-attests cleanly
+    const restartPool = createPgPool(v3SocketUrl('app_runtime_login'), 1, 'wastepay_app_runtime');
+    createdPools.push(restartPool);
+    const pidRes = await restartPool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    await execV3(DB_V3, `SELECT pg_terminate_backend(${Number(pidRes.rows[0].pid)})`);
+    await new Promise((r) => setTimeout(r, 30));
+    expect((await restartPool.query('SELECT 1 AS recovered')).rows[0].recovered).toBe(1);
+  }, 60_000);
+
+  it('enforces 90_CONTAINMENT_ROLLBACK fail-closed without restoring tenant_isolation_policy', async () => {
+    stubManagedV3();
     const remDir = path.join(ROOT, 'docs/security/p0/local-remediation');
     const rbConn = new pg.Client({ host: v3Cluster.socketDir, port: v3Cluster.port, user: 'postgres', database: DB_V3 });
     await rbConn.connect();
@@ -1118,5 +1223,5 @@ describe.skipIf(!ENABLED)('Phase 6: Live PostgreSQL 18.7 P0 Remediation & 26 Adv
     await expect(blockedPool.query('SELECT 1')).rejects.toThrow('Restricted database attestation failed');
     const polCheck = await execV3(DB_V3, `SELECT count(*) AS cnt FROM pg_policies WHERE schemaname = 'wastepay_data' AND policyname = 'tenant_isolation_policy'`);
     expect(Number(polCheck.rows[0].cnt)).toBe(0);
-  }, 90_000);
+  }, 60_000);
 });

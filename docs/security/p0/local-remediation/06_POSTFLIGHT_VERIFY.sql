@@ -98,6 +98,21 @@ BEGIN
   IF v_count <> 55 THEN
     RAISE EXCEPTION 'Postflight P0-05 failed: expected 55 hardened wastepay_authz functions, found %', v_count;
   END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_default_acl da
+  LEFT JOIN pg_roles r ON r.oid = da.defaclrole
+  LEFT JOIN pg_namespace ns ON ns.oid = da.defaclnamespace
+  WHERE (da.defaclnamespace = 0
+         OR ns.nspname IN ('wastepay_data','wastepay_authz')
+         OR r.rolname IN ('wastepay_migration','wastepay_authorizer','postgres','supabase_admin'))
+    AND EXISTS(SELECT 1 FROM aclexplode(da.defaclacl) a
+         LEFT JOIN pg_roles gr ON gr.oid = a.grantee
+         WHERE a.grantee = 0
+            OR (a.grantee <> da.defaclrole AND gr.rolname IS NOT NULL AND gr.rolname NOT IN ('wastepay_migration','wastepay_authorizer')));
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Postflight P0-05 failed: found % unsafe pg_default_acl entries', v_count;
+  END IF;
 END $$;
 
 SELECT 'POSTFLIGHT_OK' AS status;

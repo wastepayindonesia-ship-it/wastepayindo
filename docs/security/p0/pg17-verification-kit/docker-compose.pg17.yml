@@ -1,0 +1,26 @@
+# LOCAL VALIDATION ONLY — NOT APPROVED FOR PRODUCTION
+services:
+  pg17-verify:
+    build:
+      context: ../../../../
+      dockerfile: docs/security/p0/pg17-verification-kit/Dockerfile.pg17
+    container_name: wastepay-pg17-verify-disposable
+    network_mode: none
+    read_only: true
+    mem_limit: 2g
+    cpus: "2.0"
+    tmpfs:
+      - /tmp:rw,exec,size=1g
+    environment:
+      NODE_ENV: test
+      WASTEPAY_RLS_TEST: "1"
+      DATABASE_URL: ""
+      DIRECT_URL: ""
+      DATABASE_RUNTIME_URL: ""
+      DATABASE_MIGRATION_URL: ""
+      VERCEL_TOKEN: ""
+      SUPABASE_SERVICE_ROLE_KEY: ""
+    command: >
+      bash -c "cp -a /workspace /tmp/run && cd /tmp/run && bash docs/security/p0/pg17-verification-kit/run-pg17-verification.sh"
+    volumes:
+      - ../../../../:/workspace:ro
