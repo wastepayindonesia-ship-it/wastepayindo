@@ -68,7 +68,10 @@ def audit(ref, tip_only):
             if identity in seen:
                 continue
             seen.add(identity)
-            if PATH.search(path):
+            # This exact reviewed source is a deny-only legacy HTTP route,
+            # not an upload directory or data artifact. No general path waiver.
+            denial_route = path == b'src/app/uploads/[...path]/route.ts' and mode == b'100644' and int(size) < 4096 and hashlib.sha256(git('cat-file', 'blob', oid)).hexdigest() == '9edab7798048e287f7968ef6dfe9e499d53f7d8fe091468e429327bb7b266769'
+            if PATH.search(path) and not denial_route:
                 counts['restricted_path'] += 1  # do not open known sensitive artifacts
             elif mode not in (b'100644', b'100755'):
                 counts['non_regular'] += 1
