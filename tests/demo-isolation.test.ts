@@ -44,6 +44,13 @@ describe('demo environment and server boundary', () => {
     const url = new URL(origin + '/login');
     expect(demoRouteAllowed(url, 'GET', base)).toBe(true);
     expect(demoRouteAllowed(url, 'GET', { ...base, VERCEL_ENV: 'preview', WASTEPAY_DEMO_ORIGIN: undefined })).toBe(true);
+    const platform = {
+      VERCEL_DEPLOYMENT_USE_REDIS_PUB_SUB_FOR_ALIAS_EVENT: '1',
+      VERCEL_FUNCTION_VSM_ENV_S3_ONLY: '1', VERCEL_FUNCTION_VSM_S3_WRITE: '1',
+    };
+    expect(demoRouteAllowed(url, 'GET', { ...base, ...platform })).toBe(true);
+    expect(demoRouteAllowed(url, 'GET', { ...base, ...platform, VERCEL_REDIS_URL: 'fixture' })).toBe(false);
+    expect(demoRouteAllowed(url, 'GET', { ...base, ...platform, VERCEL_S3_ACCESS_KEY: 'fixture' })).toBe(false);
     for (const patch of [{ WASTEPAY_APP_MODE: undefined }, { WASTEPAY_APP_MODE: 'DEMO' }, { WASTEPAY_APP_MODE: 'live' },
       { WASTEPAY_DEMO_ENABLED: 'true' }, { WASTEPAY_DEMO_ORIGIN: undefined }, { WASTEPAY_DEMO_ORIGIN: `${origin}/login` },
       { WASTEPAY_DEPLOYMENT_MODE: 'application-readonly' }, { NEXT_PUBLIC_APPLICATION_LOCKED: 'false' }, { VERCEL: undefined },
