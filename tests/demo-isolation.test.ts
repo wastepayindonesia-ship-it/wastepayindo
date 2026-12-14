@@ -8,6 +8,8 @@ import { complaints, customers, estates, fleet, invoices, marketplace, officers,
 import { csrf, loadDemoKeys, makeChallenge, newSession, readSession, seal, SESSION_COOKIE, STATE_COOKIE } from '../src/lib/demo/security';
 import { acceptEvent, replay, settlement, workspaceData } from '../src/lib/demo/simulation';
 import { readState, signState } from '../src/lib/demo/state';
+import { COOKIE_NAME, getJwtSecret } from '../src/lib/secret';
+import { encryptCredential } from '../src/lib/credential-vault';
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), pool: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ verifySessionToken: mocks.auth }));
 vi.mock('pg', () => ({ Pool: mocks.pool }));
@@ -85,6 +87,16 @@ describe('demo environment and server boundary', () => {
     vi.stubEnv('DATABASE_URL', 'unconfigured');
     expect((await proxy(new NextRequest(`${origin}/login`))).status).toBe(503);
     expect(mocks.auth).not.toHaveBeenCalled(); expect(mocks.pool).not.toHaveBeenCalled();
+  });
+  it('does not load the live JWT or vault key at import time but refuses live signing in demo', () => {
+    env();
+    vi.stubEnv('JWT_SECRET', undefined);
+    vi.stubEnv('NEXT_PHASE', undefined);
+    expect(COOKIE_NAME).toBe('session');
+    expect(() => getJwtSecret()).toThrow('disabled in demo');
+    expect(() => encryptCredential('synthetic input')).toThrow('disabled in demo');
+    vi.stubEnv('WASTEPAY_APP_MODE', 'live');
+    expect(() => getJwtSecret()).toThrow('JWT_SECRET');
   });
   it('rejects missing server-only configuration', async () => {
     env(); vi.stubEnv('WASTEPAY_DEMO_SESSION_SECRET', '');

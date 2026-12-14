@@ -486,6 +486,10 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET?.trim()) {
+    return NextResponse.json({ error: 'Autentikasi aplikasi live belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+  }
+
   // 1. Validasi Keamanan Host & Resolusi Tenant Context (Tolak domain liar & spoofing)
   const hasProxyHeader = Boolean(request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip"));
   const forwardedHost = request.headers.get("x-forwarded-host");

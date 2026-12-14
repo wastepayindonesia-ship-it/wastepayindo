@@ -1,13 +1,14 @@
 /**
  * JWT signing key.
  *
- * Di production: WAJIB ada di env (JWT_SECRET). Jika tidak ada, server menolak
- * untuk berjalan — mencegah pemakaian secret yang bisa ditebak.
+ * Live production must supply JWT_SECRET before using live auth. Importing
+ * cookie names or auth helpers must not require a live key in demo mode.
  * Di development: dibuat acak per proses (sesi akan invalid saat restart).
  */
 import { randomBytes } from "crypto";
 
 function loadJwtSecret(): string {
+  if (process.env.WASTEPAY_APP_MODE === 'demo') throw new Error('Live JWT signing is disabled in demo mode.');
   const fromEnv = process.env.JWT_SECRET?.trim();
   if (fromEnv) return fromEnv;
 
@@ -27,11 +28,20 @@ function loadJwtSecret(): string {
   return `dev-${randomBytes(48).toString("base64url")}`;
 }
 
-const SECRET_STRING = loadJwtSecret();
+let ephemeralSecret: string | undefined;
 
-/** String mentah JWT_SECRET. */
-export const JWT_SECRET_STRING = SECRET_STRING;
-export const JWT_SECRET = new TextEncoder().encode(SECRET_STRING);
+/** Resolve only when a live-only caller actually requires it. */
+export function getJwtSecretString(): string {
+  if (process.env.WASTEPAY_APP_MODE === 'demo') return loadJwtSecret();
+  if (process.env.JWT_SECRET?.trim() || process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+    return loadJwtSecret();
+  }
+  return ephemeralSecret ??= loadJwtSecret();
+}
+
+export function getJwtSecret(): Uint8Array {
+  return new TextEncoder().encode(getJwtSecretString());
+}
 
 /**
  * Nama cookie sesi standar (konsisten di dev & production, mencegah browser drop cookie __Host).

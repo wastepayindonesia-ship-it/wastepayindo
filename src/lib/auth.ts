@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
-import { JWT_SECRET, COOKIE_NAME } from "./secret";
+import { getJwtSecret, COOKIE_NAME } from "./secret";
 import { isTenantMemberRole, canAssumeMembershipRole } from './rbac';
 import { CORE_TENANT } from "./tenant/config";
 import { isValidPhoneIdentifier, phoneVariants } from "./phone";
@@ -45,7 +45,7 @@ export async function createSession(user: SessionUser & { tokenVersion: number }
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 
   return token;
 }
@@ -63,14 +63,14 @@ export async function createMobileSession(user: SessionUser & { tokenVersion: nu
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("90d")
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 
   return token;
 }
 
 export async function verifySessionToken(token: string): Promise<SessionUser | null> {
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET, { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, getJwtSecret(), { algorithms: ["HS256"] });
     if (!Number.isInteger(payload.id) || Number(payload.id) <= 0 || !Number.isInteger(payload.v)) {
       return null;
     }

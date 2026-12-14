@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { JWT_SECRET_STRING } from "./secret";
+import { getJwtSecretString } from "./secret";
 
 /**
  * Vault Kredensial Terenkripsi untuk Multi-Tenant Integration Secrets (AES-256-GCM)
@@ -7,8 +7,10 @@ import { JWT_SECRET_STRING } from "./secret";
  */
 
 // Kunci enkripsi 32-byte diturunkan menggunakan SHA-256 dari SECRET
-const ENCRYPTION_SECRET = process.env.ENCRYPTION_KEY || JWT_SECRET_STRING || "wastepay-credential-encryption-key-32";
-const ENCRYPTION_KEY = crypto.createHash("sha256").update(ENCRYPTION_SECRET).digest();
+function encryptionKey() {
+  const jwtSecret = getJwtSecretString(); // fail closed before using any live key in demo mode
+  return crypto.createHash("sha256").update(process.env.ENCRYPTION_KEY || jwtSecret).digest();
+}
 const ALGORITHM = "aes-256-gcm";
 
 /**
@@ -24,9 +26,10 @@ export function encryptCredential(plaintext: string | null | undefined): string 
     return plaintext;
   }
 
+  const key = encryptionKey();
   try {
     const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
     
     let encrypted = cipher.update(plaintext, "utf8", "hex");
     encrypted += cipher.final("hex");
@@ -53,6 +56,7 @@ export function decryptCredential(ciphertext: string | null | undefined): string
     return ciphertext;
   }
 
+  const key = encryptionKey();
   try {
     const parts = ciphertext.split(":");
     if (parts.length !== 4) return ciphertext;
@@ -61,7 +65,7 @@ export function decryptCredential(ciphertext: string | null | undefined): string
     const iv = Buffer.from(ivHex, "hex");
     const tag = Buffer.from(tagHex, "hex");
     
-    const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
     decipher.setAuthTag(tag);
     
     let decrypted = decipher.update(encryptedHex, "hex", "utf8");
