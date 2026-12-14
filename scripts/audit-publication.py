@@ -7,6 +7,7 @@ import argparse
 from collections import Counter
 from functools import lru_cache
 import json
+import hashlib
 import re
 import subprocess
 import sys
@@ -42,13 +43,28 @@ def audit(ref, tip_only):
             return ['binary_review']
         return [k for k, pat in PATTERNS.items() if pat.search(blob)]
 
+    reviewed_contacts = set()
     for tree in trees:
+        # Only contact candidates may be reviewed, never keys, credential URIs,
+        # restricted paths, symlinks or binaries. Bind review to exact blob bytes.
+        try:
+            manifest = json.loads(git('show', tree.decode() + ':scripts/publication-contact-review.json'))
+        except subprocess.SubprocessError:
+            manifest = {'version': 1, 'entries': []}
+        if manifest.get('version') != 1 or not isinstance(manifest.get('entries'), list):
+            raise ValueError('invalid contact review manifest')
+        allowed = set()
+        for review in manifest['entries']:
+            digest = review.get('sha256', '')
+            if not re.fullmatch('[0-9a-f]{64}', digest) or review.get('category') not in ('public-business-ui-and-examples', 'dependency-license-contact'):
+                raise ValueError('invalid contact review entry')
+            allowed.add(digest)
         for entry in git('ls-tree', '-rlz', tree).split(b'\0'):
             if not entry:
                 continue
             meta, path = entry.split(b'\t', 1)
             mode, _, oid, size = meta.split()
-            identity = (path, mode, oid)
+            identity = (path, mode, oid, frozenset(allowed))
             if identity in seen:
                 continue
             seen.add(identity)
@@ -57,8 +73,12 @@ def audit(ref, tip_only):
             elif mode not in (b'100644', b'100755'):
                 counts['non_regular'] += 1
             else:
-                counts.update(content(oid, int(size)))
-    return {'head': head, 'trees': len(trees), 'path_versions': len(seen), 'findings': dict(sorted(counts.items()))}
+                findings = content(oid, int(size))
+                if 'contact_candidate' in findings and hashlib.sha256(git('cat-file', 'blob', oid)).hexdigest() in allowed:
+                    reviewed_contacts.add(oid)
+                    findings = [f for f in findings if f != 'contact_candidate']
+                counts.update(findings)
+    return {'head': head, 'trees': len(trees), 'path_versions': len({item[:3] for item in seen}), 'reviewed_contact_blobs': len(reviewed_contacts), 'findings': dict(sorted(counts.items()))}
 
 
 if __name__ == '__main__':

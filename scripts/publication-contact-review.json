@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "reviewer": "engineering-agent; not independent release review",
+  "scope": "Public business UI contacts and explicit input/CSV examples, plus dependency licence metadata. No operational staff records or customer datasets. Exact bytes only.",
+  "entries": [
+    {
+      "path": "src/components/CivicHeroWidget.tsx",
+      "sha256": "55cf5ee102b687620d62423014c18765cac1a00ae9e727388b1364e9d4c47ed3",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/components/FloatingWhatsApp.tsx",
+      "sha256": "7512b2a9cc578b1fb590c3c4fd604c3de7a02320d6da1499ab45f118b56ab8f3",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/components/FormDaftar.tsx",
+      "sha256": "cc948ab563904ca904691f7d66eead36d3f494a6db438fc9b5892361e0f9876e",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/components/PublicFooter.tsx",
+      "sha256": "355bf99b9a5ebfe8dbdc9fc7efda38948ceebe6c3ba5f6c84ffbabb35f69e670",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/components/PublicNavbar.tsx",
+      "sha256": "c42a46264fd31430cb9b382040ce5cf0f19914a967da5c3dac9f044b1335f627",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/coverage-shared.ts",
+      "sha256": "49499ed1f2331815b83244395695a458620899f636775ed925c12d314e5783f5",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/katalog-produk.ts",
+      "sha256": "3a0a15a701fb1a92798110174ffd26467d59c70e601c4ea88d945508cfa4426c",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/seo.ts",
+      "sha256": "1807cd6dfbb5477adaf6aca8d0ed090e696d8757d6acd6e1a2a93944525dd47e",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/brand.ts",
+      "sha256": "c65e819478b9690db951789bc6fd9b005735087b002f08244bea3baafd9d7d3a",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/tenant/config.ts",
+      "sha256": "7a35c3af869a2b45212c92667dbfb3323ad934697d6f6f0fc854152db4bcfc3a",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/tenant/url-helper.ts",
+      "sha256": "c154778dcd318c5448fcf32babe2cb7159f4d5af3d401bf3ee871b2b310735c4",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/components/core/O2WHeroCorePortal.tsx",
+      "sha256": "386941ef5a987ea49a639d11e57d8f08646e79cedbbd67ed40bfe090f7c422f2",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/bayar-tagihan/page.tsx",
+      "sha256": "2c55d1fa9d84d21a45fcdf56a080ab3ac76ca68036725e9d6171495d810b3d1a",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/invoice-tagihan/page.tsx",
+      "sha256": "dbb639605dd4749fd1e9ce649df5aaad8c01cc09a3210a3b3d9678095d760539",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/login/page.tsx",
+      "sha256": "ee6bbe4da55c193edfec579b62ccff999d5e06594c2d8f66be715beec8e287e0",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/api/publik/reverse-geocode/route.ts",
+      "sha256": "2cdadf4cbb0ede0b7510dd0242fb01d796cc6a3301d508e94f770d7ab8085202",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/api/core/crm/route.ts",
+      "sha256": "d70d29ed79e38f8c6b8b8915608dedb3b4d8cb7de8574d6a707464893a17f35c",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(public)/bayar/page.tsx",
+      "sha256": "d9f51250521abfa88d3db4255eacc74ac1d37a341bcd335ea48109786a28cf86",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(public)/daftar/page.tsx",
+      "sha256": "92169156db2253e790b0e667433392c1e5df6350c611c9ee281a50bf049f463f",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(public)/mitra/page.tsx",
+      "sha256": "f1b5af8f6e5e5e0dd7f0d82e80e82a8d398da747da292b848d37f57c50f5d8d6",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(public)/marketplace/[slug]/page.tsx",
+      "sha256": "b5ce418aef20407655717f8a42932cf1739c2551b4fc95a00fb0b9ac8c9e82a8",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(public)/artikel/[slug]/page.tsx",
+      "sha256": "ef8e203d07ef253f83207fc27894cbb9e397b1ffd719612194c8e37d41a25462",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(admin)/crm-prospek/page.tsx",
+      "sha256": "76b501806739caec9f9dfa59a75d6541aa4a880db8c09c5c1f9ccf6fc1e20101",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(admin)/pelanggan/page.tsx",
+      "sha256": "ede41df7c464006b27c9f602d706a3e099390cd5cd5cb251faeaba97653ab350",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(admin)/pengaturan/page.tsx",
+      "sha256": "78ba65077710cb1192dbc6bb85327f2638bd0d740d02a4feceaa33d07b87bf70",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(admin)/tenants/page.tsx",
+      "sha256": "35dd2c9310b337a4f7d5dc77aa8cd74cc4d51706a3981e242f798f1fba6e1773",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/app/(admin)/users/page.tsx",
+      "sha256": "1dac74e80c1896256cd84bbb150443903a9fb9a60db256bd0a6c5316b7c69915",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "e36261c3642a4c21fa5d8066b0872f9b5d25cfd524ac8d507799c32f115c416a",
+      "category": "dependency-license-contact"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "sha256": "c500d26fedb4163c7ad1ddbe2a70404f9a2255704577c488e9ea049ce30c5fb1",
+      "category": "public-business-ui-and-examples"
+    }
+  ]
+}

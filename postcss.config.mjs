@@ -1,2 +1,8 @@
-// Explicitly prevent parent-workspace PostCSS configuration inheritance.
-export default { plugins: {} };
+const config = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+
+export default config;
