@@ -213,7 +213,7 @@ export async function GET(request: Request) {
         slug: t.slug,
         namaMitra: t.namaMitra,
         primaryDomain,
-        tipePengelola: t.tipePengelola,
+        tipePengelola: (typeof t.tipePengelola === "string" && t.tipePengelola.trim()) || "tps3r",
         status: t.status,
         kota: t.kota || "Kota Depok",
         wargaCount,

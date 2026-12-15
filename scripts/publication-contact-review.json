@@ -115,7 +115,7 @@
     },
     {
       "path": "src/app/(admin)/crm-prospek/page.tsx",
-      "sha256": "76b501806739caec9f9dfa59a75d6541aa4a880db8c09c5c1f9ccf6fc1e20101",
+      "sha256": "05228dafee70a81678f33c846bda6b6609850dee5e7fd6526f10423423ff87cf",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -130,7 +130,7 @@
     },
     {
       "path": "src/app/(admin)/tenants/page.tsx",
-      "sha256": "35dd2c9310b337a4f7d5dc77aa8cd74cc4d51706a3981e242f798f1fba6e1773",
+      "sha256": "62169917e0d5fa6da370597b5089f40650f1ec5aa454a5343da3fc1374a616a7",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -160,7 +160,7 @@
     },
     {
       "path": "src/lib/demo/synthetic-seed.ts",
-      "sha256": "c7393631da3b3d7a3a99b77d65ff1f157c2ce69f5d81136b467dfc36567f8c4c",
+      "sha256": "dd7ac64e6fa9c537363916a99229a014cb57ce8d18ad6622dd47b606bb95c389",
       "category": "public-business-ui-and-examples"
     },
     {

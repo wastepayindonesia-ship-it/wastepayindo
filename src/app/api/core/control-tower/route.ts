@@ -138,8 +138,8 @@ export async function GET(request: Request) {
     // Hitung proyeksi & realisasi SaaS MRR dari paket tenant aktif
     let realSaaSMrr = 0;
     for (const t of tenants) {
-      if (t.status === "aktif" && t.paketLangganan) {
-        realSaaSMrr += SAAS_TIER_RATES[t.paketLangganan.toLowerCase()] || 0;
+      if (t.status === "aktif" && typeof t.paketLangganan === "string" && t.paketLangganan.trim()) {
+        realSaaSMrr += SAAS_TIER_RATES[t.paketLangganan.trim().toLowerCase()] || 0;
       }
     }
 
@@ -222,7 +222,7 @@ export async function GET(request: Request) {
         nama: t.namaMitra,
         slug: t.slug,
         kota,
-        tipe: t.tipePengelola,
+        tipe: (typeof t.tipePengelola === "string" && t.tipePengelola.trim()) || "tps3r",
         status: t.status,
       });
       reg.totalWarga += wargaCountMap.get(t.id) || 0;
@@ -321,7 +321,7 @@ export async function GET(request: Request) {
             email: t.email,
             kota: t.kota,
             provinsi: t.provinsi,
-            tipePengelola: t.tipePengelola,
+            tipePengelola: (typeof t.tipePengelola === "string" && t.tipePengelola.trim()) || "tps3r",
             status: t.status,
             paketLangganan: t.paketLangganan,
             customDomain: t.customDomain,

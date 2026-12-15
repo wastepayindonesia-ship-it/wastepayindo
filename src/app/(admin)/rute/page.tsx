@@ -950,9 +950,15 @@ function RuteContent() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-1">
-                            {r.hari.split(",").map((h) => (
-                              <span key={h} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md text-xs font-medium">{h.slice(0, 3)}</span>
-                            ))}
+                            {(typeof r.hari === "string" ? r.hari : "")
+                              .split(",")
+                              .map((h) => h.trim())
+                              .filter(Boolean)
+                              .map((h) => (
+                                <span key={h} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md text-xs font-medium">
+                                  {h.slice(0, 3)}
+                                </span>
+                              ))}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-slate-600 text-xs font-medium">{r.jam || "-"}</td>

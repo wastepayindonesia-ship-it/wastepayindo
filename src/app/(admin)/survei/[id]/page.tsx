@@ -236,7 +236,14 @@ export default function SurveiDetailPage() {
         <h2 className="font-bold text-slate-900 text-base mb-4">Informasi Pendaftar</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
           <Info label="No. WhatsApp" value={data.noTelepon} />
-          <Info label="Kategori" value={data.kategori.replace(/_/g, " ")} />
+          <Info
+            label="Kategori"
+            value={
+              typeof data.kategori === "string" && data.kategori.trim()
+                ? data.kategori.replace(/_/g, " ")
+                : "—"
+            }
+          />
           <Info label="Status" value={status} />
           <Info
             label="Kelurahan"

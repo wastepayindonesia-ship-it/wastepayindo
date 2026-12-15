@@ -647,7 +647,8 @@ function NotifikasiContent() {
                             n.tipe === "pembayaran_diterima" ? "bg-blue-50 text-blue-700 border border-blue-200" :
                             "bg-amber-50 text-amber-700 border border-amber-200"
                           }`}>
-                            {TIPE_NOTIF.find((t) => t.value === n.tipe)?.label || n.tipe.replace(/_/g, " ")}
+                            {TIPE_NOTIF.find((t) => t.value === n.tipe)?.label ||
+                              (typeof n.tipe === "string" && n.tipe.trim() ? n.tipe.replace(/_/g, " ") : "Umum")}
                           </span>
                         </div>
 

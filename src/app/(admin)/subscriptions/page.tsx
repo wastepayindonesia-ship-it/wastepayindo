@@ -183,15 +183,16 @@ function SubscriptionsContent() {
 
   // Filtered reports
   const filteredReports = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return reports.filter((r) => {
       const matchSearch =
-        r.namaMitra.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.slug.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.primaryDomain.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.kota.toLowerCase().includes(searchQuery.toLowerCase());
+        (r.namaMitra || "").toLowerCase().includes(q) ||
+        (r.slug || "").toLowerCase().includes(q) ||
+        (r.primaryDomain || "").toLowerCase().includes(q) ||
+        (r.kota || "").toLowerCase().includes(q);
 
       const matchStatus = filterStatus === "all" || r.status === filterStatus;
-      const matchPlan = filterPlan === "all" || r.planName.toLowerCase() === filterPlan.toLowerCase();
+      const matchPlan = filterPlan === "all" || (r.planName || "").toLowerCase() === filterPlan.toLowerCase();
 
       return matchSearch && matchStatus && matchPlan;
     });
@@ -229,7 +230,7 @@ function SubscriptionsContent() {
 
     const rows = filteredReports.map((r) => [
       `"${r.tenantId}"`,
-      `"${r.namaMitra.replace(/"/g, '""')}"`,
+      `"${(r.namaMitra || "").replace(/"/g, '""')}"`,
       `"${r.slug}"`,
       `"${r.primaryDomain}"`,
       `"${r.tipePengelola}"`,
@@ -249,7 +250,7 @@ function SubscriptionsContent() {
       r.pendingEscrow,
       `"${r.bankName}"`,
       `'${r.bankAccountNumber}'`,
-      `"${r.bankAccountHolder.replace(/"/g, '""')}"`,
+      `"${(r.bankAccountHolder || "-").replace(/"/g, '""')}"`,
       `"${r.payoutSchedule}"`,
     ]);
 

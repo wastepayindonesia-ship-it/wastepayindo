@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword } from "@/lib/auth";
 import { buildCorsHeaders } from "@/lib/server/wastepay-backend-core-services";
 import { KNOWN_TENANTS, registerDynamicTenant, dbTenantToConfig } from "@/lib/tenant";
+import { normalizeTenantItem, type TenantListItem } from "@/lib/tenant/contract";
 import { allocateMitraSlotInTx, normalizeDepokKecamatan } from "@/lib/depok-kecamatan";
 import {
   DEFAULT_COMMISSION_MITRA,
@@ -24,58 +25,75 @@ export async function GET(request: Request) {
 
   try {
     const session = await getSession();
-    if (!session || (session.role !== "superadmin" && session.role !== "admin")) {
+    if (!session) {
       return NextResponse.json(
-        { error: "Unauthorized: Hanya admin atau superadmin yang dapat mengakses data tenant." },
+        { error: "Unauthorized: Silakan login untuk mengakses data tenant." },
         { status: 401, headers: corsHeaders }
       );
     }
-    // Ambil tenant dinamis dari DB jika ada
-    let dbTenants: any[] = [];
-    try {
-      dbTenants = await prisma.tenant.findMany({
-        include: {
-          domains: true,
-        },
-        orderBy: { createdAt: "desc" },
-      });
-    } catch {
-      // Jika tabel belum di-migrate, fallback ke KNOWN_TENANTS
+    if (session.role !== "superadmin") {
+      return NextResponse.json(
+        { error: "Forbidden: Hanya Super Admin yang berwenang melihat seluruh daftar tenant." },
+        { status: 403, headers: corsHeaders }
+      );
     }
+
+    const dbTenants = await prisma.tenant.findMany({
+      include: {
+        domains: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
     // Sinkronkan ke in-memory cache
     for (const t of dbTenants) {
       registerDynamicTenant(dbTenantToConfig(t));
     }
 
-    // Gabungkan dengan Known Tenants (O2W Hero Core & UPS HERU Pilot) tanpa duplikasi slug
+    // Gabungkan dengan Known Tenants (O2W Hero Core & Pilot) tanpa duplikasi slug
     const knownSlugs = new Set(KNOWN_TENANTS.map((t) => t.slug));
     const dynamicOnly = dbTenants.filter((t) => !knownSlugs.has(t.slug));
 
     const combined = [
-      ...KNOWN_TENANTS.map((t) => ({
-        id: t.id,
-        slug: t.slug,
-        namaMitra: t.namaMitra,
-        tipe: t.tipe,
-        primaryDomain: t.primaryDomain,
-        domains: t.domains,
-        status: t.status,
-        dbType: t.dbConfig.isDedicated ? "dedicated_db" : "central_db",
-        isBuiltin: true,
-      })),
-      ...dynamicOnly.map((t) => ({
-        id: t.id,
-        slug: t.slug,
-        namaMitra: t.namaMitra,
-        tipe: t.tipePengelola,
-        primaryDomain: t.customDomain || t.subdomain || `${t.slug}.o2whero.com`,
-        domains: Array.isArray(t.domains) ? t.domains.map((d: any) => d.domain) : [],
-        status: t.status,
-        dbType: t.dbConnectionString ? "dedicated_db" : "shared_db",
-        isBuiltin: false,
-      })),
-    ];
+      ...KNOWN_TENANTS.map((t) =>
+        normalizeTenantItem({
+          id: t.id,
+          slug: t.slug,
+          namaMitra: t.namaMitra,
+          tipe: t.tipe,
+          primaryDomain: t.primaryDomain,
+          domains: t.domains,
+          status: t.status,
+          dbType: t.dbConfig.isDedicated ? "dedicated_db" : "central_db",
+          isBuiltin: true,
+          alamat: t.branding?.alamat || null,
+          kota: t.branding?.kota || "Kota Depok",
+        })
+      ),
+      ...dynamicOnly.map((t) =>
+        normalizeTenantItem({
+          id: t.id,
+          slug: t.slug,
+          namaMitra: t.namaMitra,
+          tipe: t.tipePengelola || "tps3r",
+          primaryDomain:
+            t.customDomain ||
+            t.subdomain ||
+            (Array.isArray(t.domains) && t.domains[0]?.domain) ||
+            `${t.slug}.wastepay.id`,
+          domains: Array.isArray(t.domains)
+            ? t.domains.map((d: { domain?: string }) => d?.domain || "").filter(Boolean)
+            : [],
+          status: t.status,
+          dbType: t.dbConnectionString ? "dedicated_db" : "shared_db",
+          isBuiltin: false,
+          alamat: t.alamat || null,
+          kota: t.kota || null,
+          kecamatanUtama: t.kecamatanUtama || null,
+          paketLangganan: t.paketLangganan || null,
+        })
+      ),
+    ].filter((item): item is TenantListItem => item !== null);
 
     return NextResponse.json(
       {
@@ -318,10 +336,10 @@ export async function POST(request: Request) {
       },
       { status: 201, headers: corsHeaders }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Core API] Error membuat tenant baru:", error);
     return NextResponse.json(
-      { error: "Gagal mendaftarkan tenant: " + (error?.message || "Kesalahan server") },
+      { error: "Gagal mendaftarkan tenant baru." },
       { status: 500, headers: corsHeaders }
     );
   }

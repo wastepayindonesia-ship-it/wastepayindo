@@ -1906,7 +1906,11 @@ export default function TagihanPage() {
                                   </span>
                                 ) : null}
                               </td>
-                              <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-zinc-400 capitalize">{p.kategori.replace(/_/g, " ")}</td>
+                              <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-zinc-400 capitalize">
+                                {typeof p.kategori === "string" && p.kategori.trim()
+                                  ? p.kategori.replace(/_/g, " ")
+                                  : "-"}
+                              </td>
                               <td className="px-4 py-2.5 text-right">
                                 <input
                                   type="number"

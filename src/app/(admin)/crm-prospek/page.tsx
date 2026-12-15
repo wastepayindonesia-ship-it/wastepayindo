@@ -135,10 +135,11 @@ export default function CrmProspekPage() {
 
   const filteredLeads = leads.filter((l) => {
     const matchStatus = filterStatus === "all" || l.status === filterStatus;
+    const q = search.toLowerCase();
     const matchSearch =
-      l.namaInstansi.toLowerCase().includes(search.toLowerCase()) ||
-      l.namaLengkap.toLowerCase().includes(search.toLowerCase()) ||
-      l.kota.toLowerCase().includes(search.toLowerCase());
+      (l.namaInstansi || "").toLowerCase().includes(q) ||
+      (l.namaLengkap || "").toLowerCase().includes(q) ||
+      (l.kota || "").toLowerCase().includes(q);
     return matchStatus && matchSearch;
   });
 
@@ -295,15 +296,19 @@ export default function CrmProspekPage() {
                   </td>
                   <td className="px-6 py-4">
                     <div className="font-medium text-slate-800 dark:text-zinc-200">{item.namaLengkap}</div>
-                    <a
-                      href={`https://wa.me/${item.noWhatsapp.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-emerald-700 font-semibold hover:underline flex items-center gap-1"
-                    >
-                      <Phone className="w-3 h-3" />
-                      <span>{item.noWhatsapp}</span>
-                    </a>
+                    {item.noWhatsapp ? (
+                      <a
+                        href={`https://wa.me/${item.noWhatsapp.replace(/\D/g, "")}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-emerald-700 font-semibold hover:underline flex items-center gap-1"
+                      >
+                        <Phone className="w-3 h-3" />
+                        <span>{item.noWhatsapp}</span>
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-xs text-slate-600 dark:text-zinc-300">
                     <div className="font-bold text-slate-900 dark:text-white">{item.kota}</div>

@@ -224,7 +224,11 @@ export default function KlaimPage() {
                       <td className="px-5 py-3.5 text-slate-600 font-medium">
                         {format(new Date(row.tanggal), "dd MMM yyyy", { locale: id })}
                       </td>
-                      <td className="px-5 py-3.5 capitalize text-slate-700">{row.kategori.replace("_", " ")}</td>
+                      <td className="px-5 py-3.5 capitalize text-slate-700">
+                        {typeof row.kategori === "string" && row.kategori.trim()
+                          ? row.kategori.replace(/_/g, " ")
+                          : "-"}
+                      </td>
                       <td className="px-5 py-3.5 text-slate-600 max-w-[200px]">
                         <div>{row.keterangan}</div>
                         {row.catatanAdmin && (

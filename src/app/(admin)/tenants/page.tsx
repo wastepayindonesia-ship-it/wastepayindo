@@ -33,23 +33,23 @@ import {
   AlertTriangle,
   Sliders,
 } from "lucide-react";
+import {
+  type TenantListItem,
+  parseTenantListApiResponse,
+  formatTenantTypeLabel,
+  getTenantStatusMeta,
+  getTenantInitials,
+  toSafeUserErrorMessage,
+  normalizeTextField,
+} from "@/lib/tenant/contract";
 
-interface TenantItem {
-  id: string;
-  slug: string;
-  namaMitra: string;
-  tipe: string;
-  primaryDomain: string;
-  domains: string[];
-  status: string;
-  dbType: string;
-  isBuiltin: boolean;
-}
+type TenantItem = TenantListItem;
 
 function TenantsContent() {
   const searchParams = useSearchParams();
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -184,8 +184,8 @@ function TenantsContent() {
       setMsg({ type: "success", text: data.message });
       setDeleteModal({ open: false, tenant: null, confirmInput: "", loading: false });
       fetchTenants();
-    } catch (err: any) {
-      setMsg({ type: "error", text: err.message });
+    } catch (err: unknown) {
+      setMsg({ type: "error", text: toSafeUserErrorMessage(err, "Gagal menghapus mitra.") });
       setDeleteModal((prev) => ({ ...prev, loading: false }));
     }
   };
@@ -198,24 +198,42 @@ function TenantsContent() {
     setActiveConfigTab("wa");
     try {
       const res = await fetch(`/api/core/tenants/${tenant.id}/settings`);
-      const data = await res.json();
-      if (data.success) {
-        if (data.waConfig) setWaConfig(data.waConfig);
-        if (data.quotaUsage) setQuotaUsage(data.quotaUsage);
-        if (data.paymentConfig) setPaymentConfig(data.paymentConfig);
-        if (data.fiturAktif) {
-          try {
-            const parsed = typeof data.fiturAktif === "string" ? JSON.parse(data.fiturAktif) : data.fiturAktif;
-            setSelectedFeatures(Array.isArray(parsed) ? parsed : []);
-          } catch {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setMsg({
+          type: "error",
+          text: toSafeUserErrorMessage(data?.error, "Pengaturan mitra gagal dimuat."),
+        });
+        setSelectedTenantForConfig(null);
+        return;
+      }
+      if (data.waConfig) setWaConfig(data.waConfig);
+      if (data.quotaUsage) setQuotaUsage(data.quotaUsage);
+      if (data.paymentConfig) setPaymentConfig(data.paymentConfig);
+      if (data.fiturAktif) {
+        try {
+          const parsed = typeof data.fiturAktif === "string" ? JSON.parse(data.fiturAktif) : data.fiturAktif;
+          if (Array.isArray(parsed)) {
+            setSelectedFeatures(parsed.filter((k): k is string => typeof k === "string"));
+          } else if (parsed && typeof parsed === "object") {
+            setSelectedFeatures(
+              Object.entries(parsed as Record<string, unknown>)
+                .filter(([, enabled]) => Boolean(enabled))
+                .map(([key]) => key)
+            );
+          } else {
             setSelectedFeatures([]);
           }
-        } else {
-          setSelectedFeatures(["marketplace", "artikel", "ai_command", "pickup_incidental", "sticker", "transit_tpa", "chat_internal", "absensi_klaim"]);
+        } catch {
+          setSelectedFeatures([]);
         }
+      } else {
+        setSelectedFeatures(["marketplace", "artikel", "ai_command", "pickup_incidental", "sticker", "transit_tpa", "chat_internal", "absensi_klaim"]);
       }
     } catch (e) {
       console.error("Gagal load config tenant:", e);
+      setMsg({ type: "error", text: "Gagal memuat detail konfigurasi mitra." });
+      setSelectedTenantForConfig(null);
     } finally {
       setConfigLoading(false);
     }
@@ -249,8 +267,12 @@ function TenantsContent() {
           error: data.reason || data.error || "Gagal menghubungi API Fonnte.",
         });
       }
-    } catch (err: any) {
-      setFonnteCheck({ loading: false, data: null, error: err.message || "Network error" });
+    } catch (err: unknown) {
+      setFonnteCheck({
+        loading: false,
+        data: null,
+        error: toSafeUserErrorMessage(err, "Gagal memeriksa perangkat WhatsApp."),
+      });
     }
   };
 
@@ -276,8 +298,8 @@ function TenantsContent() {
       } else {
         setMsg({ type: "error", text: data.error || "Gagal menyimpan pengaturan." });
       }
-    } catch (e: any) {
-      setMsg({ type: "error", text: e.message || "Gagal menyimpan pengaturan." });
+    } catch (e: unknown) {
+      setMsg({ type: "error", text: toSafeUserErrorMessage(e, "Gagal menyimpan pengaturan.") });
     } finally {
       setConfigSaving(false);
     }
@@ -285,27 +307,61 @@ function TenantsContent() {
 
   const fetchTenants = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [res, qRes] = await Promise.all([
         fetch("/api/core/tenants"),
         fetch("/api/core/kecamatan-quota").catch(() => null),
       ]);
-      const data = await res.json();
-      if (data.success && Array.isArray(data.tenants)) {
-        setTenants(data.tenants);
-        const firstMitra = data.tenants.find((t: TenantItem) => t.slug !== "o2w-core");
-        if (firstMitra && !slotForm.tenantId) {
-          setSlotForm((prev) => ({ ...prev, tenantId: firstMitra.id }));
+
+      const rawText = await res.text();
+      let payload: unknown = null;
+      if (rawText) {
+        try {
+          payload = JSON.parse(rawText);
+        } catch {
+          payload = null;
         }
       }
+
+      if (!res.ok) {
+        const errPayload =
+          payload && typeof payload === "object"
+            ? (payload as Record<string, unknown>).error
+            : null;
+        setTenants([]);
+        setLoadError(
+          toSafeUserErrorMessage(
+            errPayload,
+            "Daftar mitra belum dapat dimuat saat ini. Silakan coba lagi."
+          )
+        );
+        return;
+      }
+
+      const parsed = parseTenantListApiResponse(payload);
+      if (!parsed.ok) {
+        setTenants([]);
+        setLoadError(toSafeUserErrorMessage(parsed.error, "Format data mitra dari server tidak valid."));
+        return;
+      }
+
+      setTenants(parsed.tenants);
+      const firstMitra = parsed.tenants.find((t) => t.slug !== "o2w-core");
+      if (firstMitra && !slotForm.tenantId) {
+        setSlotForm((prev) => ({ ...prev, tenantId: firstMitra.id }));
+      }
+
       if (qRes && qRes.ok) {
-        const qData = await qRes.json();
-        if (qData.success && Array.isArray(qData.summaries)) {
+        const qData = await qRes.json().catch(() => null);
+        if (qData && qData.success && Array.isArray(qData.summaries)) {
           setKecamatanSlots(qData.summaries);
         }
       }
     } catch (err) {
       console.error("Gagal memuat tenant:", err);
+      setTenants([]);
+      setLoadError("Tidak dapat terhubung ke server untuk memuat daftar mitra.");
     } finally {
       setLoading(false);
     }
@@ -427,19 +483,30 @@ function TenantsContent() {
         dbConnectionString: "",
       });
       fetchTenants();
-    } catch (err: any) {
-      setMsg({ type: "error", text: err.message || "Kesalahan server." });
+    } catch (err: unknown) {
+      setMsg({
+        type: "error",
+        text: toSafeUserErrorMessage(err, "Terjadi gangguan saat mendaftarkan mitra baru."),
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filtered = tenants.filter(
-    (t) =>
-      t.namaMitra.toLowerCase().includes(search.toLowerCase()) ||
-      t.slug.toLowerCase().includes(search.toLowerCase()) ||
-      t.primaryDomain.toLowerCase().includes(search.toLowerCase())
-  );
+  const searchLower = search.trim().toLowerCase();
+  const filtered = tenants.filter((t) => {
+    if (!searchLower) return true;
+    const nama = normalizeTextField(t.namaMitra).toLowerCase();
+    const slug = normalizeTextField(t.slug).toLowerCase();
+    const domain = normalizeTextField(t.primaryDomain).toLowerCase();
+    const tipeLabel = formatTenantTypeLabel(t.tipe).toLowerCase();
+    return (
+      nama.includes(searchLower) ||
+      slug.includes(searchLower) ||
+      domain.includes(searchLower) ||
+      tipeLabel.includes(searchLower)
+    );
+  });
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
@@ -528,7 +595,10 @@ function TenantsContent() {
               Custom Domains Aktif
             </p>
             <h2 className="text-2xl font-black text-slate-800 dark:text-white mt-0.5">
-              {tenants.filter((t) => !t.primaryDomain.includes(".vercel.app")).length}
+              {tenants.filter((t) => {
+                const domain = normalizeTextField(t.primaryDomain).toLowerCase();
+                return domain.length > 0 && !domain.includes(".vercel.app");
+              }).length}
             </h2>
           </div>
         </div>
@@ -634,6 +704,24 @@ function TenantsContent() {
         />
       </div>
 
+      {/* Error State Daftar Mitra */}
+      {loadError && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="text-sm font-medium">{loadError}</div>
+          <button
+            type="button"
+            onClick={fetchTenants}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold self-start sm:self-auto"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Muat Ulang
+          </button>
+        </div>
+      )}
+
       {/* Tenants Table */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -649,114 +737,177 @@ function TenantsContent() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-sm">
-                        {t.namaMitra.substring(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                          {t.namaMitra}
-                          {t.slug === "upsheru" && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold border border-emerald-500/20">
-                              Pilot Showcase
-                            </span>
-                          )}
-                          {t.slug === "o2w-core" && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-500 font-bold border border-sky-500/20">
-                              Core Hub
-                            </span>
-                          )}
+              {loading ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <tr key={`skeleton-${idx}`} className="animate-pulse">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                        <div className="space-y-2">
+                          <div className="h-3.5 w-40 rounded bg-slate-200 dark:bg-slate-800" />
+                          <div className="h-2.5 w-24 rounded bg-slate-100 dark:bg-slate-800/70" />
                         </div>
-                        <p className="text-xs text-slate-400 font-mono">slug: {t.slug}</p>
                       </div>
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
-                      {t.tipe.replace("_", " ")}
-                    </span>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <a
-                      href={`https://${t.primaryDomain}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline font-mono text-xs font-semibold"
-                    >
-                      {t.primaryDomain}
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    {t.dbType === "dedicated_db" ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                        <Database className="w-3 h-3" /> Dedicated DB (Per Tenant)
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
-                        <Server className="w-3 h-3" /> Central DB
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      {t.status}
-                    </span>
-                  </td>
-
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSettings(t)}
-                        className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
-                        title="Pengaturan WhatsApp (2 Nomor) & Payment Gateway"
-                      >
-                        <Settings className="w-3.5 h-3.5" />
-                        <span>Pengaturan</span>
-                      </button>
-
-                      <a
-                        href={`https://${t.primaryDomain}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition-colors"
-                      >
-                        Buka Web
-                      </a>
-
-                      {/* Tombol Hapus Tenant */}
-                      {t.slug !== "upsheru" && t.slug !== "ups-heru" && t.slug !== "o2w-core" ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDelete(t)}
-                          className="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition-all flex items-center gap-1 shadow-sm"
-                          title="Hapus Tenant & Seluruh Datanya"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Hapus</span>
-                        </button>
-                      ) : (
-                        <span
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 text-xs font-semibold flex items-center gap-1 cursor-not-allowed border border-slate-200/50 dark:border-slate-800/50"
-                          title="Mitra Percontohan Nasional / Core Hub dilindungi dan tidak dapat dihapus"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                          <span>Dilindungi</span>
-                        </span>
-                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="h-6 w-24 rounded-md bg-slate-200 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="h-3.5 w-36 rounded bg-slate-200 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="h-6 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="h-4 w-16 rounded bg-slate-200 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="h-7 w-28 rounded-lg bg-slate-200 dark:bg-slate-800 ml-auto" />
+                    </td>
+                  </tr>
+                ))
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center">
+                    <div className="max-w-sm mx-auto space-y-2">
+                      <Building2 className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                        {loadError
+                          ? "Data mitra tidak tersedia"
+                          : searchLower
+                          ? "Mitra tidak ditemukan"
+                          : "Belum ada mitra terdaftar"}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {loadError
+                          ? "Periksa koneksi lalu klik Muat Ulang untuk mengambil data terbaru."
+                          : searchLower
+                          ? `Tidak ada mitra yang cocok dengan kata kunci "${search.trim()}".`
+                          : "Tambahkan mitra baru melalui tombol Tambah Mitra Baru di atas."}
+                      </p>
                     </div>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((t) => {
+                  const statusMeta = getTenantStatusMeta(t.status);
+                  const domain = normalizeTextField(t.primaryDomain);
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-sm">
+                            {getTenantInitials(t.namaMitra)}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                              {t.namaMitra}
+                              {t.slug === "upsheru" && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold border border-emerald-500/20">
+                                  Pilot Showcase
+                                </span>
+                              )}
+                              {t.slug === "o2w-core" && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-500 font-bold border border-sky-500/20">
+                                  Core Hub
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-400 font-mono">slug: {t.slug}</p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 capitalize">
+                          {formatTenantTypeLabel(t.tipe)}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4">
+                        {domain ? (
+                          <a
+                            href={`https://${domain}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline font-mono text-xs font-semibold"
+                          >
+                            {domain}
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-400">Belum ada domain</span>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4">
+                        {t.dbType === "dedicated_db" ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                            <Database className="w-3 h-3" /> Dedicated DB (Per Tenant)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                            <Server className="w-3 h-3" /> Central DB
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold capitalize ${statusMeta.textClass}`}>
+                          <span className={`w-2 h-2 rounded-full ${statusMeta.dotClass}`} />
+                          {statusMeta.label}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSettings(t)}
+                            className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
+                            title="Pengaturan WhatsApp (2 Nomor) & Payment Gateway"
+                          >
+                            <Settings className="w-3.5 h-3.5" />
+                            <span>Pengaturan</span>
+                          </button>
+
+                          {domain ? (
+                            <a
+                              href={`https://${domain}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition-colors"
+                            >
+                              Buka Web
+                            </a>
+                          ) : null}
+
+                          {/* Tombol Hapus Tenant */}
+                          {t.slug !== "upsheru" && t.slug !== "ups-heru" && t.slug !== "o2w-core" ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDelete(t)}
+                              className="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-xs font-bold transition-all flex items-center gap-1 shadow-sm"
+                              title="Hapus Tenant & Seluruh Datanya"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 text-xs font-semibold flex items-center gap-1 cursor-not-allowed border border-slate-200/50 dark:border-slate-800/50"
+                              title="Mitra Percontohan Nasional / Core Hub dilindungi dan tidak dapat dihapus"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                              <span>Dilindungi</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

@@ -140,22 +140,25 @@ export async function GET(
           id: tenant.id,
           slug: tenant.slug,
           namaMitra: tenant.namaMitra,
-          paketLangganan: tenant.paketLangganan,
-          customDomain: tenant.customDomain,
-          status: tenant.status,
-          fiturAktif: tenant.fiturAktif,
+          tipePengelola: tenant.tipePengelola || "tps3r",
+          alamat: tenant.alamat || null,
+          kota: tenant.kota || "Kota Depok",
+          paketLangganan: tenant.paketLangganan || "starter",
+          customDomain: tenant.customDomain || null,
+          status: tenant.status || "aktif",
+          fiturAktif: tenant.fiturAktif || null,
         },
-        fiturAktif: tenant.fiturAktif,
+        fiturAktif: tenant.fiturAktif || null,
         waConfig,
         quotaUsage,
         paymentConfig,
       },
       { headers: corsHeaders }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Tenant Settings API] Error:", error);
     return NextResponse.json(
-      { error: "Gagal memuat pengaturan tenant: " + error.message },
+      { error: "Gagal memuat pengaturan tenant." },
       { status: 500, headers: corsHeaders }
     );
   }
@@ -329,10 +332,10 @@ export async function PUT(
       },
       { headers: corsHeaders }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Tenant Settings Update API] Error:", error);
     return NextResponse.json(
-      { error: "Gagal menyimpan pengaturan tenant: " + error.message },
+      { error: "Gagal menyimpan pengaturan tenant." },
       { status: 500, headers: corsHeaders }
     );
   }

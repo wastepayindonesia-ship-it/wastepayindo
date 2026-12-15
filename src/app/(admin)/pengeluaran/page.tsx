@@ -62,10 +62,10 @@ export default function PengeluaranPage() {
   function openEdit(p: Pengeluaran) {
     setEditing(p);
     setForm({
-      tanggal: p.tanggal.split("T")[0],
-      kategori: p.kategori,
-      jumlah: p.jumlah.toString(),
-      keterangan: p.keterangan,
+      tanggal: typeof p.tanggal === "string" ? p.tanggal.split("T")[0] : "",
+      kategori: p.kategori || "bbm",
+      jumlah: typeof p.jumlah === "number" ? p.jumlah.toString() : "",
+      keterangan: p.keterangan || "",
     });
     setShowForm(true);
   }

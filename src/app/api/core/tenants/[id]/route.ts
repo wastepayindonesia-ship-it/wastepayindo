@@ -59,10 +59,22 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ success: true, tenant }, { headers: corsHeaders });
-  } catch (err: any) {
     return NextResponse.json(
-      { error: "Gagal memuat data tenant: " + err.message },
+      {
+        success: true,
+        tenant: {
+          ...tenant,
+          tipePengelola: tenant.tipePengelola || "tps3r",
+          status: tenant.status || "aktif",
+          kota: tenant.kota || "Kota Depok",
+        },
+      },
+      { headers: corsHeaders }
+    );
+  } catch (err: unknown) {
+    console.error("[Core API] Error memuat detail tenant:", err);
+    return NextResponse.json(
+      { error: "Gagal memuat data tenant." },
       { status: 500, headers: corsHeaders }
     );
   }
@@ -189,10 +201,10 @@ export async function PATCH(
       },
       { headers: corsHeaders }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[Tenant PATCH Error]", err);
     return NextResponse.json(
-      { error: "Gagal memperbarui tenant: " + err.message },
+      { error: "Gagal memperbarui konfigurasi tenant." },
       { status: 500, headers: corsHeaders }
     );
   }
