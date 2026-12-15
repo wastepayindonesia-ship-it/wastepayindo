@@ -503,10 +503,6 @@ export const ADMIN_NAV_ITEMS: Record<string, AdminNavItemDef> = {
 };
 
 export const TENANT_GROUP_MAP: Record<string, string> = {
-  kasir: 'tahap_4',
-  driver: 'tahap_3',
-  operasional: 'tahap_3',
-  portal: 'tahap_4',
   dashboard: "tahap_1",
   "ai-command": "tahap_1",
 
@@ -527,14 +523,18 @@ export const TENANT_GROUP_MAP: Record<string, string> = {
   tpa: "tahap_3",
   petugas: "tahap_3",
   absensi: "tahap_3",
+  operasional: "tahap_3",
+  driver: "tahap_3",
 
   tagihan: "tahap_4",
+  kasir: "tahap_4",
   pengeluaran: "tahap_4",
   klaim: "tahap_4",
   rekonsiliasi: "tahap_4",
   laporan: "tahap_4",
 
   komplain: "tahap_5",
+  portal: "tahap_5",
   chat: "tahap_5",
   notifikasi: "tahap_5",
   pengumuman: "tahap_5",

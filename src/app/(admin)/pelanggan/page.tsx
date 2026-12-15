@@ -109,6 +109,8 @@ type Pelanggan = {
   kelurahanId?: number | null;
   wilayahId?: number | null;
   paketId?: number | null;
+  houseId?: number | null;
+  house?: { id: number; estateId: number; kode: string } | null;
   kelurahan?: Kelurahan | null;
   wilayah?: { id: number; nama: string; zonaId?: number | null; zona?: { id: number; nama: string; warna?: string | null } | null } | null;
   paket?: Paket | null;
@@ -300,6 +302,18 @@ function PelangganContent() {
   const [pelanggan, setPelanggan] = useState<Pelanggan[]>([]);
   const [kelurahanList, setKelurahanList] = useState<Kelurahan[]>([]);
   const [zonaList, setZonaList] = useState<ZonaOption[]>([]);
+  const [estateList, setEstateList] = useState<{ id: number; kode: string; nama: string; status: string }[]>([]);
+  const [houseList, setHouseList] = useState<
+    {
+      id: number;
+      kode: string;
+      alamat: string | null;
+      status: string;
+      occupancies?: { pelanggan?: { id: number; nama: string } | null }[];
+    }[]
+  >([]);
+  const [selectedEstateId, setSelectedEstateId] = useState("");
+  const [loadingHouses, setLoadingHouses] = useState(false);
   const [kategoriTarifList, setKategoriTarifList] = useState<{kategori: string, tarif: number}[]>([]);
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -356,6 +370,7 @@ function PelangganContent() {
     skemaBayar: "mandiri",
     indukKolektifId: "",
     namaGrupKolektif: "",
+    houseId: "",
   });
   const [filterSkemaBayar, setFilterSkemaBayar] = useState("");
   const [filterSumber, setFilterSumber] = useState<"" | "update_mandiri" | "pendaftar_baru" | "manual">("");
@@ -427,11 +442,12 @@ function PelangganContent() {
       params.set("_t", Date.now().toString());
       const qs = params.toString();
 
-      const [pelangganRes, kelurahanRes, zonaRes, optionsRes] = await Promise.all([
+      const [pelangganRes, kelurahanRes, zonaRes, optionsRes, estateRes] = await Promise.all([
         fetch(`/api/pelanggan?${qs}`, { cache: "no-store" }),
         fetch("/api/kelurahan", { cache: "no-store" }),
         fetch("/api/zona", { cache: "no-store" }),
         fetch("/api/publik/daftar-options", { cache: "no-store" }),
+        fetch("/api/perumahan", { cache: "no-store" }).catch(() => null),
       ]);
 
       if (!pelangganRes.ok) {
@@ -443,6 +459,8 @@ function PelangganContent() {
       const kelurahanData = await kelurahanRes.json();
       const zonaData = await zonaRes.json();
       const optionsData = await optionsRes.json();
+      const estateData = estateRes && estateRes.ok ? await estateRes.json().catch(() => []) : [];
+      setEstateList(Array.isArray(estateData) ? estateData : []);
 
       if (optionsData?.kategoriTarif) {
         setKategoriTarifList(optionsData.kategoriTarif);
@@ -518,8 +536,31 @@ function PelangganContent() {
 
 
 
+  async function loadEstateUnits(estateId: string) {
+    if (!estateId) {
+      setHouseList([]);
+      return;
+    }
+    setLoadingHouses(true);
+    try {
+      const res = await fetch(`/api/perumahan/${estateId}/unit`, { cache: "no-store" });
+      if (!res.ok) {
+        setHouseList([]);
+        return;
+      }
+      const rows = await res.json();
+      setHouseList(Array.isArray(rows) ? rows : []);
+    } catch {
+      setHouseList([]);
+    } finally {
+      setLoadingHouses(false);
+    }
+  }
+
   function openCreate() {
     setEditing(null);
+    setSelectedEstateId("");
+    setHouseList([]);
     setForm({
       nama: "",
       noTelepon: "",
@@ -545,12 +586,20 @@ function PelangganContent() {
       skemaBayar: "mandiri",
       indukKolektifId: "",
       namaGrupKolektif: "",
+      houseId: "",
     });
     setShowForm(true);
   }
 
   function openEdit(p: Pelanggan) {
     setEditing(p);
+    const estId = p.house?.estateId ? String(p.house.estateId) : "";
+    setSelectedEstateId(estId);
+    if (estId) {
+      void loadEstateUnits(estId);
+    } else {
+      setHouseList([]);
+    }
     setForm({
       nama: p.nama,
       noTelepon: p.noTelepon,
@@ -576,6 +625,7 @@ function PelangganContent() {
       skemaBayar: p.skemaBayar || "mandiri",
       indukKolektifId: p.indukKolektifId ? String(p.indukKolektifId) : "",
       namaGrupKolektif: p.namaGrupKolektif || "",
+      houseId: p.houseId ? String(p.houseId) : "",
     });
     setShowForm(true);
   }
@@ -2998,6 +3048,75 @@ function PelangganContent() {
                       placeholder="Nama yang mereferensikan"
                     />
                   </div>
+                  {estateList.length > 0 && (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="pelanggan-estate-select"
+                          className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5"
+                        >
+                          Perumahan / Cluster (Opsional)
+                        </label>
+                        <select
+                          id="pelanggan-estate-select"
+                          value={selectedEstateId}
+                          onChange={(e) => {
+                            const nextEstateId = e.target.value;
+                            setSelectedEstateId(nextEstateId);
+                            setForm((prev) => ({ ...prev, houseId: "" }));
+                            void loadEstateUnits(nextEstateId);
+                          }}
+                          className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-medium text-slate-900 dark:text-zinc-100"
+                        >
+                          <option value="">-- Non-Perumahan / Umum --</option>
+                          {estateList.map((est) => (
+                            <option key={est.id} value={String(est.id)}>
+                              {est.nama} ({est.kode})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="pelanggan-house-select"
+                          className="block text-xs font-semibold text-slate-700 dark:text-zinc-300 mb-1.5"
+                        >
+                          Unit Rumah (Opsional)
+                        </label>
+                        <select
+                          id="pelanggan-house-select"
+                          value={form.houseId}
+                          disabled={!selectedEstateId || loadingHouses}
+                          onChange={(e) => setForm({ ...form, houseId: e.target.value })}
+                          className="w-full px-3 py-2 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-sm font-medium text-slate-900 dark:text-zinc-100 disabled:opacity-50"
+                        >
+                          <option value="">
+                            {loadingHouses
+                              ? "Memuat unit..."
+                              : !selectedEstateId
+                                ? "Pilih perumahan dahulu"
+                                : "-- Tanpa Unit Rumah --"}
+                          </option>
+                          {houseList.map((unit) => {
+                            const occupiedByOther = unit.occupancies?.some(
+                              (occ) => occ.pelanggan && occ.pelanggan.id !== editing?.id
+                            );
+                            return (
+                              <option
+                                key={unit.id}
+                                value={String(unit.id)}
+                                disabled={Boolean(occupiedByOther) || unit.status?.toLowerCase() === "nonaktif"}
+                              >
+                                {unit.kode}
+                                {unit.alamat ? ` — ${unit.alamat}` : ""}
+                                {occupiedByOther ? " (Terisi)" : ""}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </>
+                  )}
                   
                   <div className="col-span-1 sm:col-span-2 border-t border-slate-200 dark:border-zinc-800 pt-5 mt-2">
                     <GeotagPhoto

@@ -1,7 +1,9 @@
 import "@/lib/server-only-guard";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { createPgPool } from "@/lib/pg-pool";
+import { createDemoPgPool, createPgPool } from "@/lib/pg-pool";
+import { configuredAppMode } from "@/lib/demo/config";
+import { createSyntheticPrismaClient } from "@/lib/demo/synthetic-prisma";
 import { applicationDatabaseSchema, isManagedReadOnlyDatabasePolicy, isReadOnlyDatabasePolicy } from './policy';
 
 /**
@@ -242,6 +244,25 @@ function createClientForRole(role: RoleName): PrismaClient {
 }
 
 function getClient(role: RoleName): PrismaClient {
+  if (configuredAppMode() === "demo") {
+    const demoDbUrl = process.env.WASTEPAY_DEMO_DATABASE_URL?.trim();
+    if (demoDbUrl) {
+      const cache = globalForClients.__wastepayDbClients!;
+      const existing = cache[role];
+      if (existing) return existing;
+      const pool = createDemoPgPool(ROLE_POOL_MAX[role]);
+      const adapter = new PrismaPg(pool);
+      const client = new PrismaClient({ adapter });
+      cache[role] = client;
+      return client;
+    }
+    const g = globalThis as unknown as { __wastepaySyntheticPrisma?: PrismaClient };
+    if (!g.__wastepaySyntheticPrisma) {
+      g.__wastepaySyntheticPrisma = createSyntheticPrismaClient() as PrismaClient;
+    }
+    return g.__wastepaySyntheticPrisma;
+  }
+
   const cache = globalForClients.__wastepayDbClients!;
   const existing = cache[role];
   if (existing) return existing;
@@ -314,5 +335,7 @@ export function __resetDbClients(): void {
   for (const key of Object.keys(cache) as RoleName[]) {
     delete cache[key];
   }
+  const g = globalThis as unknown as { __wastepaySyntheticPrisma?: PrismaClient };
+  delete g.__wastepaySyntheticPrisma;
   warned.clear();
 }

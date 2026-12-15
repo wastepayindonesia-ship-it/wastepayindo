@@ -32,7 +32,6 @@ const urbanist = localFont({
 import { getSiteUrl, SITE_CONFIG } from "@/lib/seo";
 
 async function resolveLayoutTenant() {
-  if (process.env.WASTEPAY_APP_MODE === 'demo') return { isCore: false };
   try {
     const h = await headers();
     const host = h.get("x-forwarded-host") || h.get("host") || "";
@@ -64,14 +63,24 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  const ctx = await resolveLayoutTenant();
+  const baseUrl = ctx.baseUrl || getSiteUrl();
   if (process.env.WASTEPAY_APP_MODE === 'demo') {
     const origin = demoCanonicalOrigin(process.env);
-    return { ...(origin ? { metadataBase: new URL(origin) } : {}), title: 'WastePay Demo',
-      description: 'WASTEPAY DEMO — DATA SIMULASI', robots: { index: false, follow: false }, icons: '/images/wastepay-indonesia-logo.svg' };
+    const defaultBrand = getBrandConfig();
+    const brandName = ctx.tenant.branding?.namaMitra || ctx.tenant.namaMitra || defaultBrand.name;
+    const brandCity = ctx.tenant.branding?.kota || defaultBrand.city;
+    return {
+      ...(origin ? { metadataBase: new URL(origin) } : {}),
+      title: {
+        default: `${brandName} — Layanan Angkut Sampah & Retribusi ${brandCity} (Demo)`,
+        template: `%s | ${brandName} (Demo)`,
+      },
+      description: `Demo interaktif operasional ${brandName} (${brandCity}) menggunakan data simulasi terisolasi.`,
+      robots: { index: false, follow: false },
+      icons: ctx.tenant.branding?.logoUrl || '/images/wastepay-indonesia-logo.svg',
+    };
   }
-  const ctx = await resolveLayoutTenant();
-  if (!('baseUrl' in ctx)) return {};
-  const baseUrl = ctx.baseUrl || getSiteUrl();
 
   if (ctx.isCore) {
     return {

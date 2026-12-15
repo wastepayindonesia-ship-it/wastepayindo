@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { configuredAppMode, DEMO_PAGE_PATHS } from './src/lib/demo/mode.mjs';
+import { configuredAppMode } from './src/lib/demo/mode.mjs';
 
 const isDemoBuild = process.env.WASTEPAY_APP_MODE === 'demo';
 if (isDemoBuild && (configuredAppMode() !== 'demo' || process.env.CAPACITOR_BUILD === 'true')) {
@@ -43,7 +43,11 @@ const isVercelBuild = process.env.VERCEL === "1";
 const nextConfig: NextConfig = {
   // This non-secret build marker prevents swapping runtime modes on an artifact
   // built with the other profile's redirects and browser CSP.
-  env: { WASTEPAY_BUILD_PROFILE: isDemoBuild ? 'demo' : 'non-demo' },
+  env: {
+    WASTEPAY_BUILD_PROFILE: isDemoBuild ? 'demo' : 'non-demo',
+    NEXT_PUBLIC_WASTEPAY_APP_MODE: isDemoBuild ? 'demo' : 'live',
+    NEXT_PUBLIC_WASTEPAY_DEMO_HOSTED: isDemoBuild && isVercelBuild ? 'true' : 'false',
+  },
   // Bound build concurrency on local devices and the existing deployment tier.
   experimental: { cpus: 1, webpackMemoryOptimizations: true },
   // Aktifkan static export hanya saat mem-build bundle APK Android,
@@ -129,10 +133,6 @@ const nextConfig: NextConfig = {
   },
 
   async rewrites() {
-    if (isDemoBuild) return {
-      beforeFiles: DEMO_PAGE_PATHS.map(source => ({ source, destination: `/demo${source}` })),
-      afterFiles: [], fallback: [],
-    };
     return {
       // Customer media historically lived under public/uploads. Block before
       // Next's filesystem handler; a proxy/CDN/object origin must independently

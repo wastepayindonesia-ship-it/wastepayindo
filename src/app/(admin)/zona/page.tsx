@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
+import { PerumahanEstateSection } from "@/components/admin/PerumahanEstateSection";
 import {
   MapPin,
   Layers,
@@ -623,6 +624,9 @@ export default function ZonasiPage() {
           <p className="text-[11px] text-slate-500 mt-0.5">{metrics.totalPelanggan} total pelanggan</p>
         </div>
       </div>
+
+      {/* ── RESIDENTIAL ESTATE MANAGEMENT ── */}
+      <PerumahanEstateSection />
 
       {/* ── FILTER & SEARCH BAR ── */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">

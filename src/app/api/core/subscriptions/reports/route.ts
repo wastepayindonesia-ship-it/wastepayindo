@@ -56,7 +56,7 @@ export async function GET(request: Request) {
   const corsHeaders = buildCorsHeaders(request);
 
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session || (session.role !== "superadmin" && session.role !== "admin")) {
       return NextResponse.json(
         { error: "Akses ditolak: Hanya Superadmin atau Admin Platform yang dapat melihat laporan komisi." },

@@ -1,19 +1,69 @@
-import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { loadAdminOverview } from '@/lib/server/principal-workspaces';
-export const dynamic = 'force-dynamic';
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import AdminShell from "@/components/AdminShell";
+import { MitraDashboardScreen } from "@/components/dashboard/MitraDashboardScreen";
+import { MitraFeeDashboardCard } from "@/components/dashboard/MitraFeeDashboardCard";
+import { getSession } from "@/lib/auth";
+import { getBrandConfig } from "@/lib/brand";
+import { getAllowedMenus } from "@/lib/rbac";
+import { getMitraFeeSummary } from "@/lib/fee-dashboard";
+import { resolveTenantByIdWithDbFallback, resolveTenantWithDbFallback } from "@/lib/tenant";
+import { getMitraDashboardStats } from "@/lib/server/dashboard-stats";
+import type { AdminShellInitialContext } from "@/components/admin/AdminShellContext";
 
-export default async function MitraDashboard() {
-  const h = await headers();
-  const result = await loadAdminOverview(new Request('https://localhost/mitra-dashboard', { headers: h }));
-  if (!result.ok || !result.data) redirect('/login?error=akses');
-  return <main className="mx-auto max-w-5xl space-y-6 p-6">
-    <header><h1 className="text-2xl font-bold">Admin Mitra</h1><p>Ringkasan tenant terverifikasi. Tidak ada akses platform atau perubahan finansial dari workspace baca saja ini.</p></header>
-    <dl className="grid gap-4 sm:grid-cols-3">
-      <div className="rounded-lg border p-4"><dt>Pelanggan aktif dalam cakupan</dt><dd className="text-2xl font-semibold">{result.data.customers}</dd></div>
-      <div className="rounded-lg border p-4"><dt>Tagihan terbuka</dt><dd className="text-2xl font-semibold">{result.data.openBills}</dd></div>
-      <div className="rounded-lg border p-4"><dt>Tugas terjadwal</dt><dd className="text-2xl font-semibold">{result.data.tasks}</dd></div>
-    </dl>
-    <p role="status">Perubahan data dan integrasi tetap dikunci sampai kapabilitasnya diotorisasi.</p>
-  </main>;
+export const dynamic = "force-dynamic";
+
+export default async function MitraDashboardPage() {
+  const session = await getSession();
+  if (!session || session.role !== "admin") {
+    redirect("/login?error=akses");
+  }
+
+  const headersList = await headers();
+  const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
+  const resolved = await resolveTenantWithDbFallback(host);
+  const brand = getBrandConfig();
+
+  const mitraTenant =
+    resolved.isCore && session.tenantId
+      ? await resolveTenantByIdWithDbFallback(session.tenantId)
+      : null;
+  const activeTenant = mitraTenant || (resolved.isValid && !resolved.isCore ? resolved.tenant : null);
+  if (!activeTenant || activeTenant.id === "tenant-core-o2w") {
+    redirect("/login?error=tenant_mismatch");
+  }
+
+  const effectiveIsPilot = activeTenant.slug === "upsheru";
+  const mitraBrandName = activeTenant.branding?.namaMitra || brand.name || "WastePay";
+
+  const allowedSet = new Set(getAllowedMenus(session.role));
+  const [stats, mitraFee] = await Promise.all([
+    getMitraDashboardStats(activeTenant.id, effectiveIsPilot),
+    getMitraFeeSummary(activeTenant.id, effectiveIsPilot),
+  ]);
+
+  const shellContext: AdminShellInitialContext = {
+    initialUser: {
+      id: session.id,
+      email: session.email,
+      nama: session.nama,
+      role: session.role,
+    },
+    isCore: false,
+    tenant: activeTenant,
+    brandName: mitraBrandName,
+    brandTagline: activeTenant.branding?.kota || activeTenant.branding?.tagline || "Kota Depok",
+    brandLogo: activeTenant.branding?.logoUrl || "/images/wastepay-indonesia-logo.svg",
+  };
+
+  return (
+    <AdminShell shellContext={shellContext}>
+      <MitraDashboardScreen
+        stats={stats}
+        mitraBrandName={mitraBrandName}
+        allowedMenus={[...allowedSet]}
+        feeCard={<MitraFeeDashboardCard fee={mitraFee} mitraName={mitraBrandName} />}
+      />
+    </AdminShell>
+  );
 }

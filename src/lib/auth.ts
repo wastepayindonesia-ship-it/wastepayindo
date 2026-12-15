@@ -1,7 +1,9 @@
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
-import { getJwtSecret, COOKIE_NAME } from "./secret";
+import { getJwtSecret, getDemoJwtSecret, COOKIE_NAME } from "./secret";
+import { configuredAppMode, DEMO_SESSION_HOURS } from "./demo/config";
+import { authenticateDemo, findDemoIdentityById, loadDemoKeys } from "./demo/security";
 import { isTenantMemberRole, canAssumeMembershipRole } from './rbac';
 import { CORE_TENANT } from "./tenant/config";
 import { isValidPhoneIdentifier, phoneVariants } from "./phone";
@@ -33,6 +35,8 @@ export async function verifyPassword(
 }
 
 export async function createSession(user: SessionUser & { tokenVersion: number }): Promise<string> {
+  const isDemo = configuredAppMode() === "demo";
+  const signingKey = isDemo ? getDemoJwtSecret() : getJwtSecret();
   const token = await new SignJWT({
     ...(user.role === 'pelanggan' ? { customerId: user.customerId } : {}),
     id: user.id,
@@ -41,16 +45,21 @@ export async function createSession(user: SessionUser & { tokenVersion: number }
     role: user.role,
     tenantId: user.tenantId ?? null,
     v: user.tokenVersion,
+    mode: isDemo ? "demo" : "live",
   })
     .setProtectedHeader({ alg: "HS256" })
+    .setAudience(isDemo ? "wastepay-demo-v1" : "wastepay-live-v1")
     .setIssuedAt()
-    .setExpirationTime("7d")
-    .sign(getJwtSecret());
+    .setExpirationTime(isDemo ? `${DEMO_SESSION_HOURS}h` : "7d")
+    .sign(signingKey);
 
   return token;
 }
 
 export async function createMobileSession(user: SessionUser & { tokenVersion: number }): Promise<string> {
+  if (configuredAppMode() === "demo") {
+    throw new Error("Mobile long-lived session signing is disabled in demo mode.");
+  }
   const token = await new SignJWT({
     ...(user.role === 'pelanggan' ? { customerId: user.customerId } : {}),
     id: user.id,
@@ -59,8 +68,10 @@ export async function createMobileSession(user: SessionUser & { tokenVersion: nu
     role: user.role,
     tenantId: user.tenantId ?? null,
     v: user.tokenVersion,
+    mode: "live",
   })
     .setProtectedHeader({ alg: "HS256" })
+    .setAudience("wastepay-live-v1")
     .setIssuedAt()
     .setExpirationTime("90d")
     .sign(getJwtSecret());
@@ -70,7 +81,35 @@ export async function createMobileSession(user: SessionUser & { tokenVersion: nu
 
 export async function verifySessionToken(token: string): Promise<SessionUser | null> {
   try {
+    const isDemo = configuredAppMode() === "demo";
+    if (isDemo) {
+      const { payload } = await jwtVerify(token, getDemoJwtSecret(), {
+        algorithms: ["HS256"],
+        audience: "wastepay-demo-v1",
+      });
+      if (payload.mode !== "demo" || !Number.isInteger(payload.id) || Number(payload.id) <= 0 || !Number.isInteger(payload.v)) {
+        return null;
+      }
+      const demoUser = findDemoIdentityById(Number(payload.id));
+      if (!demoUser || !demoUser.aktif || demoUser.tokenVersion !== payload.v) return null;
+      if (payload.tenantId !== demoUser.tenantId || payload.role !== demoUser.role) return null;
+      if (demoUser.role === "pelanggan" && (!Number.isSafeInteger(demoUser.customerId) || payload.customerId !== demoUser.customerId)) {
+        return null;
+      }
+      return {
+        id: demoUser.id,
+        email: demoUser.email,
+        nama: demoUser.nama,
+        role: demoUser.role,
+        tenantId: demoUser.tenantId,
+        ...(demoUser.role === "pelanggan" ? { customerId: demoUser.customerId } : {}),
+      };
+    }
+
     const { payload } = await jwtVerify(token, getJwtSecret(), { algorithms: ["HS256"] });
+    if (payload.mode === "demo" || payload.aud === "wastepay-demo-v1") {
+      return null;
+    }
     if (!Number.isInteger(payload.id) || Number(payload.id) <= 0 || !Number.isInteger(payload.v)) {
       return null;
     }
@@ -156,6 +195,26 @@ export async function login(
   identifier: string,
   password: string
 ): Promise<{ user: SessionUser; token: string } | { error: string }> {
+  if (configuredAppMode() === "demo") {
+    const keys = loadDemoKeys();
+    if (!keys) {
+      return { error: "Autentikasi demo belum dikonfigurasi." };
+    }
+    const demoUser = await authenticateDemo(keys, identifier, password);
+    if (!demoUser || !demoUser.aktif) return LOGIN_FAILED;
+
+    const sessionUser: SessionUser = {
+      id: demoUser.id,
+      email: demoUser.email,
+      nama: demoUser.nama,
+      role: demoUser.role,
+      tenantId: demoUser.tenantId,
+      ...(demoUser.role === "pelanggan" ? { customerId: demoUser.customerId } : {}),
+    };
+    const token = await createSession({ ...sessionUser, tokenVersion: demoUser.tokenVersion });
+    return { user: sessionUser, token };
+  }
+
   const cleanId = identifier.trim();
   const digits = cleanId.replace(/\D/g, "");
 

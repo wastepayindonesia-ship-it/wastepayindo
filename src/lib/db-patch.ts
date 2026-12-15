@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { applicationDatabaseSchema } from "@/lib/db/policy";
+import { configuredAppMode } from "@/lib/demo/config";
 
 /**
  * Schema readiness check — READ ONLY (SEC-16).
@@ -127,6 +128,9 @@ async function inspectSchema(): Promise<readonly string[]> {
  * (query sebenarnya akan memunculkan error koneksi yang sesungguhnya).
  */
 export async function checkSchemaReadiness(): Promise<readonly string[]> {
+  if (configuredAppMode() === "demo" && !process.env.WASTEPAY_DEMO_DATABASE_URL?.trim()) {
+    return [] as readonly string[];
+  }
   if (!readinessPromise) {
     readinessPromise = inspectSchema().catch((err: unknown) => {
       console.error("[schema-readiness] gagal membaca katalog database:", err);

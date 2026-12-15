@@ -1,3 +1,5 @@
+import { configuredAppMode } from "@/lib/demo/config";
+
 export interface SupabaseUploadInput {
   buffer: Buffer | Uint8Array;
   objectPath: string;
@@ -8,6 +10,7 @@ export interface SupabaseUploadInput {
  * Memeriksa apakah kredensial Supabase Storage tersedia di environment.
  */
 export function isSupabaseStorageConfigured(): boolean {
+  if (configuredAppMode() === "demo") return false;
   const url = process.env.SUPABASE_URL?.trim();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   return Boolean(url && key && /^https?:\/\//i.test(url));
@@ -20,6 +23,9 @@ export function isSupabaseStorageConfigured(): boolean {
 export async function uploadBufferToSupabaseStorage(
   input: SupabaseUploadInput
 ): Promise<string> {
+  if (configuredAppMode() === "demo") {
+    throw new Error("Supabase Storage dinonaktifkan pada mode demo.");
+  }
   const baseUrl = process.env.SUPABASE_URL?.trim().replace(/\/+$/, "");
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "wastepay-uploads";

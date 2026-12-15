@@ -50,7 +50,7 @@
     },
     {
       "path": "src/lib/tenant/config.ts",
-      "sha256": "7a35c3af869a2b45212c92667dbfb3323ad934697d6f6f0fc854152db4bcfc3a",
+      "sha256": "fbdbc5781972d38b961b413350921921007576e43993653bf6ac4c7006570cdb",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -75,7 +75,7 @@
     },
     {
       "path": "src/app/login/page.tsx",
-      "sha256": "ee6bbe4da55c193edfec579b62ccff999d5e06594c2d8f66be715beec8e287e0",
+      "sha256": "2d09a83e700ae5207a5fbbebafdf7f357aa8b7f9aa38eee09b02ce23bdc0bb50",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -120,12 +120,12 @@
     },
     {
       "path": "src/app/(admin)/pelanggan/page.tsx",
-      "sha256": "ede41df7c464006b27c9f602d706a3e099390cd5cd5cb251faeaba97653ab350",
+      "sha256": "07276f223dc8ee42924528e494f10ce4122d9766e2084c959beecd90001bf0ed",
       "category": "public-business-ui-and-examples"
     },
     {
       "path": "src/app/(admin)/pengaturan/page.tsx",
-      "sha256": "78ba65077710cb1192dbc6bb85327f2638bd0d740d02a4feceaa33d07b87bf70",
+      "sha256": "6493b00dd67ba3be95034e22f3e7b81fc8b67381e0b27733fe7b229c8318ffda",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -146,6 +146,36 @@
     {
       "path": "prisma/schema.prisma",
       "sha256": "c500d26fedb4163c7ad1ddbe2a70404f9a2255704577c488e9ea049ce30c5fb1",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "scripts/seed-demo.mjs",
+      "sha256": "84b32d13831972ce5ed1b714ae12751be048c3cb82557da111ee5e1ac167ae35",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/demo/security.ts",
+      "sha256": "f659a830683fd842f584eebc38bf259ebcc8a0c7695383f1fe027bae8ecf74a0",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "src/lib/demo/synthetic-seed.ts",
+      "sha256": "c7393631da3b3d7a3a99b77d65ff1f157c2ce69f5d81136b467dfc36567f8c4c",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "tests/demo-isolation.test.ts",
+      "sha256": "a0e927dbc66bce625c98c8d55c39243fb24af1db1529970728366536e638c364",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "tests/phase9-1-remediation.test.ts",
+      "sha256": "5d91dc13a1bd8048d0461ca37a77ba7e5d7c52e0aa894e8b0a6c5a32c9bfae9e",
+      "category": "public-business-ui-and-examples"
+    },
+    {
+      "path": "tests/phase9-2-security.test.ts",
+      "sha256": "f2c43064d1dc3b10f81783493d004012dcb964a8fa7f449db00d7feb76e983b5",
       "category": "public-business-ui-and-examples"
     }
   ]

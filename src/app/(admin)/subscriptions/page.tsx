@@ -55,6 +55,20 @@ function SubscriptionsContent() {
   const [tenants, setTenants] = useState<RealTenantSub[]>([]);
   const [reports, setReports] = useState<TenantCommissionReportItem[]>([]);
   const [summary, setSummary] = useState<any>(null);
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payoutSummaries, setPayoutSummaries] = useState<Record<string, any>>({});
+  const [settlementForm, setSettlementForm] = useState({
+    tenantId: "",
+    totalNominal: "",
+    biayaTransfer: "0",
+    catatan: "",
+  });
+  const [settlementSubmitting, setSettlementSubmitting] = useState(false);
+  const [processingPayoutId, setProcessingPayoutId] = useState<number | null>(null);
+  const [settlementFeedback, setSettlementFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Filter state untuk laporan komisi
@@ -65,10 +79,11 @@ function SubscriptionsContent() {
   const loadData = async () => {
     setLoading(true);
     try {
-      // 1. Ambil data langganan & laporan komisi per tenant
-      const [reportRes, subRes] = await Promise.all([
+      // 1. Ambil data langganan, laporan komisi & antrean settlement per tenant
+      const [reportRes, subRes, payoutRes] = await Promise.all([
         fetch("/api/core/subscriptions/reports").then((r) => r.json()).catch(() => null),
         fetch("/api/core/control-tower").then((r) => r.json()).catch(() => null),
+        fetch("/api/core/payouts").then((r) => r.json()).catch(() => null),
       ]);
 
       if (reportRes?.success) {
@@ -78,6 +93,11 @@ function SubscriptionsContent() {
 
       if (subRes?.success && subRes.data) {
         setTenants(subRes.data.tenants || []);
+      }
+
+      if (payoutRes?.success) {
+        setPayouts(Array.isArray(payoutRes.payouts) ? payoutRes.payouts : []);
+        setPayoutSummaries(payoutRes.summaries || {});
       }
     } catch (err) {
       console.error("Gagal memuat data langganan & komisi:", err);
@@ -89,6 +109,77 @@ function SubscriptionsContent() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const handleRequestPayout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettlementFeedback(null);
+    const totalNominal = parseInt(settlementForm.totalNominal, 10);
+    const biayaTransfer = parseInt(settlementForm.biayaTransfer || "0", 10);
+    if (!settlementForm.tenantId || !Number.isSafeInteger(totalNominal) || totalNominal <= 0) {
+      setSettlementFeedback({
+        type: "error",
+        text: "Pilih mitra dan masukkan nominal bilangan bulat (Rp) lebih dari 0.",
+      });
+      return;
+    }
+    setSettlementSubmitting(true);
+    try {
+      const res = await fetch("/api/core/payouts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenantId: settlementForm.tenantId,
+          totalNominal,
+          biayaTransfer: Number.isSafeInteger(biayaTransfer) && biayaTransfer >= 0 ? biayaTransfer : 0,
+          catatan: settlementForm.catatan || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSettlementFeedback({ type: "error", text: data.error || "Gagal mengajukan settlement." });
+      } else {
+        setSettlementFeedback({
+          type: "success",
+          text: `Settlement ${data.payout?.nomorBatch || ""} berstatus 'proses' berhasil dibuat (simulasi).`,
+        });
+        setSettlementForm({ tenantId: "", totalNominal: "", biayaTransfer: "0", catatan: "" });
+        await loadData();
+      }
+    } catch {
+      setSettlementFeedback({ type: "error", text: "Kesalahan jaringan saat mengajukan settlement." });
+    } finally {
+      setSettlementSubmitting(false);
+    }
+  };
+
+  const handleProcessPayout = async (payoutId: number, action: "approve_disburse" | "reject") => {
+    setSettlementFeedback(null);
+    setProcessingPayoutId(payoutId);
+    try {
+      const res = await fetch("/api/core/payouts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payoutId, action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSettlementFeedback({ type: "error", text: data.error || "Gagal memproses settlement." });
+      } else {
+        setSettlementFeedback({
+          type: "success",
+          text:
+            action === "approve_disburse"
+              ? `Pencairan simulasi ${data.payout?.nomorBatch || ""} disetujui (status: berhasil) dan dicatat ke TenantLedger.`
+              : `Settlement ${data.payout?.nomorBatch || ""} ditolak.`,
+        });
+        await loadData();
+      }
+    } catch {
+      setSettlementFeedback({ type: "error", text: "Kesalahan jaringan saat memproses settlement." });
+    } finally {
+      setProcessingPayoutId(null);
+    }
+  };
 
   // Filtered reports
   const filteredReports = useMemo(() => {
@@ -522,6 +613,179 @@ function SubscriptionsContent() {
               </div>
             </div>
           )}
+
+          {/* Panel Workflow Settlement Mitra (Simulasi Demo — Tanpa Transfer Bank Nyata) */}
+          <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-emerald-700" />
+                  Settlement &amp; Pencairan Escrow Mitra (Simulasi)
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Komisi platform tetap mengacu pada aturan MITRA 5% &amp; WASTEPAY 10%. Pencairan pada mode demo bersifat simulasi internal tanpa transfer bank nyata.
+                </p>
+              </div>
+            </div>
+
+            {settlementFeedback && (
+              <div
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
+                  settlementFeedback.type === "success"
+                    ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+                    : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200"
+                }`}
+              >
+                {settlementFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleRequestPayout} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Mitra Tujuan
+                </label>
+                <select
+                  value={settlementForm.tenantId}
+                  onChange={(e) => setSettlementForm({ ...settlementForm, tenantId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/50 text-xs text-slate-900 dark:text-white outline-none"
+                >
+                  <option value="">-- Pilih Mitra --</option>
+                  {reports.map((r) => {
+                    const avail = payoutSummaries[r.tenantId]?.availableForNewRequest ?? r.pendingEscrow;
+                    return (
+                      <option key={r.tenantId} value={r.tenantId}>
+                        {r.namaMitra} (Tersedia: Rp {avail.toLocaleString("id-ID")})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Nominal Settlement (Rp Integer)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="Contoh: 100000"
+                  value={settlementForm.totalNominal}
+                  onChange={(e) => setSettlementForm({ ...settlementForm, totalNominal: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/50 text-xs text-slate-900 dark:text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-zinc-300 mb-1">
+                  Catatan Settlement
+                </label>
+                <input
+                  type="text"
+                  placeholder="Periode / referensi simulasi"
+                  value={settlementForm.catatan}
+                  onChange={(e) => setSettlementForm({ ...settlementForm, catatan: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/50 text-xs text-slate-900 dark:text-white outline-none"
+                />
+              </div>
+              <div>
+                <button
+                  type="submit"
+                  disabled={settlementSubmitting}
+                  className="w-full px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-colors"
+                >
+                  {settlementSubmitting ? "Mengajukan..." : "Ajukan Settlement"}
+                </button>
+              </div>
+            </form>
+
+            <div className="overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-zinc-800/50 text-slate-600 dark:text-zinc-300 font-bold uppercase tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3">No. Batch</th>
+                    <th className="px-4 py-3">Mitra</th>
+                    <th className="px-4 py-3 text-right">Nominal Gross</th>
+                    <th className="px-4 py-3 text-right">Diterima</th>
+                    <th className="px-4 py-3">Rekening Tujuan</th>
+                    <th className="px-4 py-3 text-center">Status</th>
+                    <th className="px-4 py-3 text-right">Aksi Superadmin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                  {payouts.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-6 text-center text-slate-500">
+                        Belum ada pengajuan settlement mitra.
+                      </td>
+                    </tr>
+                  ) : (
+                    payouts.map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30">
+                        <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white">
+                          {p.nomorBatch}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {p.tenant?.namaMitra || p.tenantId}
+                          </div>
+                          {p.catatan && <div className="text-[11px] text-slate-500">{p.catatan}</div>}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">
+                          Rp {Math.round(Number(p.totalNominal || 0)).toLocaleString("id-ID")}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                          Rp {Math.round(Number(p.nominalDiterima || 0)).toLocaleString("id-ID")}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 dark:text-zinc-300">
+                          {p.bankTujuan} • <span className="font-mono">{p.rekeningTujuan}</span>
+                          <div className="text-[11px] text-slate-400">a.n {p.namaPenerima}</div>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                              p.status === "berhasil"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                : p.status === "ditolak"
+                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {p.status === "proses" ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={processingPayoutId === p.id}
+                                onClick={() => handleProcessPayout(p.id, "approve_disburse")}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold disabled:opacity-50"
+                              >
+                                {processingPayoutId === p.id ? "..." : "Setujui & Cairkan (Simulasi)"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={processingPayoutId === p.id}
+                                onClick={() => handleProcessPayout(p.id, "reject")}
+                                className="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold disabled:opacity-50"
+                              >
+                                Tolak
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              {p.buktiTransfer || "-"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 

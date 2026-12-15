@@ -38,6 +38,7 @@
  */
 import crypto from "crypto";
 import { getTenantAppUrl } from "@/lib/tenant/url-helper";
+import { configuredAppMode } from "@/lib/demo/config";
 
 // Data channel (label + daftar metode) dipisah ke modul murni agar aman
 // dipakai dari komponen client tanpa ikut menarik `crypto`/prisma ke browser.
@@ -56,6 +57,7 @@ export function apiKey(): string {
 }
 
 export function isDuitkuEnabled(override?: { merchantCode?: string; apiKey?: string } | null): boolean {
+  if (configuredAppMode() === "demo") return false;
   const mc = override?.merchantCode?.trim() || merchantCode();
   const key = override?.apiKey?.trim() || apiKey();
   return Boolean(mc && key);

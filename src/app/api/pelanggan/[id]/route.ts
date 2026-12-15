@@ -13,6 +13,13 @@ import { persistBase64Image } from "@/lib/server/media-storage";
 import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback, matchesTenantScope, requireTenantContext } from "@/lib/tenant";
 import { withTenantRequest } from "@/lib/tenant/authorized-request";
 import { customerAdministrativeFields } from "@/lib/server/customer-projection";
+import {
+  HouseAssignmentError,
+  parseHouseIdInput,
+  syncCustomerOccupancy,
+  validateHouseForTenant,
+  type ValidatedHouseTarget,
+} from "@/lib/server/house-assignment";
 
 type TenantAccessResult =
   | { error: NextResponse; effectiveTenantId?: never }
@@ -213,6 +220,7 @@ export async function PUT(
       paketId,
       status,
       catatan,
+      houseId: rawHouseId,
     } = body;
 
     const session = await getSession(request);
@@ -394,6 +402,11 @@ export async function PUT(
     if (body.indukKolektifId !== undefined) data.indukKolektifId = body.indukKolektifId ? parseInt(body.indukKolektifId) : null;
     if (body.namaGrupKolektif !== undefined) data.namaGrupKolektif = body.namaGrupKolektif || null;
 
+    const parsedHouseId = parseHouseIdInput(rawHouseId);
+    if (parsedHouseId === null) {
+      data.houseId = null;
+    }
+
     // Penentuan Zona Area Pickup oleh Admin Pusat (dengan auto-resolusi server-side dari Rute)
     let resolvedZonaId = body.zonaId ? parseInt(body.zonaId) : null;
     if (!resolvedZonaId && body.ruteId) {
@@ -462,18 +475,49 @@ export async function PUT(
       select: { status: true },
     });
 
-    const pelanggan = await prisma.pelanggan.update({
-      where: { id },
-      data,
-      include: {
-        wilayah: { include: { zona: true } },
-        kelurahan: true,
-        paket: true,
-        jadwal: {
-          where: { aktif: true },
-          include: { rute: { include: { kendaraan: true, petugas: { omit: { trackingToken: true } } } } },
+    const runAtomicUpdate = async <T>(work: (dbTx: typeof prisma) => Promise<T>): Promise<T> =>
+      typeof prisma.$transaction === "function"
+        ? prisma.$transaction((tx) => work(tx as unknown as typeof prisma))
+        : work(prisma);
+
+    const pelanggan = await runAtomicUpdate(async (tx) => {
+      let nextHouseTarget: ValidatedHouseTarget | null | undefined =
+        parsedHouseId === null ? null : undefined;
+      if (typeof parsedHouseId === "number") {
+        const validated = await validateHouseForTenant(tx, {
+          tenantId: recordTenantId,
+          houseId: parsedHouseId,
+          excludeCustomerId: id,
+        });
+        data.houseId = validated.id;
+        nextHouseTarget = validated;
+      }
+
+      const updated = await tx.pelanggan.update({
+        where: { id },
+        data,
+        include: {
+          wilayah: { include: { zona: true } },
+          kelurahan: true,
+          paket: true,
+          house: { select: { id: true, estateId: true, kode: true } },
+          jadwal: {
+            where: { aktif: true },
+            include: { rute: { include: { kendaraan: true, petugas: { omit: { trackingToken: true } } } } },
+          },
         },
-      },
+      });
+
+      if (nextHouseTarget !== undefined && nextHouseTarget?.id !== targetPelanggan.houseId) {
+        await syncCustomerOccupancy(tx, {
+          tenantId: recordTenantId,
+          customerId: updated.id,
+          nextHouseId: nextHouseTarget ? nextHouseTarget.id : null,
+          estateId: nextHouseTarget ? nextHouseTarget.estateId : null,
+        });
+      }
+
+      return updated;
     });
 
     // Jika status diubah menjadi aktif (approval oleh admin pusat)
@@ -602,6 +646,9 @@ export async function PUT(
     fotoRumah: normalizedFotoRumah,
   });
   } catch (err: any) {
+    if (err instanceof HouseAssignmentError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     if (err?.code === "P2002" || (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) {
       return NextResponse.json(
         { error: "Nomor WhatsApp atau Kode Pelanggan ini sudah terdaftar pada pelanggan lain." },

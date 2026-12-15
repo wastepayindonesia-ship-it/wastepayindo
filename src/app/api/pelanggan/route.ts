@@ -9,6 +9,13 @@ import { tetapkanJadwalDanPetugasPelanggan } from "@/lib/penugasan-jadwal";
 import { checkSchemaReadiness } from "@/lib/db-patch";
 import { requireTenantContext } from "@/lib/tenant";
 import { customerAdministrativeFields } from "@/lib/server/customer-projection";
+import {
+  HouseAssignmentError,
+  parseHouseIdInput,
+  syncCustomerOccupancy,
+  validateHouseForTenant,
+  type ValidatedHouseTarget,
+} from "@/lib/server/house-assignment";
 import { withTenantRequest } from "@/lib/tenant/authorized-request";
 import { persistBase64Image } from "@/lib/server/media-storage";
 import { resolvePelangganAttribution } from "@/lib/commission";
@@ -194,6 +201,7 @@ export async function GET(request: Request) {
         },
         kelurahan: { select: { id: true, nama: true, kode: true, kecamatan: true, kota: true } },
         paket: { select: { id: true, kode: true, nama: true, harga: true, deskripsi: true } },
+        house: { select: { id: true, estateId: true, kode: true } },
         // Parent may belong to another estate in legacy data: omit it for
         // restricted users rather than disclose PII without ownership proof.
         indukKolektif: context.estateScope === "single_estate" ? false : {
@@ -318,6 +326,7 @@ export async function POST(request: Request) {
       skemaBayar,
       indukKolektifId,
       namaGrupKolektif,
+      houseId: rawHouseId,
     } = body;
 
     if (!nama || !noTelepon || !alamat || !kelurahanId) {
@@ -330,6 +339,8 @@ export async function POST(request: Request) {
     if (body.tenantId !== undefined && body.tenantId !== effectiveTenantId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
+
+    const parsedHouseId = parseHouseIdInput(rawHouseId);
 
     // Resolusi wilayah & zona area pickup (terisolasi per tenant)
     let finalWilayahId = wilayahId ? parseInt(wilayahId) : null;
@@ -368,47 +379,77 @@ export async function POST(request: Request) {
       tenantId: effectiveTenantId,
     });
 
+    const runAtomic = async <T>(work: (dbTx: typeof prisma) => Promise<T>): Promise<T> =>
+      typeof prisma.$transaction === "function"
+        ? prisma.$transaction((tx) => work(tx as unknown as typeof prisma))
+        : work(prisma);
+
     let pelanggan;
     try {
-      pelanggan = await prisma.pelanggan.create({
-        data: {
-          tenantId: effectiveTenantId,
-          nama,
-          noTelepon,
-          kodePelanggan,
-          sumberAkuisisi: attribution.sumberAkuisisi,
-          komisiRate: attribution.komisiRate,
-          kategori: kategori || "level_1",
-          alamat,
-          rtRw,
-          fotoRumah: savedFotoRumah || null,
-          patokanLokasi,
-          latitude: latitude ? parseFloat(latitude) : null,
-          longitude: longitude ? parseFloat(longitude) : null,
-          koordinatSumber: koordinatSumber || null,
-          koordinatAkurasi: koordinatAkurasi ? parseFloat(koordinatAkurasi) : null,
-          penanggungjawab,
-          referal,
-          customTarif: customTarif ? parseFloat(customTarif) : null,
-          kelurahanId: parseInt(kelurahanId),
-          wilayahId: finalWilayahId,
-          paketId: paketId ? parseInt(paketId) : null,
-          status: status || "aktif",
-          catatan: catatan || null,
-          skemaBayar: skemaBayar || "mandiri",
-          indukKolektifId: indukKolektifId ? parseInt(indukKolektifId) : null,
-          namaGrupKolektif: namaGrupKolektif || null,
-        },
-        include: {
-          kelurahan: true,
-          paket: true,
-          indukKolektif: true,
-          wilayah: {
-            include: { zona: true },
+      pelanggan = await runAtomic(async (tx) => {
+        let validatedHouse: ValidatedHouseTarget | null = null;
+        if (typeof parsedHouseId === "number") {
+          validatedHouse = await validateHouseForTenant(tx, {
+            tenantId: effectiveTenantId,
+            houseId: parsedHouseId,
+          });
+        }
+
+        const created = await tx.pelanggan.create({
+          data: {
+            tenantId: effectiveTenantId,
+            nama,
+            noTelepon,
+            kodePelanggan,
+            sumberAkuisisi: attribution.sumberAkuisisi,
+            komisiRate: attribution.komisiRate,
+            kategori: kategori || "level_1",
+            alamat,
+            rtRw,
+            fotoRumah: savedFotoRumah || null,
+            patokanLokasi,
+            latitude: latitude ? parseFloat(latitude) : null,
+            longitude: longitude ? parseFloat(longitude) : null,
+            koordinatSumber: koordinatSumber || null,
+            koordinatAkurasi: koordinatAkurasi ? parseFloat(koordinatAkurasi) : null,
+            penanggungjawab,
+            referal,
+            customTarif: customTarif ? parseFloat(customTarif) : null,
+            kelurahanId: parseInt(kelurahanId),
+            wilayahId: finalWilayahId,
+            houseId: validatedHouse?.id ?? null,
+            paketId: paketId ? parseInt(paketId) : null,
+            status: status || "aktif",
+            catatan: catatan || null,
+            skemaBayar: skemaBayar || "mandiri",
+            indukKolektifId: indukKolektifId ? parseInt(indukKolektifId) : null,
+            namaGrupKolektif: namaGrupKolektif || null,
           },
-        },
+          include: {
+            kelurahan: true,
+            paket: true,
+            indukKolektif: true,
+            wilayah: {
+              include: { zona: true },
+            },
+          },
+        });
+
+        if (validatedHouse) {
+          await syncCustomerOccupancy(tx, {
+            tenantId: effectiveTenantId,
+            customerId: created.id,
+            nextHouseId: validatedHouse.id,
+            estateId: validatedHouse.estateId,
+          });
+        }
+
+        return created;
       });
     } catch (e) {
+      if (e instanceof HouseAssignmentError) {
+        throw e;
+      }
       if (e instanceof Prisma.PrismaClientKnownRequestError && (e as any).code === "P2002") {
         return NextResponse.json(
           { error: "Nomor WhatsApp ini sudah terdaftar. Silakan gunakan nomor lain." },
@@ -482,10 +523,14 @@ export async function POST(request: Request) {
       nama: pelanggan.nama,
       kodePelanggan: pelanggan.kodePelanggan,
       kelurahanId: pelanggan.kelurahanId,
+      houseId: pelanggan.houseId ?? null,
     });
 
     return NextResponse.json(pelanggan, { status: 201 });
   } catch (err: any) {
+    if (err instanceof HouseAssignmentError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     if (err?.code === "P2002" || (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) {
       return NextResponse.json(
         { error: "Nomor WhatsApp atau Kode Pelanggan ini sudah terdaftar pada pelanggan lain." },

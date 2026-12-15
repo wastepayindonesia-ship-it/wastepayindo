@@ -289,3 +289,37 @@ export function createPgPool(
 
   return pool;
 }
+
+/**
+ * Isolated PostgreSQL pool exclusively for Demo Mode when WASTEPAY_DEMO_DATABASE_URL
+ * is explicitly configured by the operator. Never reads DATABASE_URL / DIRECT_URL.
+ */
+export function createDemoPgPool(defaultMax = 5): Pool {
+  if (configuredAppMode() !== 'demo') {
+    throw new Error('Demo database pool is only available in demo mode');
+  }
+  const demoUrl = process.env.WASTEPAY_DEMO_DATABASE_URL?.trim();
+  if (!demoUrl) {
+    throw new Error('WASTEPAY_DEMO_DATABASE_URL is not configured');
+  }
+  const liveCandidates = [
+    process.env.DATABASE_URL?.trim(),
+    process.env.DIRECT_URL?.trim(),
+    process.env.DATABASE_RUNTIME_URL?.trim(),
+  ].filter(Boolean);
+  if (liveCandidates.includes(demoUrl)) {
+    throw new Error('WASTEPAY_DEMO_DATABASE_URL must never match a live database URL');
+  }
+  const isLocal = demoUrl.includes('localhost') || demoUrl.includes('127.0.0.1');
+  const pool = new Pool({
+    connectionString: demoUrl,
+    max: process.env.VERCEL === '1' ? 1 : defaultMax,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000,
+    ssl: isLocal ? undefined : { rejectUnauthorized: true },
+  });
+  pool.on('error', (err) => {
+    console.error('[pg.Pool demo] Idle client error:', err.message);
+  });
+  return pool;
+}

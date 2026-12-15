@@ -2,6 +2,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import { TenantIsolationError } from "./isolation";
 import { isReadOnlyDatabasePolicy } from '../db/policy';
+import { configuredAppMode } from '@/lib/demo/config';
 
 /**
  * Utilitas PostgreSQL Row-Level Security (RLS) untuk Prisma 7 & Connection Pooler (PgBouncer/Supavisor).
@@ -59,7 +60,8 @@ export async function withAuthorizedTenant<T>(
   client: PrismaClient = defaultPrisma
 ): Promise<T> {
   const tenantId = requireTenantId(ctx.tenantId);
-  const readOnlyPolicy = isReadOnlyDatabasePolicy();
+  const isSyntheticDemo = configuredAppMode() === 'demo' && !process.env.WASTEPAY_DEMO_DATABASE_URL?.trim();
+  const readOnlyPolicy = isSyntheticDemo ? false : isReadOnlyDatabasePolicy();
   const readerRoles: Record<string, Prisma.Sql> = {
     pelanggan: Prisma.sql`SET LOCAL ROLE wastepay_customer_read`,
     operasional: Prisma.sql`SET LOCAL ROLE wastepay_operations_read`,

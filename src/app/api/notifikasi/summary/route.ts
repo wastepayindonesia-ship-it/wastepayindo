@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { configuredAppMode } from "@/lib/demo/config";
 import { formatRupiah } from "@/lib/utils";
 import {
   getTenantFromRequest,
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
   const tenantCtx = await getTenantFromRequest(request);
 
   // Isolasi Notifikasi untuk Superadmin di Domain Core SaaS (WastePay Control Tower)
-  if (tenantCtx.isCore && user.role === "superadmin") {
+  if ((tenantCtx.isCore || configuredAppMode() === "demo") && user.role === "superadmin") {
     try {
       const pendingMitraCount = await prisma.mitraRegistration.count({
         where: { status: "menunggu_review" },

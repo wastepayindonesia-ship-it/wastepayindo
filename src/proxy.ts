@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { verifySessionToken } from "@/lib/auth";
 import { COOKIE_NAME } from "@/lib/secret";
 import { auditRequestDisposition, isRestrictedAuditDeployment, isApprovedReadOnlyDeployment, readOnlyRequestAllowed } from '@/lib/deployment-access';
-import { configuredAppMode, demoRequestUrl, demoRouteAllowed, isDemoPath } from '@/lib/demo/config';
+import { configuredAppMode, demoCanonicalOrigin, demoExternalEffectBlocked, demoOrigin, demoRequestUrl, isDemoPath } from '@/lib/demo/config';
 import { loadDemoKeys } from '@/lib/demo/security';
 import { extractOrigin, isSameOriginRequest } from "@/lib/csrf";
 import { ROLE_HIERARCHY, type Role } from "@/lib/rbac";
@@ -25,6 +25,8 @@ import {
 
 // Page access by minimum role level
 const PAGE_ROLES: Record<string, number> = {
+  "/platform": 100,
+  "/mitra-dashboard": 50,
   "/dashboard": 20, // kasir+
   "/ai-command": 20, // kasir+ & admin: AI Command Hub & Approval Queue
   "/registrasi": 50, // admin+
@@ -113,6 +115,9 @@ const API_ROLE_MAP: Record<string, number> = {
   "GET:/api/core/control-tower": 100,
   "POST:/api/core/control-tower": 100,
   "GET:/api/core/subscriptions/reports": 100,
+  "GET:/api/core/payouts": 50,
+  "POST:/api/core/payouts": 50,
+  "PATCH:/api/core/payouts": 100,
   "GET:/api/core/billing": 100,
   "POST:/api/core/billing": 100,
   "GET:/api/core/crm": 100,
@@ -441,53 +446,61 @@ function getRoleLevel(role: string): number {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const mode = configuredAppMode();
-  if (mode === 'demo') {
-    const url = demoRequestUrl(request.url, request.headers.get('host'));
-    let response: NextResponse;
-    if (!demoRouteAllowed(url, request.method)) {
-      response = NextResponse.json({ error: 'Rute demo tidak tersedia.' }, { status: pathname.startsWith('/api/') && !isDemoPath(pathname) ? 503 : 404 });
-    } else if (!loadDemoKeys()) {
-      response = NextResponse.json({ error: 'Demo belum dikonfigurasi.' }, { status: 503 });
-    } else if (pathname === '/') {
-      response = NextResponse.redirect(new URL('/login', url));
-    } else {
-      response = NextResponse.next();
-    }
-    response.headers.set('Cache-Control', 'private, no-store');
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    return response;
-  }
+  const isDemo = mode === 'demo';
   if (isDemoPath(pathname)) return new NextResponse(null, { status: 404 });
-  // A legacy audit-only deployment is not an implicit live deployment. Do not
-  // allow the application's shell/readonly exceptions to grant it live access.
-  const legacyAudit = process.env.WASTEPAY_BUILD_PROFILE !== 'demo' && process.env.WASTEPAY_APP_MODE === undefined && process.env.WASTEPAY_DEMO_ENABLED === undefined &&
-    (process.env.WASTEPAY_DEPLOYMENT_MODE === 'audit' || (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment())) &&
-    process.env.WASTEPAY_DEPLOYMENT_MODE !== 'application-shell';
-  if (mode !== 'live' && !legacyAudit) {
-    return NextResponse.json({ error: 'Mode aplikasi belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
-  }
-  // Run before host resolution, authentication, cron exemptions or public API
-  // handling: even read endpoints can write or contact a customer/provider.
-  if (isRestrictedAuditDeployment()) {
-    const disposition = auditRequestDisposition(pathname, request.method);
-    const response = disposition === 'allow' ? NextResponse.next()
-      : disposition === 'redirect' ? NextResponse.redirect(new URL(process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-shell' ? '/login' : '/preview-audit', request.url))
-      : NextResponse.json({ error: 'Restricted audit deployment: data access and mutations are disabled' }, { status: 503 });
-    response.headers.set('Cache-Control', 'private, no-store');
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-    return response;
-  }
 
-  if (isApprovedReadOnlyDeployment() && !readOnlyRequestAllowed(pathname, request.method)) {
-    const response = pathname.startsWith('/api/') || request.method !== 'GET'
-      ? NextResponse.json({ error: 'Kapabilitas belum diaktifkan dalam mode baca saja.' }, { status: 403 })
-      : NextResponse.redirect(new URL('/login', request.url));
-    response.headers.set('Cache-Control', 'private, no-store');
-    return response;
-  }
+  if (isDemo) {
+    const url = demoRequestUrl(request.url, request.headers.get('host'));
+    if (!demoOrigin(process.env, url)) {
+      return NextResponse.json(
+        { error: 'Misdirected Request', message: 'Host demo tidak valid.' },
+        { status: 421, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
+      );
+    }
+    if (!loadDemoKeys()) {
+      return NextResponse.json(
+        { error: 'Demo belum dikonfigurasi.' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
+      );
+    }
+    if (demoExternalEffectBlocked(pathname, request.method)) {
+      return NextResponse.json(
+        { error: 'Efek eksternal dan webhook dinonaktifkan dalam mode demo.' },
+        { status: 503, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } }
+      );
+    }
+  } else {
+    // A legacy audit-only deployment is not an implicit live deployment. Do not
+    // allow the application's shell/readonly exceptions to grant it live access.
+    const legacyAudit = process.env.WASTEPAY_BUILD_PROFILE !== 'demo' && process.env.WASTEPAY_APP_MODE === undefined && process.env.WASTEPAY_DEMO_ENABLED === undefined &&
+      (process.env.WASTEPAY_DEPLOYMENT_MODE === 'audit' || (process.env.VERCEL_ENV === 'preview' && !isApprovedReadOnlyDeployment())) &&
+      process.env.WASTEPAY_DEPLOYMENT_MODE !== 'application-shell';
+    if (mode !== 'live' && !legacyAudit) {
+      return NextResponse.json({ error: 'Mode aplikasi belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+    }
+    // Run before host resolution, authentication, cron exemptions or public API
+    // handling: even read endpoints can write or contact a customer/provider.
+    if (isRestrictedAuditDeployment()) {
+      const disposition = auditRequestDisposition(pathname, request.method);
+      const response = disposition === 'allow' ? NextResponse.next()
+        : disposition === 'redirect' ? NextResponse.redirect(new URL(process.env.WASTEPAY_DEPLOYMENT_MODE === 'application-shell' ? '/login' : '/preview-audit', request.url))
+        : NextResponse.json({ error: 'Restricted audit deployment: data access and mutations are disabled' }, { status: 503 });
+      response.headers.set('Cache-Control', 'private, no-store');
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      return response;
+    }
 
-  if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET?.trim()) {
-    return NextResponse.json({ error: 'Autentikasi aplikasi live belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+    if (isApprovedReadOnlyDeployment() && !readOnlyRequestAllowed(pathname, request.method)) {
+      const response = pathname.startsWith('/api/') || request.method !== 'GET'
+        ? NextResponse.json({ error: 'Kapabilitas belum diaktifkan dalam mode baca saja.' }, { status: 403 })
+        : NextResponse.redirect(new URL('/login', request.url));
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
+    }
+
+    if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET?.trim()) {
+      return NextResponse.json({ error: 'Autentikasi aplikasi live belum dikonfigurasi.' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } });
+    }
   }
 
   // 1. Validasi Keamanan Host & Resolusi Tenant Context (Tolak domain liar & spoofing)
@@ -583,7 +596,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       icons: [{ src: "/images/o2w-logo.svg", sizes: "192x192", type: "image/svg+xml" }],
     });
   }
-  if (tenantCtx.isCore && isTenantOnlyPublicPath(lowerPath)) {
+  if (tenantCtx.isCore && !isDemo && isTenantOnlyPublicPath(lowerPath)) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
@@ -636,7 +649,12 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     lowerPath.startsWith("/petalapangan/") ||
     lowerPath.startsWith("/live")
   ) {
-    return NextResponse.next({ request: { headers: reqHeaders } });
+    const publicRes = NextResponse.next({ request: { headers: reqHeaders } });
+    if (isDemo) {
+      publicRes.headers.set('Cache-Control', 'private, no-store');
+      publicRes.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    }
+    return publicRes;
   }
 
   // Rate limit untuk pendaftaran mitra publik (maksimal 3 permintaan / jam per IP)
@@ -662,7 +680,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   if (
     pathname === "/api/health" ||
     pathname.startsWith("/api/cron") ||
-    pathname.startsWith("/api/auth") ||
+    (pathname.startsWith("/api/auth") && pathname !== "/api/auth/demo-reset") ||
     pathname.startsWith("/api/publik") ||
     pathname.startsWith("/api/public") ||
     pathname.startsWith("/api/mobile") ||
@@ -755,6 +773,10 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       const envOrigin = extractOrigin(envAppUrl);
       if (envOrigin) allowedOriginsSet.add(envOrigin);
     }
+    if (isDemo) {
+      const demoCanonical = demoCanonicalOrigin(process.env);
+      if (demoCanonical) allowedOriginsSet.add(demoCanonical);
+    }
 
     const allowedOrigins = Array.from(allowedOriginsSet);
     const ok = isSameOriginRequest(
@@ -795,7 +817,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     request.cookies.get("__Host-session")?.value ||
     request.cookies.get("session")?.value;
   const user = token ? await verifySessionToken(token) : null;
-  if (user?.role === 'superadmin' && !tenantCtx.isCore) {
+  if (user?.role === 'superadmin' && !tenantCtx.isCore && !isDemo) {
     // A tenant hostname is not a support-access grant.
     return pathname.startsWith('/api/')
       ? NextResponse.json({ error: 'Forbidden' }, { status: 403 })
@@ -826,8 +848,15 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       }
     }
 
+    if (pathname === "/api/auth/demo-reset") {
+      if (!isDemo || request.method !== "POST") {
+        return NextResponse.json({ error: "Not Found" }, { status: 404 });
+      }
+      return NextResponse.next({ request: { headers: reqHeaders } });
+    }
+
     // Khusus Superadmin di portal Control Hub WastePay: pisahkan dari endpoint operasional lokal
-    if (tenantCtx.isCore && user.role === "superadmin") {
+    if ((tenantCtx.isCore || isDemo) && user.role === "superadmin") {
       const isAllowedCoreApi =
         pathname.startsWith("/api/auth") ||
         pathname.startsWith("/api/core") ||
@@ -845,16 +874,16 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     }
 
     if (user.role === 'kasir') {
-      const read = request.method === 'GET' && (['/api/tagihan', '/api/pembayaran'].includes(pathname) || /^\/api\/pembayaran\/\d+(?:\/bukti)?$/.test(pathname));
+      const read = request.method === 'GET' && (['/api/tagihan', '/api/pembayaran', '/api/rekonsiliasi'].includes(pathname) || /^\/api\/pembayaran\/\d+(?:\/bukti)?$/.test(pathname));
       const write = request.method === 'POST' && pathname === '/api/pembayaran';
       if (!read && !write) return NextResponse.json({ error: 'Forbidden: cashier capability denied' }, { status: 403 });
     }
     if (user.role === 'petugas') {
       const read = request.method === 'GET' && (
-        ['/api/pengangkutan', '/api/pengangkutan/lapor', '/api/pelanggan', '/api/peta', '/api/peta/foto-rumah', '/api/petugas/me', '/api/absensi', '/api/klaim'].includes(pathname) ||
+        ['/api/pengangkutan', '/api/pengangkutan/lapor', '/api/pelanggan', '/api/peta', '/api/peta/foto-rumah', '/api/petugas/me', '/api/absensi', '/api/klaim', '/api/m/komplain-armada', '/api/m/report-armada', '/api/m/pickup/tugas'].includes(pathname) ||
         /^\/api\/pelanggan\/\d+(?:\/foto)?$/.test(pathname)
       );
-      const write = (request.method === 'POST' && ['/api/pengangkutan/lapor', '/api/absensi', '/api/klaim'].includes(pathname)) ||
+      const write = (request.method === 'POST' && ['/api/pengangkutan/lapor', '/api/absensi', '/api/klaim', '/api/m/komplain-armada', '/api/m/pickup/selesai'].includes(pathname)) ||
         (request.method === 'PUT' && /^\/api\/pengangkutan\/\d+$/.test(pathname));
       if (!read && !write) return NextResponse.json({ error: 'Forbidden: driver assignment capability denied' }, { status: 403 });
     }
@@ -863,7 +892,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     // numeric rank that accidentally unlocks cashier/driver/admin APIs.
     if (user.role === 'operasional' || user.role === 'pelanggan') {
       const endpoint = user.role === 'operasional' ? '/api/operasional/tugas' : '/api/portal/tagihan';
-      return request.method === 'GET' && pathname === endpoint
+      return (request.method === 'GET' || request.method === 'POST') && pathname === endpoint
         ? NextResponse.next()
         : NextResponse.json({ error: 'Forbidden: principal capability denied' }, { status: 403 });
     }
@@ -894,9 +923,13 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       return NextResponse.redirect(new URL("/pengaduan", request.url));
     }
 
-    const isAdminPage = Object.keys(PAGE_ROLES).some(
-      (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
-    );
+    const isAdminPage =
+      Object.keys(PAGE_ROLES).some(
+        (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+      ) ||
+      ["/operasional", "/kasir", "/driver", "/portal"].some(
+        (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+      );
 
     if (isAdminPage) {
       return NextResponse.redirect(new URL("/login", request.url));
@@ -929,21 +962,37 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     }
   }
 
+  const finalizeDemo = (res: NextResponse) => {
+    if (isDemo) {
+      res.headers.set('Cache-Control', 'private, no-store');
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    }
+    return res;
+  };
+
   if (pageUser.role === 'kasir') {
-    return pathname === '/kasir' ? NextResponse.next() : NextResponse.redirect(new URL('/kasir', request.url));
+    return finalizeDemo(pathname === '/kasir' ? NextResponse.next() : NextResponse.redirect(new URL('/kasir', request.url)));
   }
   if (pageUser.role === 'petugas') {
-    return pathname === '/driver' ? NextResponse.next() : NextResponse.redirect(new URL('/driver', request.url));
+    return finalizeDemo(pathname === '/driver' ? NextResponse.next() : NextResponse.redirect(new URL('/driver', request.url)));
   }
   if (pageUser.role === 'operasional' || pageUser.role === 'pelanggan') {
     const workspace = pageUser.role === 'operasional' ? '/operasional' : '/portal';
-    return pathname === workspace
-      ? NextResponse.next()
-      : NextResponse.redirect(new URL(workspace, request.url));
+    return finalizeDemo(
+      pathname === workspace
+        ? NextResponse.next()
+        : NextResponse.redirect(new URL(workspace, request.url))
+    );
   }
-  if (pathname === '/operasional' || pathname === '/portal' || pathname === '/driver' || pathname === '/kasir') return new NextResponse('Forbidden', { status: 403 });
+  if (pathname === '/operasional' || pathname === '/portal' || pathname === '/driver' || pathname === '/kasir') return finalizeDemo(new NextResponse('Forbidden', { status: 403 }));
 
-  const isSuperadminControlMode = tenantCtx.isCore && pageUser.role === "superadmin";
+  const isSuperadminControlMode = (tenantCtx.isCore || isDemo) && pageUser.role === "superadmin";
+  if (isSuperadminControlMode && (pathname === '/mitra-dashboard' || pathname.startsWith('/mitra-dashboard/'))) {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
+  if (!isSuperadminControlMode && (pathname === '/platform' || pathname.startsWith('/platform/'))) {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
 
   // Khusus Mode Control Tower WastePay (Superadmin di host utama):
   // Hanya izinkan halaman kontrol & AI Hub, bukan data operasional mikro satu mitra.
@@ -951,6 +1000,8 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     const isAllowedCorePage =
       pathname === "/" ||
       pathname === "/login" ||
+      pathname === "/platform" ||
+      pathname.startsWith("/platform/") ||
       pathname === "/mitra" ||
       pathname.startsWith("/mitra/") ||
       pathname === "/dashboard" ||
@@ -984,7 +1035,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       pathname.startsWith("/profil");
 
     if (!isAllowedCorePage) {
-      const url = new URL("/dashboard", request.url);
+      const url = new URL(isDemo ? "/platform" : "/dashboard", request.url);
       url.searchParams.set("notice", "tenant_scope_only");
       return NextResponse.redirect(url);
     }
@@ -1015,7 +1066,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
       pathname.startsWith("/notifikasi-saas/");
 
     if (isCoreOnlyPage) {
-      const url = new URL("/dashboard", request.url);
+      const url = new URL(isDemo ? "/mitra-dashboard" : "/dashboard", request.url);
       url.searchParams.set("notice", "core_scope_only");
       return NextResponse.redirect(url);
     }
@@ -1059,7 +1110,12 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     }
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  if (isDemo) {
+    res.headers.set('Cache-Control', 'private, no-store');
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+  return res;
 }
 
 export const config = {

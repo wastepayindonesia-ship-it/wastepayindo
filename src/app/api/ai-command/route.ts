@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getPengaturanString, setPengaturan } from "@/lib/pengaturan";
 import { getSession } from "@/lib/auth";
+import { configuredAppMode } from "@/lib/demo/config";
 import { getBrandConfig } from "@/lib/brand";
 import { getSiteUrl } from "@/lib/seo";
 import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback, buildTenantFilter, withTenantWhere } from "@/lib/tenant";
@@ -226,7 +227,7 @@ function getTenantArchive(tenantKey: string): ReportArchiveItem[] {
 async function resolveAiScope(req: NextRequest, session: any) {
   const rawHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
   const tenantCtx = await resolveTenantWithDbFallback(rawHost);
-  if (tenantCtx.isCore && session?.role === "superadmin") {
+  if ((tenantCtx.isCore || configuredAppMode() === "demo") && session?.role === "superadmin") {
     return { isCore: true, tenantId: "tenant-core-o2w", isPilot: false, tenantFilter: {} };
   }
   let effectiveTenantId = tenantCtx.tenant.id;

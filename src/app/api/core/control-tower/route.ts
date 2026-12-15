@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const corsHeaders = buildCorsHeaders(request);
 
   try {
-    const session = await getSession();
+    const session = await getSession(request);
     if (!session || session.role !== "superadmin") {
       return NextResponse.json(
         { error: "Akses ditolak: Hanya Superadmin yang berwenang mengakses data Control Tower." },

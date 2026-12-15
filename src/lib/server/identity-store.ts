@@ -1,6 +1,8 @@
 import "@/lib/server-only-guard";
 import { isTenantMemberRole } from '@/lib/rbac';
 import { getIdentityPrisma } from "@/lib/db/clients";
+import { isDemoMode } from "@/lib/demo/config";
+import { findDemoIdentityById } from "@/lib/demo/security";
 
 /**
  * Identity store — akses identitas SEBELUM tenant context tersedia (B8/D1).
@@ -137,6 +139,21 @@ export async function findLoginIdentities(
 export async function findSessionIdentity(userId: number): Promise<SessionIdentity | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
 
+  if (isDemoMode()) {
+    const demoUser = findDemoIdentityById(userId);
+    if (!demoUser || !demoUser.aktif) return null;
+    return {
+      id: demoUser.id,
+      email: demoUser.email,
+      nama: demoUser.nama,
+      role: demoUser.role,
+      tenantId: demoUser.tenantId,
+      aktif: demoUser.aktif,
+      tokenVersion: demoUser.tokenVersion,
+      customerId: demoUser.customerId,
+    };
+  }
+
   const user = await getIdentityPrisma().user.findUnique({
     where: { id: userId },
     select: IDENTITY_SELECT,
@@ -162,6 +179,21 @@ export async function findMembership(
 ): Promise<TenantMembershipIdentity | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   if (!tenantId || !tenantId.trim()) return null;
+
+  if (isDemoMode()) {
+    const demoUser = findDemoIdentityById(userId);
+    if (!demoUser || !demoUser.aktif || demoUser.tenantId !== tenantId || !isTenantMemberRole(demoUser.role)) {
+      return null;
+    }
+    return {
+      id: demoUser.id,
+      userId: demoUser.id,
+      tenantId: demoUser.tenantId,
+      role: demoUser.role,
+      aktif: true,
+      estateId: demoUser.estateId ?? null,
+    };
+  }
 
   const row = await getIdentityPrisma().tenantMembership.findUnique({
     where: { userId_tenantId: { userId, tenantId } },

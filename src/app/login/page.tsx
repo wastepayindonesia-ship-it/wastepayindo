@@ -7,6 +7,7 @@ import { Truck, LogIn, Smartphone, ShieldCheck, Loader2, Database, Sparkles, Arr
 import { NativeGuardedLink } from "@/components/mobile/LandingApkBanner";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getBrandConfig } from "@/lib/brand";
+import { DEMO_SESSION_HOURS } from "@/lib/demo/config";
 import { resolveTenantByHost } from "@/lib/tenant/config";
 import { isCoreHostname } from "@/lib/tenant/url-helper";
 
@@ -16,7 +17,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const activationLocked = process.env.NEXT_PUBLIC_APPLICATION_LOCKED === 'true';
+  const isDemo = process.env.NEXT_PUBLIC_WASTEPAY_APP_MODE === "demo";
+  const activationLocked = !isDemo && process.env.NEXT_PUBLIC_APPLICATION_LOCKED === 'true';
   const [isCore, setIsCore] = useState(false);
   const defaultBrand = getBrandConfig();
   const [brandName, setBrandName] = useState(defaultBrand.name);
@@ -98,7 +100,7 @@ export default function LoginPage() {
         if (isCore) {
           defaultTarget = "/tenants";
         }
-        if (process.env.NEXT_PUBLIC_APPLICATION_READONLY === 'true') {
+        if (isDemo || process.env.NEXT_PUBLIC_APPLICATION_READONLY === 'true') {
           defaultTarget = data.user?.role === 'superadmin' ? '/platform' : '/mitra-dashboard';
         }
         const principalTarget = data.user?.role === 'operasional' ? '/operasional' : data.user?.role === 'pelanggan' ? '/portal' : data.user?.role === 'kasir' ? '/kasir' : null;
@@ -145,6 +147,14 @@ export default function LoginPage() {
               ? "SaaS Management & Multi-Tenant Control Tower"
               : "Sistem Informasi Pengelolaan & Retribusi"}
           </p>
+          {isDemo && (
+            <span
+              role="note"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-800 dark:text-amber-300"
+            >
+              DEMO — DATA SIMULASI
+            </span>
+          )}
         </div>
 
         <div className="mb-4">
@@ -162,7 +172,11 @@ export default function LoginPage() {
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-slate-700 dark:text-zinc-300 mb-2">
-                {isCore ? "Email Login Super Admin" : "Alamat Email atau No. HP"}
+                {isDemo
+                  ? "Nama pengguna atau email demo"
+                  : isCore
+                  ? "Email Login Super Admin"
+                  : "Alamat Email atau No. HP"}
               </label>
               <input
                 id="email"
@@ -178,7 +192,11 @@ export default function LoginPage() {
                     : "focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
                 }`}
                 placeholder={
-                  isCore ? "Email super admin" : "Email petugas atau 0812xxxx"
+                  isDemo
+                    ? "demo.admin atau email demo"
+                    : isCore
+                    ? "Email super admin"
+                    : "Email petugas atau 0812xxxx"
                 }
               />
             </div>
@@ -214,18 +232,28 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs sm:text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <span className="text-slate-500 dark:text-zinc-400">
-                Sesi login tersimpan otomatis 7 hari
+                {isDemo ? (
+                  <>Sesi demo berlaku {DEMO_SESSION_HOURS} jam</>
+                ) : (
+                  "Sesi login tersimpan otomatis 7 hari"
+                )}
               </span>
-              <a
-                href={`https://wa.me/${brandWhatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617"}?text=${encodeURIComponent(`Halo Admin ${brandName}, saya butuh bantuan reset kata sandi akun.`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
-              >
-                Lupa Kata Sandi?
-              </a>
+              {isDemo ? (
+                <span className="text-slate-500 dark:text-zinc-400">
+                  Pemulihan kata sandi tidak tersedia di demo.
+                </span>
+              ) : (
+                <a
+                  href={`https://wa.me/${brandWhatsapp.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617"}?text=${encodeURIComponent(`Halo Admin ${brandName}, saya butuh bantuan reset kata sandi akun.`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                  Lupa Kata Sandi?
+                </a>
+              )}
             </div>
 
             {error && (

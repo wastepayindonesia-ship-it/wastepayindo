@@ -13,6 +13,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { configuredAppMode } from "./demo/config";
 import {
   formatRupiahSkylite,
   formatTanggalIndo,
@@ -33,6 +34,9 @@ const WA_API_URL = process.env.WA_API_URL?.trim() || "https://api.fonnte.com/sen
  * Memeriksa apakah nomor benar-benar aktif dan terdaftar di server WhatsApp.
  */
 export async function validateWaNumber(phone: string): Promise<{ checked: boolean; active: boolean; statusText: string }> {
+  if (configuredAppMode() === "demo") {
+    return { checked: true, active: true, statusText: "Simulasi Demo: validasi WhatsApp eksternal dinonaktifkan" };
+  }
   const apiKey = getWaApiKey();
   if (!apiKey) return { checked: false, active: true, statusText: "API key tidak tersedia" };
 
@@ -272,6 +276,9 @@ export async function kirimWhatsApp(
   pesan: string,
   options?: { delay?: string | number; apiKey?: string; apiUrl?: string }
 ): Promise<{ ok: boolean; error?: string }> {
+  if (configuredAppMode() === "demo") {
+    return { ok: true };
+  }
   const apiKey = options?.apiKey || getWaApiKey();
   const targetApiUrl = options?.apiUrl || WA_API_URL;
   if (!apiKey || !targetApiUrl) {

@@ -1597,8 +1597,14 @@ export default function PengaturanPage() {
       {/* Keamanan Akun */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
         <h2 className="font-semibold text-slate-900 mb-1">Keamanan Akun</h2>
-        <p className="text-sm text-slate-500 mb-4">Ganti password akun Anda</p>
-        <form onSubmit={handleGantiPassword} className="space-y-3.5 max-w-md">
+        {process.env.NEXT_PUBLIC_WASTEPAY_APP_MODE === "demo" ? (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mt-2">
+            Penggantian kata sandi dinonaktifkan pada mode demo karena kredensial simulasi dikunci di konfigurasi server.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-slate-500 mb-4">Ganti password akun Anda</p>
+            <form onSubmit={handleGantiPassword} className="space-y-3.5 max-w-md">
           <div>
             <label htmlFor="pw-lama" className="block text-sm font-medium text-slate-700 mb-1.5">Password Lama</label>
             <input
@@ -1644,6 +1650,8 @@ export default function PengaturanPage() {
             {pwLoading ? "Menyimpan..." : "Ganti Password"}
           </button>
         </form>
+          </>
+        )}
       </div>
 
       {/* Informasi Sistem */}

@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword, verifyPassword } from "@/lib/auth";
+import { configuredAppMode } from "@/lib/demo/config";
 
 export async function POST(request: Request) {
+  if (configuredAppMode() === "demo") {
+    return NextResponse.json(
+      { error: "Penggantian kata sandi tidak tersedia di mode demo." },
+      { status: 403 }
+    );
+  }
   try {
     const session = await getSession();
     if (!session) {

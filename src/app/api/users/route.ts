@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth";
-import { requireTenantContext } from "@/lib/tenant";
+import { getSession, hashPassword } from "@/lib/auth";
+import { configuredAppMode } from "@/lib/demo/config";
+import { CORE_TENANT, getTenantFromRequest, requireTenantContext } from "@/lib/tenant";
 import {
   UserAdminError,
   createUser,
@@ -49,11 +50,56 @@ function toActor(context: {
   };
 }
 
-export async function GET(request: Request) {
+/**
+ * Resolve user-administration context.
+ * In live mode (and for all tenant roles in demo mode), delegates strictly to
+ * `requireTenantContext(request, "admin")`. In Demo Mode only, the unified demo
+ * host serves both platform and pilot routes; allow verified `demo.superadmin`
+ * bound to `tenant-core-o2w` to administer synthetic platform/demo users without
+ * weakening tenant membership checks anywhere else.
+ */
+async function resolveUserAdminActor(
+  request: Request
+): Promise<
+  | { success: true; actor: AdminActor; userId: number }
+  | { success: false; response: NextResponse }
+> {
+  if (configuredAppMode() === "demo") {
+    const session = await getSession(request);
+    if (session && session.role === "superadmin" && session.tenantId === CORE_TENANT.id) {
+      const tenantCtx = await getTenantFromRequest(request);
+      if (!tenantCtx.isValid) {
+        return {
+          success: false,
+          response: NextResponse.json({ error: "Misdirected Request" }, { status: 421 }),
+        };
+      }
+      return {
+        success: true,
+        userId: session.id,
+        actor: {
+          userId: session.id,
+          role: "superadmin",
+          tenantId: CORE_TENANT.id,
+          isSuperadmin: true,
+        },
+      };
+    }
+  }
+
   const ctxResult = await requireTenantContext(request, "admin");
-  if (!ctxResult.success) return ctxResult.response;
-  const { context } = ctxResult;
-  const actor = toActor(context);
+  if (!ctxResult.success) return { success: false, response: ctxResult.response };
+  return {
+    success: true,
+    userId: ctxResult.context.user.id,
+    actor: toActor(ctxResult.context),
+  };
+}
+
+export async function GET(request: Request) {
+  const resolved = await resolveUserAdminActor(request);
+  if (!resolved.success) return resolved.response;
+  const { actor } = resolved;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -79,10 +125,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
-  if (!ctxResult.success) return ctxResult.response;
-  const { context } = ctxResult;
-  const actor = toActor(context);
+  const resolved = await resolveUserAdminActor(request);
+  if (!resolved.success) return resolved.response;
+  const { actor, userId } = resolved;
 
   try {
     const body = await request.json();
@@ -110,7 +155,7 @@ export async function POST(request: Request) {
         entitas: "User",
         entitasId: created.id,
         dataBaru: JSON.stringify(created),
-        userId: context.user.id,
+        userId,
       },
     });
 
@@ -124,10 +169,9 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
-  if (!ctxResult.success) return ctxResult.response;
-  const { context } = ctxResult;
-  const actor = toActor(context);
+  const resolved = await resolveUserAdminActor(request);
+  if (!resolved.success) return resolved.response;
+  const { actor, userId } = resolved;
 
   try {
     const body = await request.json();
@@ -155,7 +199,7 @@ export async function PUT(request: Request) {
         entitas: "User",
         entitasId: Number(id),
         dataBaru: JSON.stringify({ id: Number(id), role, aktif }),
-        userId: context.user.id,
+        userId,
       },
     });
 
@@ -169,10 +213,9 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const ctxResult = await requireTenantContext(request, "admin");
-  if (!ctxResult.success) return ctxResult.response;
-  const { context } = ctxResult;
-  const actor = toActor(context);
+  const resolved = await resolveUserAdminActor(request);
+  if (!resolved.success) return resolved.response;
+  const { actor, userId } = resolved;
 
   try {
     const body = await request.json();
@@ -187,7 +230,7 @@ export async function DELETE(request: Request) {
         aksi: "delete",
         entitas: "User",
         entitasId: Number(id),
-        userId: context.user.id,
+        userId,
       },
     });
 

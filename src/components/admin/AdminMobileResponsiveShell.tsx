@@ -10,6 +10,7 @@ import NotificationBell from "@/components/NotificationBell";
 import AdminSyncIndicator from "@/components/admin/AdminSyncIndicator";
 import AdminCommandSearch from "@/components/admin/AdminCommandSearch";
 import ThemeToggle from "@/components/ThemeToggle";
+import { DemoModeBadge } from "@/components/admin/DemoModeBadge";
 import { cn } from "@/lib/utils";
 import { Menu, X, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { isCoreHostname } from "@/lib/tenant/url-helper";
@@ -154,6 +155,7 @@ export default function AdminMobileResponsiveShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <DemoModeBadge compact />
             <AdminCommandSearch />
             <ThemeToggle />
             <NotificationBell />
@@ -169,6 +171,7 @@ export default function AdminMobileResponsiveShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <DemoModeBadge />
               {!isCore && <AdminSyncIndicator />}
               <ThemeToggle />
               <NotificationBell />

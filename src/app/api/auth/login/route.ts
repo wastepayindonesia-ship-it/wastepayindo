@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { login } from "@/lib/auth";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import { COOKIE_NAME } from "@/lib/secret";
+import { configuredAppMode, DEMO_SESSION_HOURS } from "@/lib/demo/config";
 import { resolveTenantWithDbFallback } from "@/lib/tenant";
 
 export async function POST(request: Request) {
@@ -54,8 +55,10 @@ export async function POST(request: Request) {
     }
 
     // Jika akun petugas, berikan masa berlaku cookie 90 hari agar tidak mudah terlogout
+    // Pada mode demo, seluruh sesi dibatasi maksimal 2 jam.
+    const isDemo = configuredAppMode() === "demo";
     const isPetugas = result.user.role === "petugas";
-    const cookieMaxAge = isPetugas ? 90 * 24 * 60 * 60 : 7 * 24 * 60 * 60;
+    const cookieMaxAge = isDemo ? DEMO_SESSION_HOURS * 60 * 60 : isPetugas ? 90 * 24 * 60 * 60 : 7 * 24 * 60 * 60;
 
     const response = NextResponse.json({
       user: result.user,

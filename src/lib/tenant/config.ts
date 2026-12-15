@@ -1,5 +1,6 @@
 import { TenantConfig, TenantContext } from "./types";
 import { getBrandConfig } from "@/lib/brand";
+import { configuredAppMode, demoCanonicalOrigin } from "@/lib/demo/config";
 
 /**
  * Fallback objek untuk tenant yang gagal di-resolve (TIDAK pernah memakai PILOT_TENANT sebagai fallback diam-diam).
@@ -381,6 +382,48 @@ export function normalizeHost(rawHost?: string | null): string {
  */
 export function resolveTenantByHost(rawHost?: string | null): TenantContext {
   const host = normalizeHost(rawHost);
+
+  if (configuredAppMode() === "demo") {
+    const demoTenant = getPrimaryOperationalTenant();
+    const canonical = demoCanonicalOrigin(process.env);
+    if (canonical) {
+      const canonicalHost = normalizeHost(new URL(canonical).host);
+      if (host === canonicalHost) {
+        return {
+          tenant: demoTenant,
+          isCore: false,
+          isPilot: true,
+          isValid: true,
+          currentHost: host,
+          baseUrl: canonical,
+        };
+      }
+      return {
+        tenant: UNRESOLVED_TENANT,
+        isCore: false,
+        isPilot: false,
+        isValid: false,
+        rejectionReason: "Host demo tidak cocok dengan origin terverifikasi.",
+        currentHost: host,
+        baseUrl: `https://${host}`,
+      };
+    }
+    if (
+      process.env.NODE_ENV !== "production" &&
+      process.env.WASTEPAY_DEMO_LOCAL_ONLY === "true" &&
+      (!host || ALLOWED_INTERNAL_HOSTS.has(host))
+    ) {
+      const resolvedHost = host || "localhost";
+      return {
+        tenant: demoTenant,
+        isCore: false,
+        isPilot: true,
+        isValid: true,
+        currentHost: resolvedHost,
+        baseUrl: `http://${resolvedHost}:3000`,
+      };
+    }
+  }
 
   // 1. Cek Core Platform exact domains
   const coreEnvHosts = getEnvCoreHosts();
