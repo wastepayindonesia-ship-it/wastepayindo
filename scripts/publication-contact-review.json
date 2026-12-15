@@ -30,7 +30,7 @@
     },
     {
       "path": "src/lib/coverage-shared.ts",
-      "sha256": "49499ed1f2331815b83244395695a458620899f636775ed925c12d314e5783f5",
+      "sha256": "358bf5436406fb69289e70cfe15c8c0bf7fd0993ce11d07b0e3c1431a0d6e4cb",
       "category": "public-business-ui-and-examples"
     },
     {
@@ -105,7 +105,7 @@
     },
     {
       "path": "src/app/(public)/marketplace/[slug]/page.tsx",
-      "sha256": "b5ce418aef20407655717f8a42932cf1739c2551b4fc95a00fb0b9ac8c9e82a8",
+      "sha256": "6e4f0246936331635d901b1e4985bed8e9a1c39c7008735939630939d230e5d0",
       "category": "public-business-ui-and-examples"
     },
     {

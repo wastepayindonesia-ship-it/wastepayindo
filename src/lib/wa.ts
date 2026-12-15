@@ -395,7 +395,7 @@ export async function templateTagihanBaru(t: TagihanWa): Promise<{ judul: string
     ``,
     `_Bisa bayar lewat BCA, Mandiri, BRI, DANA, GoPay, dll. Langsung lunas otomatis!_`,
     ``,
-    `Ada kendala sampah? Lapor di: https://upsheru.com/pengaduan`,
+    `Ada kendala sampah? Lapor di: ${appBaseUrl()}/pengaduan`,
     `Terima kasih! 🙏`,
     `— *${NAMA()}*`,
   ].filter((x): x is string => Boolean(x));
@@ -493,11 +493,11 @@ export async function templatePembayaranDiterima(
       `📄 No. Tagihan : ${t.noInvoice}`,
       `📄 Lihat bukti : ${t.link}`,
       ``,
-      `📢 Pusat pengaduan sampah: https://upsheru.com/pengaduan`,
+      `📢 Pusat pengaduan sampah: ${appBaseUrl()}/pengaduan`,
       `Terima kasih! 🙏`,
       ``,
       `— ${NAMA()}`,
-      `🌐 www.upsheru.com`,
+      `🌐 ${appBaseUrl()}`,
     ].join("\n"),
   };
 }
@@ -514,7 +514,7 @@ export async function templatePembayaranGagal(t: TagihanWa): Promise<{ judul: st
       `Silakan ulangi pembayaran: ${t.link}`,
       ``,
       `— ${NAMA()}`,
-      `🌐 www.upsheru.com`,
+      `🌐 ${appBaseUrl()}`,
 ].join("\n"),
   };
 }
@@ -601,16 +601,16 @@ export async function templatePendaftaranDiterima(nama: string, kode: string): P
       `🆔 Kode Pelanggan: ${kode}`,
       ``,
       `💡 *Informasi Layanan Web ${NAMA()}*:`,
-      `Melalui website kami (www.upsheru.com), nantinya Anda dapat:`,
+      `Melalui website kami (${appBaseUrl()}), nantinya Anda dapat:`,
       `- Mengecek tagihan dan riwayat pembayaran`,
       `- Melakukan pembayaran secara online (Otomatis terverifikasi)`,
       `- Melihat jadwal penjemputan sampah`,
-      `- Menyampaikan laporan / pengaduan sampah: https://upsheru.com/pengaduan`,
+      `- Menyampaikan laporan / pengaduan sampah: ${appBaseUrl()}/pengaduan`,
       ``,
       `Mohon ditunggu, Anda akan dihubungi jika pendaftaran disetujui.`,
       ``,
       `— ${NAMA()}`,
-      `🌐 www.upsheru.com`,
+      `🌐 ${appBaseUrl()}`,
 ].join("\n"),
   };
 }
@@ -632,7 +632,7 @@ export async function templatePendaftaranPelangganOlehPetugas(p: PendaftaranAdmi
   baris.push(
     "",
     `💡 *Informasi Layanan Web ${NAMA()}*:`,
-    `Melalui website kami (www.upsheru.com), nantinya Anda dapat:`,
+    `Melalui website kami (${appBaseUrl()}), nantinya Anda dapat:`,
     `- Mengecek tagihan dan riwayat pembayaran`,
     `- Melakukan pembayaran secara online (Otomatis terverifikasi)`,
     `- Melihat jadwal penjemputan sampah`,
@@ -641,7 +641,7 @@ export async function templatePendaftaranPelangganOlehPetugas(p: PendaftaranAdmi
     `Mohon ditunggu, Anda akan dihubungi jika pendaftaran disetujui.`,
     ``,
     `— *${NAMA()}*`,
-    `🌐 _www.upsheru.com_`
+    `🌐 _${appBaseUrl()}_`
   );
 
   return { judul: `Pendaftaran Diterima — ${NAMA()}`, pesan: baris.join("\n") };

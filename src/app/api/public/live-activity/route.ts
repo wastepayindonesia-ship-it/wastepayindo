@@ -335,7 +335,7 @@ export async function GET(request: Request) {
 
     // Teks Himbauan & Info Berbobot
     const defaultHimbauan =
-      "Pilah sampah organik & anorganik dari rumah demi efektivitas komposting & pakan maggot BSF UPS HERU • Bayar retribusi via QRIS sebelum tgl 10 untuk kelancaran armada • Ajukan pengaduan untuk jemputan susulan 1x24 jam.";
+      "Pilah sampah organik & anorganik dari rumah demi efektivitas komposting & pakan maggot BSF WastePay.id • Bayar retribusi via QRIS sebelum tgl 10 untuk kelancaran armada • Ajukan pengaduan untuk jemputan susulan 1x24 jam.";
 
     const himbauan = {
       id: pengumumanAktif ? String(pengumumanAktif.id) : "default",

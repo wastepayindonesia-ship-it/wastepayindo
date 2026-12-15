@@ -515,11 +515,11 @@ export default function ManajemenMarketplacePage() {
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <img
-                      src={item.imageUrl || "/images/upsheru-product-fallback.svg"}
+                      src={item.imageUrl || "/images/wastepay-indonesia-logo.svg"}
                       alt={item.title}
                       className="w-16 h-16 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-200 dark:border-zinc-700"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                        (e.currentTarget as HTMLImageElement).src = "/images/wastepay-indonesia-logo.svg";
                       }}
                     />
                     <div className="min-w-0 space-y-1">
@@ -783,7 +783,7 @@ export default function ManajemenMarketplacePage() {
                     alt="Preview"
                     className="w-24 h-16 rounded-lg object-cover border border-slate-200 dark:border-zinc-700"
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                      (e.currentTarget as HTMLImageElement).src = "/images/wastepay-indonesia-logo.svg";
                     }}
                   />
                 )}

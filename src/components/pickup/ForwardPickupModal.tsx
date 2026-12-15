@@ -110,7 +110,7 @@ export default function ForwardPickupModal({
 
   const previewPesan = useMemo(() => {
     if (!order) return "";
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://upsheru.com";
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://wastepay.id";
     const armadaObj =
       kendaraanList.find((k) => k.id === Number(selectedKendaraanId)) || order.kendaraan;
     const armadaLabel = armadaObj

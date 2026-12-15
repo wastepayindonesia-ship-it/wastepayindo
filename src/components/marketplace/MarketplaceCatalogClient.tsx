@@ -220,12 +220,12 @@ export default function MarketplaceCatalogClient({
                   className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-800 overflow-hidden shrink-0 block"
                 >
                   <img
-                    src={product.imageUrl || "/images/upsheru-product-fallback.svg"}
+                    src={product.imageUrl || "/images/wastepay-indonesia-logo.svg"}
                     alt={product.title}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                      (e.currentTarget as HTMLImageElement).src = "/images/wastepay-indonesia-logo.svg";
                     }}
                   />
                   {product.badge && (

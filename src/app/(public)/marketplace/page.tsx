@@ -54,7 +54,7 @@ export default async function MarketplacePage() {
   }
 
   const { tenantCtx } = resolved;
-  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "UPS HERU";
+  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "WastePay.id";
 
   const catalog = await getPublicAffiliateCatalog({
     tenantId: tenantCtx.tenant.id,

@@ -228,7 +228,7 @@ export async function POST(request: Request) {
   const { context } = ctxResult;
   if (context.isCore) {
     return NextResponse.json(
-      { error: "Penerbitan tagihan retribusi warga harus dilakukan melalui portal tenant masing-masing (misal: upsheru.com/tagihan)." },
+      { error: "Penerbitan tagihan retribusi warga harus dilakukan melalui portal tenant masing-masing (misal: portal.wastepay.id/tagihan)." },
       { status: 403 }
     );
   }

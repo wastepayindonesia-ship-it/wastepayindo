@@ -144,7 +144,7 @@ export async function POST(
         ? tenantReqCtx.baseUrl
         : tenantDomainHost
         ? `https://${tenantDomainHost}`
-        : "https://upsheru.com";
+        : "https://wastepay.id";
 
     const fotoSampahUrl = existing.fotoSampah
       ? existing.fotoSampah.startsWith("http")

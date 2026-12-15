@@ -53,6 +53,10 @@ export default function GlobalError({
             <RefreshCw className="w-4 h-4 inline-block mr-1" /> Muat Ulang Aplikasi
           </button>
         </div>
+
+        <div className="mt-8 text-center text-xs font-medium text-slate-400">
+          WastePay.id • Platform Pengelolaan Sampah &amp; Retribusi Digital
+        </div>
       </body>
     </html>
   );

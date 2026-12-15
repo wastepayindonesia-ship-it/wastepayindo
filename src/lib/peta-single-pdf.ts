@@ -228,7 +228,7 @@ export async function generateSinglePelangganMapPdfBuffer(pelangganId: number, s
 
     doc.rect(mapX, mapY + mapH - 22, mapW, 22).fillOpacity(0.88).fill(SLATE_900);
     doc.font("Helvetica-Bold").fontSize(8).fillColor("#38bdf8").text(`KOORDINAT GPS: ${lat.toFixed(6)}, ${lng.toFixed(6)}`, mapX + 12, mapY + mapH - 16);
-    doc.font("Helvetica").fontSize(6.5).fillColor("#94a3b8").text("© OpenStreetMap contributors | Peta Navigasi UPS HERU", mapX + mapW - 220, mapY + mapH - 15, { width: 210, align: "right" });
+    doc.font("Helvetica").fontSize(6.5).fillColor("#94a3b8").text("© OpenStreetMap contributors | Peta Navigasi WastePay.id", mapX + mapW - 220, mapY + mapH - 15, { width: 210, align: "right" });
 
     doc.restore();
 

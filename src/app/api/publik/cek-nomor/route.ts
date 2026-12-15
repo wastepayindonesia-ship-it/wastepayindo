@@ -116,7 +116,7 @@ export async function GET(request: Request) {
           terdaftar: false,
           formatValid: isValidIndoMobile,
           waAktif: waCheck.active,
-          pesan: "Nomor atau ID Pelanggan tidak ditemukan di database UPS HERU. Silakan pilih 'Pelanggan Baru'.",
+          pesan: "Nomor atau ID Pelanggan tidak ditemukan di database WastePay.id. Silakan pilih 'Pelanggan Baru'.",
         });
       }
 

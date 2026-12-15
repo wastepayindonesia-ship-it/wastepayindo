@@ -225,15 +225,15 @@ function buildFollowupWaUrl(
   const now = new Date();
   const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
   const invoiceNo = firstInvoice || `INV/${kodePelanggan || displayPhone}/${ym}`;
-  const invoiceUrl = `https://upsheru.com/bayar-tagihan?invoice=${encodeURIComponent(invoiceNo)}`;
+  const invoiceUrl = `https://wastepay.id/bayar-tagihan?invoice=${encodeURIComponent(invoiceNo)}`;
 
   if (hasWaMati) {
-    const msg = `Selamat siang Bapak/Ibu ${nama}, salam dari UPS HERU Kota Depok 🙏\n\nKami mengonfirmasi status layanan kebersihan di wilayah ${kelurahan}. Mohon bantuan konfirmasi nomor WA aktif Bapak/Ibu.\n\nTautan tagihan resmi:\n👉 ${invoiceUrl}\n\nTerima kasih. 🙏✨\n— UPS HERU`;
+    const msg = `Selamat siang Bapak/Ibu ${nama}, salam dari WastePay.id Kota Depok 🙏\n\nKami mengonfirmasi status layanan kebersihan di wilayah ${kelurahan}. Mohon bantuan konfirmasi nomor WA aktif Bapak/Ibu.\n\nTautan tagihan resmi:\n👉 ${invoiceUrl}\n\nTerima kasih. 🙏✨\n— WastePay.id`;
     return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
   }
 
   if (hasTunggakan) {
-    const msg = `🌿 *Pengingat Iuran Kebersihan — UPS HERU*\n\nYth. Bapak/Ibu *${nama}*,\n\nTerdapat tagihan iuran pengangkutan sampah sebesar *Rp ${Number(nominal).toLocaleString('id-ID')}* yang tercatat belum lunas.\n\nPembayaran praktis via QRIS otomatis:\n👉 ${invoiceUrl}\n\nAtau dapat dibayar tunai ke petugas armada keliling kami. Terima kasih 🙏✨\n— UPS HERU`;
+    const msg = `🌿 *Pengingat Iuran Kebersihan — WastePay.id*\n\nYth. Bapak/Ibu *${nama}*,\n\nTerdapat tagihan iuran pengangkutan sampah sebesar *Rp ${Number(nominal).toLocaleString('id-ID')}* yang tercatat belum lunas.\n\nPembayaran praktis via QRIS otomatis:\n👉 ${invoiceUrl}\n\nAtau dapat dibayar tunai ke petugas armada keliling kami. Terima kasih 🙏✨\n— WastePay.id`;
     return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
   }
 
@@ -244,7 +244,7 @@ function buildFollowupWaUrl(
     .filter(Boolean)
     .join(' & ');
 
-  const msg = `🌿 *Kelengkapan Data Rute — UPS HERU*\n\nYth. Bapak/Ibu *${nama}* di *${kelurahan}*,\n\nTim armada kebersihan kami sedang melengkapi data ${missingParts || 'titik layanan'} agar pengangkutan sampah berjalan lancar.\n\nTerima kasih atas kerja sama Bapak/Ibu. 🙏✨\n— UPS HERU`;
+  const msg = `🌿 *Kelengkapan Data Rute — WastePay.id*\n\nYth. Bapak/Ibu *${nama}* di *${kelurahan}*,\n\nTim armada kebersihan kami sedang melengkapi data ${missingParts || 'titik layanan'} agar pengangkutan sampah berjalan lancar.\n\nTerima kasih atas kerja sama Bapak/Ibu. 🙏✨\n— WastePay.id`;
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -410,7 +410,7 @@ async function buildMergedServerState() {
           .sort((a, b) => a.jarakMeter - b.jarakMeter)
           .slice(0, 3)
           .map((t) => {
-            const tMsg = `Halo ${t.nama}, maaf mengganggu waktunya sebentar. Kami dari pengelola UPS HERU ingin konfirmasi nomor kontak tetangga Anda, Bapak/Ibu ${dbCust.nama} di ${kelurahanNama}. Apakah ada nomor kontak terbaru beliau yang aktif? Terima kasih banyak sebelumnya. 🙏`;
+            const tMsg = `Halo ${t.nama}, maaf mengganggu waktunya sebentar. Kami dari pengelola WastePay.id ingin konfirmasi nomor kontak tetangga Anda, Bapak/Ibu ${dbCust.nama} di ${kelurahanNama}. Apakah ada nomor kontak terbaru beliau yang aktif? Terima kasih banyak sebelumnya. 🙏`;
             return {
               nama: t.nama,
               noHp: t.noHp,
@@ -633,7 +633,7 @@ export async function POST(request: Request) {
 
       if (!dbCust) {
         return NextResponse.json(
-          { success: false, error: `Pelanggan #${idStr} tidak ditemukan pada scope UPS HERU` },
+          { success: false, error: `Pelanggan #${idStr} tidak ditemukan pada scope WastePay.id` },
           { status: 404, headers: getCorsHeaders(request) }
         );
       }
@@ -829,7 +829,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: true,
-        message: 'Data berhasil disinkronisasi ke server & database UPS HERU',
+        message: 'Data berhasil disinkronisasi ke server & database WastePay.id',
         updates,
         liveCustomers,
         customers,

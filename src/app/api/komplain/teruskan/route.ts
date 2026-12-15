@@ -114,7 +114,7 @@ export async function POST(request: Request) {
         ? tenantReqCtx.baseUrl
         : tenantDomainHost
         ? `https://${tenantDomainHost}`
-        : "https://upsheru.com";
+        : "https://wastepay.id";
     const petaPdfUrl = `${baseUrl}/api/pelanggan/${p.id}/peta-pdf?t=${encodeURIComponent(mapToken)}`;
     const fotoKeluhanUrl = komplain.foto ? `${baseUrl}${komplain.foto}` : null;
     const komplainToken = generateKomplainToken(komplain.id, p.id);

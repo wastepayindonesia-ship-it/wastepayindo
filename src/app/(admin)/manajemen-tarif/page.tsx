@@ -710,7 +710,7 @@ function TarifContent() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                Tarif dasar penjemputan, biaya per unit tambahan, dan armada rekomendasi untuk pesanan di https://upsheru.com/pickup
+                Tarif dasar penjemputan, biaya per unit tambahan, dan armada rekomendasi untuk pesanan di /pickup
               </p>
             </div>
             <button

@@ -439,6 +439,32 @@ export function resolveRequiredApiRole(
   return requiredLevel ?? null;
 }
 
+const STATIC_PUBLIC_ASSET_PATHS = new Set([
+  "/favicon.ico",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/bca.svg",
+  "/file.svg",
+  "/globe.svg",
+  "/next.svg",
+  "/o2w-logo.svg",
+  "/qris.svg",
+  "/vercel.svg",
+  "/window.svg",
+]);
+
+function isStaticPublicAsset(pathname: string, method: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  if (pathname.includes("..") || pathname.includes("\\")) return false;
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/images/") ||
+    pathname.startsWith("/icons/") ||
+    STATIC_PUBLIC_ASSET_PATHS.has(pathname)
+  );
+}
+
 function getRoleLevel(role: string): number {
   return ROLE_HIERARCHY[role as Role] ?? 0;
 }
@@ -531,7 +557,7 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(
       JSON.stringify({
         error: isSuspended ? "Tenant Suspended" : "Misdirected Request",
-        message: tenantCtx.rejectionReason || "Domain tidak terdaftar dalam jaringan resmi O2W HERO / UPS HERU.",
+        message: tenantCtx.rejectionReason || "Domain tidak terdaftar dalam jaringan resmi WastePay.id.",
         host: rawHost,
       }),
       {
@@ -586,15 +612,19 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   }
   if (tenantCtx.isCore && lowerPath === "/manifest.webmanifest") {
     return NextResponse.json({
-      name: "O2W HERO — SaaS Pengelolaan Sampah",
-      short_name: "O2W HERO",
+      name: "WastePay.id — Platform Pengelolaan Sampah",
+      short_name: "WastePay.id",
       description: "Platform SaaS Multi-Tenant Pengelolaan Sampah & Retribusi Digital",
       start_url: "/",
       display: "standalone",
       background_color: "#020617",
       theme_color: "#020617",
-      icons: [{ src: "/images/o2w-logo.svg", sizes: "192x192", type: "image/svg+xml" }],
+      icons: [{ src: "/images/wastepay-indonesia-logo.svg", sizes: "any", type: "image/svg+xml" }],
     });
+  }
+  // Serve public/static assets without authenticated page/role redirects or no-store overrides.
+  if (isStaticPublicAsset(pathname, request.method)) {
+    return NextResponse.next({ request: { headers: reqHeaders } });
   }
   if (tenantCtx.isCore && !isDemo && isTenantOnlyPublicPath(lowerPath)) {
     return NextResponse.redirect(new URL("/", request.url));

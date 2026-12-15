@@ -356,7 +356,7 @@ export function buildPickupForwardMessage(p: BuildPickupForwardMessageParams): {
   judul: string;
   pesan: string;
 } {
-  const brand = (p.namaMitra || "UPS HERU").toUpperCase();
+  const brand = (p.namaMitra || "WastePay.id").toUpperCase();
   const tgl = new Date(p.tanggalJemput);
   const tglLabel = Number.isNaN(tgl.getTime())
     ? String(p.tanggalJemput).slice(0, 10)
@@ -470,7 +470,7 @@ export function buildPickupCustomerAssignMessage(params: {
   statusBayar: string;
   trackingUrl?: string | null;
 }): { judul: string; pesan: string } {
-  const brand = params.namaMitra || "UPS HERU";
+  const brand = params.namaMitra || "WastePay.id";
   const tgl = new Date(params.tanggalJemput);
   const tglLabel = Number.isNaN(tgl.getTime())
     ? String(params.tanggalJemput).slice(0, 10)

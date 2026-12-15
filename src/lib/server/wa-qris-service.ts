@@ -79,7 +79,7 @@ export async function getOrGenerateQrisForTagihan(
         return {
           qrString,
           qrImageUrl,
-          paymentUrl: dt.paymentUrl || `https://upsheru.com/bayar-tagihan?invoice=${tagihan.id}`,
+          paymentUrl: dt.paymentUrl || `https://wastepay.id/bayar-tagihan?invoice=${tagihan.id}`,
           orderId: dt.orderId,
           totalDenganAdmin: total,
           biayaAdmin,
@@ -145,7 +145,7 @@ export async function getOrGenerateQrisForTagihan(
       return {
         qrString: dtRes.qrString,
         qrImageUrl,
-        paymentUrl: dtRes.paymentUrl || `https://upsheru.com/bayar-tagihan?invoice=${tagihan.id}`,
+        paymentUrl: dtRes.paymentUrl || `https://wastepay.id/bayar-tagihan?invoice=${tagihan.id}`,
         orderId,
         totalDenganAdmin: total,
         biayaAdmin,

@@ -3,6 +3,13 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home, Key } from "lucide-react";
+import {
+  attemptBoundedChunkReload,
+  clearChunkReloadGuard,
+  isChunkLoadError,
+} from "@/lib/chunk-error";
+
+const CHUNK_RELOAD_KEY = "wastepay_chunk_reloaded";
 
 export default function Error({
   error,
@@ -11,39 +18,21 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const msg = (error?.message || "").toLowerCase();
-  const name = error?.name || "";
-  const isChunkError =
-    msg.includes("failed to load chunk") ||
-    msg.includes("loading chunk") ||
-    msg.includes("chunkloaderror") ||
-    msg.includes("failed to fetch dynamically imported module") ||
-    msg.includes("dynamically imported module") ||
-    msg.includes("importing a module script failed") ||
-    msg.includes("error loading dynamically imported module") ||
-    msg.includes("loading css chunk") ||
-    msg.includes("failed to load resource") ||
-    msg.includes("load failed") ||
-    name === "ChunkLoadError";
+  const isChunkError = isChunkLoadError(error);
 
   useEffect(() => {
     // Log error to client console for easier debugging
     console.error("Unhandled Application Error:", error);
 
-    // Jika terjadi ChunkLoadError / dynamic import failure (versi web baru ter-deploy), reload otomatis 1x
-    if (isChunkError && typeof window !== "undefined") {
-      const now = Date.now();
-      const lastReload = Number(sessionStorage.getItem("chunk_reloaded_at") || "0");
-      if (now - lastReload > 10000) {
-        sessionStorage.setItem("chunk_reloaded_at", String(now));
-        window.location.reload();
-      }
+    // Hanya reload otomatis maks 1x per path bila terjadi ChunkLoadError / dynamic import mismatch
+    if (isChunkError) {
+      attemptBoundedChunkReload(CHUNK_RELOAD_KEY);
     }
   }, [error, isChunkError]);
 
   const handleRetry = () => {
-    if (typeof window !== "undefined") {
-      sessionStorage.removeItem("chunk_reloaded_at");
+    clearChunkReloadGuard(CHUNK_RELOAD_KEY);
+    if (isChunkError && typeof window !== "undefined") {
       window.location.reload();
       return;
     }
@@ -127,7 +116,7 @@ export default function Error({
       
       {/* Footer Info */}
       <div className="mt-8 text-center text-xs font-medium text-slate-400">
-        UPS HERU • Dinas UPS HERU Kota Depok
+        WastePay.id • Platform Pengelolaan Sampah &amp; Retribusi Digital
       </div>
     </div>
   );

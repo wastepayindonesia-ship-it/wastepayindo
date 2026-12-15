@@ -386,7 +386,7 @@ export const KELURAHAN_COVERAGE_LIST: KelurahanCoverage[] = [
     zonaCount: 14,
     jadwal: "Senin, Rabu, Sabtu",
     armada: "Truk Armada 01 & 02",
-    deskripsi: "Pusat jaringan operasional utama UPS HERU. Seluruh perumahan dan jalan terlayani 3x sepekan.",
+    deskripsi: "Pusat jaringan operasional utama WastePay.id. Seluruh perumahan dan jalan terlayani 3x sepekan.",
     lat: -6.4385,
     lng: 106.8355,
   },
@@ -454,7 +454,7 @@ export const KELURAHAN_COVERAGE_LIST: KelurahanCoverage[] = [
 
 // Landmark & Shortcut Pencarian Cepat Depok
 export const QUICK_SEARCH_LOCATIONS = [
-  { label: "Kalibaru (Pusat UPS HERU)", lat: -6.4385, lng: 106.8355, kelurahan: "Kalibaru", status: "AKTIF" },
+  { label: "Kalibaru (Pusat WastePay.id)", lat: -6.4385, lng: 106.8355, kelurahan: "Kalibaru", status: "AKTIF" },
   { label: "Jl. SMPN 6 Depok & Dmiles", lat: -6.43687, lng: 106.83186, kelurahan: "Kalibaru", status: "AKTIF" },
   { label: "Jl. Bakung Raya & Jl. Kemang Raya", lat: -6.43454, lng: 106.83601, kelurahan: "Cilodong", status: "AKTIF" },
   { label: "Setu Cilodong & Jl. Berkah Raya", lat: -6.44081, lng: 106.83624, kelurahan: "Kalibaru", status: "AKTIF" },
@@ -525,7 +525,7 @@ export function checkCoverageLocation(lat: number, lng: number): CoverageCheckRe
   // Jika di luar batas Kota Depok dan sangat jauh dari blok terdekat (> 7 km)
   if (!dalamBboxDepok && jarakRound > 7000) {
     const waText = encodeURIComponent(
-      `Halo CS UPS HERU, saya ingin menanyakan cakupan layanan sampah untuk area di luar Depok (Koordinat: ${lat.toFixed(5)}, ${lng.toFixed(5)}). Apakah ada rencana ekspansi armada ke area kami?`
+      `Halo CS WastePay.id, saya ingin menanyakan cakupan layanan sampah untuk area di luar Depok (Koordinat: ${lat.toFixed(5)}, ${lng.toFixed(5)}). Apakah ada rencana ekspansi armada ke area kami?`
     );
     return {
       status: "LUAR_KOTA",
@@ -557,7 +557,7 @@ export function checkCoverageLocation(lat: number, lng: number): CoverageCheckRe
   if (isInsideActiveBlockRadius || isNearActiveHub) {
     const regUrl = `/daftar?kelurahan=${encodeURIComponent(blokTerdekat.kelurahan)}&lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&zona=${encodeURIComponent(blokTerdekat.nama)}`;
     const waText = encodeURIComponent(
-      `Halo UPS HERU, saya mengecek peta cakupan di https://upsheru.com/coverage dan lokasi saya (${blokTerdekat.nama}, Kel. ${blokTerdekat.kelurahan}) sudah TERLAYANI AKTIF. Saya ingin mendaftar langganan pengangkutan sampah warga.`
+      `Halo WastePay.id, saya mengecek peta cakupan di https://wastepay.id/coverage dan lokasi saya (${blokTerdekat.nama}, Kel. ${blokTerdekat.kelurahan}) sudah TERLAYANI AKTIF. Saya ingin mendaftar langganan pengangkutan sampah warga.`
     );
 
     return {
@@ -583,7 +583,7 @@ export function checkCoverageLocation(lat: number, lng: number): CoverageCheckRe
   if (jarakRound <= 3500 || namaKecamatan.toUpperCase() === "SUKMAJAYA" || namaKelurahan.toLowerCase() === "sukamaju") {
     const regUrl = `/daftar?status=calon&kelurahan=${encodeURIComponent(namaKelurahan)}&lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`;
     const waText = encodeURIComponent(
-      `Halo Tim UPS HERU, saya ingin mendaftarkan lingkungan/rumah saya di Kel. ${namaKelurahan}, Kec. ${namaKecamatan} (berjarak ±${(jarakRound / 1000).toFixed(1)} km dari ${blokTerdekat.nama}) untuk prioritas PERLUASAN RUTE pengangkutan sampah.`
+      `Halo Tim WastePay.id, saya ingin mendaftarkan lingkungan/rumah saya di Kel. ${namaKelurahan}, Kec. ${namaKecamatan} (berjarak ±${(jarakRound / 1000).toFixed(1)} km dari ${blokTerdekat.nama}) untuk prioritas PERLUASAN RUTE pengangkutan sampah.`
     );
 
     return {
@@ -608,7 +608,7 @@ export function checkCoverageLocation(lat: number, lng: number): CoverageCheckRe
   // Di dalam Kota Depok tapi > 3.5 km dari rute aktif (misal Sawangan, Beji, Cinere, Tapos)
   const regUrl = `/daftar?status=calon&kelurahan=${encodeURIComponent(namaKelurahan)}&lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`;
   const waText = encodeURIComponent(
-    `Halo Pengelola UPS HERU, kami warga di Kel. ${namaKelurahan}, Kec. ${namaKecamatan} Kota Depok berminat menggunakan jasa pengangkutan sampah UPS HERU. Mohon info syarat pembukaan rute kolektif RT/RW/Perumahan.`
+    `Halo Pengelola WastePay.id, kami warga di Kel. ${namaKelurahan}, Kec. ${namaKecamatan} Kota Depok berminat menggunakan jasa pengangkutan sampah WastePay.id. Mohon info syarat pembukaan rute kolektif RT/RW/Perumahan.`
   );
 
   return {

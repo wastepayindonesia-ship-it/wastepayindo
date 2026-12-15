@@ -168,7 +168,7 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     },
     icons: {
-      icon: "/favicon.ico",
+      icon: brandLogo,
       apple: brandLogo,
     },
     verification: ctx.isPilot && !defaultBrand.isCustomBrand

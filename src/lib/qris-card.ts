@@ -252,7 +252,7 @@ export async function downloadQrisVoucherCard(params: QrisCardParams): Promise<v
   const dataUrl = canvas.toDataURL("image/png");
   const a = document.createElement("a");
   const sanitizedInvoice = (noInvoice || orderId).replace(/[^a-zA-Z0-9]/g, "-");
-  const fileSlug = defaultBrand.isCustomBrand ? "WASTEPAY" : "UPSHERU";
+  const fileSlug = "WASTEPAY";
   a.download = `QRIS-${fileSlug}-${sanitizedInvoice}.png`;
   a.href = dataUrl;
   document.body.appendChild(a);

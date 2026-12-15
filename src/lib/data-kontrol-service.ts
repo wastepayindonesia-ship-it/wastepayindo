@@ -600,12 +600,12 @@ export async function sendBlastWaWithRouting(params: {
     const tokenToUse = params.customToken?.trim() || chosenSender.token;
 
     // Format pesan
-    const cleanName = target.name && target.name !== '-' ? target.name : 'Pelanggan Setia UPS HERU';
+    const cleanName = target.name && target.name !== '-' ? target.name : 'Pelanggan Setia WastePay.id';
     const cleanWilayah = target.wilayah && target.wilayah !== '-' ? target.wilayah : 'lingkungan Anda';
     const personalizedMessage = messageTemplate
       .replace(/\{nama\}/gi, cleanName)
       .replace(/\{wilayah\}/gi, cleanWilayah)
-      .replace(/\{link_daftar\}/gi, 'https://upsheru.com/daftar');
+      .replace(/\{link_daftar\}/gi, 'https://wastepay.id/daftar');
 
     if (dryRun) {
       totalSent++;

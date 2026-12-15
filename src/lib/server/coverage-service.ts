@@ -98,7 +98,7 @@ export async function getCoverageData() {
 
   return {
     meta: {
-      title: "Peta Wilayah Layanan 23 Blok — UPS HERU Depok",
+      title: "Peta Wilayah Layanan 23 Blok — WastePay.id Depok",
       updatedAt: new Date().toISOString(),
       coverageArea: "Kota Depok, Jawa Barat",
     },

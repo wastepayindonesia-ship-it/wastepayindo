@@ -65,11 +65,11 @@ export default function ProductDetailClient({
           <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-sm">
             <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-800">
               <img
-                src={product.imageUrl || "/images/upsheru-product-fallback.svg"}
+                src={product.imageUrl || "/images/wastepay-indonesia-logo.svg"}
                 alt={product.title}
                 className="w-full h-full object-cover"
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                  (e.currentTarget as HTMLImageElement).src = "/images/wastepay-indonesia-logo.svg";
                 }}
               />
               {product.badge && (
@@ -236,12 +236,12 @@ export default function ProductDetailClient({
                 <Link href={`/marketplace/${rel.slug}`} className="space-y-2 block">
                   <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-800">
                     <img
-                      src={rel.imageUrl || "/images/upsheru-product-fallback.svg"}
+                      src={rel.imageUrl || "/images/wastepay-indonesia-logo.svg"}
                       alt={rel.title}
                       loading="lazy"
                       className="w-full h-full object-cover"
                       onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/images/upsheru-product-fallback.svg";
+                        (e.currentTarget as HTMLImageElement).src = "/images/wastepay-indonesia-logo.svg";
                       }}
                     />
                   </div>

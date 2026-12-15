@@ -59,21 +59,21 @@ export const DEFAULT_ARTIKEL: FallbackArticle[] = [
     kategori: "informasi",
     gambar: "https://images.unsplash.com/photo-1595278069441-2cf29f8005a4?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
-    penulisNama: "Tim Lapangan UPS HERU",
+    penulisNama: "Tim Lapangan WastePay.id",
     createdAt: new Date("2026-10-10T08:00:00Z"),
     isi: `Pernahkah Anda bingung membuang kasur busa atau springbed tua yang sudah rusak, sofa robek, puing sisa renovasi dinding rumah, atau dahan pohon besar hasil tebangan di Kota Depok?
 
 Masalah ini dialami ribuan warga perumahan setiap minggunya. Truk dan gerobak sampah keliling harian biasanya menolak mengangkut sampah berukuran ekstra ini (*bulky waste*) karena keterbatasan kapasitas bak pengangkut. Akibatnya, barang-barang tersebut kerap menumpuk di depan pagar rumah, mengganggu estetika lingkungan, atau bahkan berakhir dibuang sembarangan di tepi jalan dan bantaran kali.
 
-![Armada Pickup & Dump Truck UPS HERU siap jemput sampah besar di lokasi perumahan Depok](https://images.unsplash.com/photo-1503596476-1c12a8ba09a9?auto=format&fit=crop&w=1000&q=80)
+![Armada Pickup & Dump Truck WastePay.id siap jemput sampah besar di lokasi perumahan Depok](https://images.unsplash.com/photo-1503596476-1c12a8ba09a9?auto=format&fit=crop&w=1000&q=80)
 
 ### Mengapa Sampah Besar Tidak Boleh Dibuang Sembarangan di Depok?
 1. **Risiko Banjir & Penyumbatan Aliran Kali**: Kasur bekas dan ranting pohon menjadi penyebab utama tersumbatnya aliran sungai di area rawan seperti Sawangan, Cilodong, dan Pancoran Mas.
 2. **Sanksi Tipiring & Denda Satpol PP**: Pemerintah Kota Depok menerapkan denda administratif dan pidana ringan bagi siapa saja yang tertangkap membuang sampah sembarangan.
 3. **Sarang Hama & Binatang Berbisa**: Tumpukan sofa basah dan kayu lapuk cepat sekali menjadi sarang tikus, kecoak, serta ular berbisa di sekitar permukiman.
 
-### Solusi Praktis: Jasa Angkut On-Demand Armada UPS HERU
-UPS HERU menghadirkan layanan penjemputan khusus sampah besar (*bulky waste on-demand*) yang melayani seluruh kecamatan di Kota Depok:
+### Solusi Praktis: Jasa Angkut On-Demand Armada WastePay.id
+WastePay.id menghadirkan layanan penjemputan khusus sampah besar (*bulky waste on-demand*) yang melayani seluruh kecamatan di Kota Depok:
 
 • **Pilihan Armada Lengkap**: Dump truck dan pickup bak terbuka siap dikerahkan sesuai kubikasi muatan puing atau barang bekas Anda.
 • **Tenaga Angkut Profesional**: Anda tidak perlu repot mengangkat barang berat; petugas kami siap mengangkut langsung dari depan gerbang atau halaman rumah.
@@ -82,11 +82,11 @@ UPS HERU menghadirkan layanan penjemputan khusus sampah besar (*bulky waste on-d
 
 ### Cara Memesan Layanan Jemput Sampah Besar di Depok
 1. Foto kasur, perabot, puing, atau tumpukan ranting yang ingin diangkut.
-2. Hubungi Customer Service UPS HERU via WhatsApp resmi atau buka situs **upsheru.com**.
+2. Hubungi Customer Service WastePay.id via WhatsApp resmi atau buka situs **wastepay.id**.
 3. Tim memberikan estimasi armada terbaik dan jadwal kedatangan.
 4. Tim armada datang tepat waktu dan area rumah Anda kembali bersih rapi!
 
-Jangan biarkan barang bekas merusak kenyamanan rumah Anda. Hubungi tim UPS HERU hari ini untuk jadwal jemput cepat!`,
+Jangan biarkan barang bekas merusak kenyamanan rumah Anda. Hubungi tim WastePay.id hari ini untuk jadwal jemput cepat!`,
   },
   {
     id: 2,
@@ -95,7 +95,7 @@ Jangan biarkan barang bekas merusak kenyamanan rumah Anda. Hubungi tim UPS HERU 
     kategori: "edukasi",
     gambar: "https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
-    penulisNama: "Divisi Regulasi UPS HERU",
+    penulisNama: "Divisi Regulasi WastePay.id",
     createdAt: new Date("2026-10-09T09:00:00Z"),
     isi: `Pemerintah Kota Depok semakin memperketat pengawasan terhadap kebersihan kota dan penertiban pembuangan sampah liar. Memahami regulasi daerah ini sangat penting bagi setiap warga dan pengurus RT/RW agar terhindar dari sanksi hukum dan denda finansial yang berat.
 
@@ -111,13 +111,13 @@ Satpol PP Kota Depok bersama dinas terkait secara rutin menggelar Operasi Tangka
 • **Penyitaan KTP Sementara**: Identitas pelaku disita sementara hingga proses denda dan sidang diselesaikan secara resmi.
 
 ### Solusi Permanen untuk Pengurus RT/RW dan Kompleks Perumahan
-Banyak warga nekat membuang sampah liar karena keterbatasan jadwal atau ketiadaan pengangkutan resmi di lingkungannya. Untuk mengatasi hal ini secara permanen, pengurus RT/RW dapat bermitra langsung dengan UPS HERU:
+Banyak warga nekat membuang sampah liar karena keterbatasan jadwal atau ketiadaan pengangkutan resmi di lingkungannya. Untuk mengatasi hal ini secara permanen, pengurus RT/RW dapat bermitra langsung dengan WastePay.id:
 
-1. **Jadwal Pengangkutan Rutin Terjamin**: Armada UPS HERU menjemput sampah 2–3 kali per minggu langsung dari depan tong sampah warga.
-2. **Pelacakan Armada Live GPS**: Pengurus dan warga dapat memantau posisi truk pengangkut secara real-time melalui peta digital di situs **upsheru.com**.
+1. **Jadwal Pengangkutan Rutin Terjamin**: Armada WastePay.id menjemput sampah 2–3 kali per minggu langsung dari depan tong sampah warga.
+2. **Pelacakan Armada Live GPS**: Pengurus dan warga dapat memantau posisi truk pengangkut secara real-time melalui peta digital di situs **wastepay.id**.
 3. **Sistem Iuran Digital WastePay**: Penagihan iuran bulanan terintegrasi dengan pesan otomatis WhatsApp dan pembayaran instan via QRIS.
 
-Ciptakan lingkungan rukun tetangga yang asri, bersih, dan bebas dari sanksi hukum bersama UPS HERU!`,
+Ciptakan lingkungan rukun tetangga yang asri, bersih, dan bebas dari sanksi hukum bersama WastePay.id!`,
   },
   {
     id: 3,
@@ -134,21 +134,21 @@ Biaya retribusi kebersihan di Kota Depok disesuaikan berdasarkan zonasi, tipe ba
 
 ![Kemudahan pembayaran iuran retribusi sampah secara digital via scan QRIS nasional](https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=1000&q=80)
 
-### Skema Kategori Tarif Pengangkutan UPS HERU
-Melalui sistem digital terpadu WastePay, UPS HERU menawarkan tarif yang transparan dan kompetitif:
+### Skema Kategori Tarif Pengangkutan WastePay.id
+Melalui sistem digital terpadu WastePay.id, mitra kami menawarkan tarif yang transparan dan kompetitif:
 
 • **Paket Rumah Tangga Sederhana (Tipe 21–36)**: Cocok untuk rumah kontrakan atau keluarga kecil dengan volume timbulan sampah standar harian.
 • **Paket Rumah Tangga Menengah & Besar (Tipe 45+)**: Dirancang untuk hunian keluarga aktif dengan frekuensi angkut 2–3 kali seminggu.
 • **Paket Ruko & Usaha Mandiri**: Khusus untuk unit kantor, ruko perkantoran, toko kelontong, dan jasa laundry.
 • **Paket Komersial & Kuliner**: Skema penjemputan harian khusus resto dan kafe berkapasitas besar.
 
-### Keunggulan Pembayaran Digital via WastePay UPS HERU
+### Keunggulan Pembayaran Digital via WastePay.id
 Tinggalkan cara lama yang merepotkan dengan kupon kertas atau menunggu petugas datang menagih:
 
 1. **Notifikasi WhatsApp Otomatis**: Setiap periode baru, rincian tagihan dikirim langsung ke WhatsApp kepala keluarga.
 2. **Dukungan QRIS Terintegrasi**: Bayar cukup satu kali scan dengan m-Banking (BCA, Mandiri, BRI, BNI, BSI) maupun e-Wallet (GoPay, OVO, ShopeePay, DANA).
 3. **Kwitansi Digital Instan**: Bukti pembayaran sah langsung terbit otomatis dan tersimpan rapi di sistem.
-4. **Cek Tagihan Mandiri**: Warga dapat mengecek riwayat pembayaran kapan saja di menu **upsheru.com/bayar**.
+4. **Cek Tagihan Mandiri**: Warga dapat mengecek riwayat pembayaran kapan saja di menu **wastepay.id/bayar**.
 
 Daftarkan perumahan Anda sekarang dan nikmati layanan kebersihan yang modern, transparan, dan terpercaya!`,
   },
@@ -159,7 +159,7 @@ Daftarkan perumahan Anda sekarang dan nikmati layanan kebersihan yang modern, tr
     kategori: "berita",
     gambar: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
-    penulisNama: "Unit Kemitraan Komersial UPS HERU",
+    penulisNama: "Unit Kemitraan Komersial WastePay.id",
     createdAt: new Date("2026-10-07T11:00:00Z"),
     isi: `Kawasan kuliner Kota Depok seperti Margonda Raya, Grand Depok City (GDC), Cinere, dan Juanda berkembang sangat pesat. Namun, para pengelola resto dan kafe menghadapi tantangan harian yang sama: **pengelolaan limbah sisa makanan (*food waste*) dan kemasan sekali pakai**.
 
@@ -167,8 +167,8 @@ Sampah basah sisa dapur yang tidak segera diangkut setiap malam akan membusuk ha
 
 ![Area dapur dan dining resto tetap higienis dengan penjemputan sampah harian setiap malam](https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80)
 
-### Mengapa Restoran di Depok Mempercayakan Pengangkutan ke UPS HERU?
-UPS HERU menyediakan layanan kemitraan B2B resmi untuk sektor kuliner dan komersial di Depok:
+### Mengapa Restoran di Depok Mempercayakan Pengangkutan ke WastePay.id?
+WastePay.id menyediakan layanan kemitraan B2B resmi untuk sektor kuliner dan komersial di Depok:
 
 • **Jadwal Pengangkutan Malam Hari**: Penjemputan dilakukan setelah jam operasional resto tutup (pukul 21.00 – 00.00 WIB) sehingga area dapur bersih siap pakai besok pagi.
 • **Armada Kedap Bau & Anti-Bocor**: Truk dan pickup dirancang khusus dengan wadah tertutup agar tidak meneteskan air lindi di jalanan ruko.
@@ -176,9 +176,9 @@ UPS HERU menyediakan layanan kemitraan B2B resmi untuk sektor kuliner dan komers
 • **Sistem Invoicing Bulanan Perusahaan**: Pembayaran praktis melalui transfer rekening koran bisnis dengan faktur pajak dan kuitansi resmi.
 
 ### Gerakan Zero Waste: Dari Sisa Makanan Jadi Kompos & Maggot BSF
-Limbah organik restoran mitra diproses kembali di TPS 3R UPS HERU Kalibaru menjadi pupuk kompos bernutrisi tinggi dan pakan budidaya maggot BSF (*Black Soldier Fly*). Bisnis kuliner Anda secara langsung ikut berkontribusi dalam ekonomi sirkular hijau Depok.
+Limbah organik restoran mitra diproses kembali di TPS 3R mitra WastePay.id Kalibaru menjadi pupuk kompos bernutrisi tinggi dan pakan budidaya maggot BSF (*Black Soldier Fly*). Bisnis kuliner Anda secara langsung ikut berkontribusi dalam ekonomi sirkular hijau Depok.
 
-Hubungi tim kemitraan komersial UPS HERU untuk survei lokasi dan uji coba layanan penjemputan gratis!`,
+Hubungi tim kemitraan komersial WastePay.id untuk survei lokasi dan uji coba layanan penjemputan gratis!`,
   },
   {
     id: 5,
@@ -210,11 +210,11 @@ Berikut daftar jenis sampah bernilai ekonomi tinggi yang paling dicari oleh indu
 ### 4. Minyak Jelantah (Minyak Goreng Bekas)
 Jangan buang minyak bekas menggoreng ke wastafel dapur karena akan membeku dan menyumbat pipa saluran air! Tampung minyak jelantah di jeriken bekas; minyak ini kini laku dijual untuk bahan baku biodiesel ramah lingkungan.
 
-### Program Tabungan Bank Sampah UPS HERU
-TPS 3R UPS HERU Kalibaru aktif mendampingi unit Bank Sampah di perumahan-perumahan Kota Depok. Pilah sampah Anda dari dapur:
+### Program Tabungan Bank Sampah WastePay.id
+TPS 3R mitra WastePay.id Kalibaru aktif mendampingi unit Bank Sampah di perumahan-perumahan Kota Depok. Pilah sampah Anda dari dapur:
 • Organik diolah menjadi kompos tanaman.
 • Anorganik disetorkan menjadi tabungan saldo rupiah.
-• Residu tak terolah diangkut teratur oleh armada resmi UPS HERU!`,
+• Residu tak terolah diangkut teratur oleh armada resmi WastePay.id!`,
   },
   {
     id: 6,
@@ -223,13 +223,13 @@ TPS 3R UPS HERU Kalibaru aktif mendampingi unit Bank Sampah di perumahan-perumah
     kategori: "edukasi",
     gambar: "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
-    penulisNama: "Tim Edukasi UPS HERU",
+    penulisNama: "Tim Edukasi WastePay.id",
     createdAt: new Date("2026-09-01T08:00:00Z"),
-    isi: `Memilah sampah dari sumbernya merupakan langkah paling efektif untuk mengurangi volume sampah yang berakhir di TPA Cipayung. Di fasilitas UPS HERU (TPS 3R Kalibaru, Cilodong), sampah yang telah terpilah dapat langsung diolah dan didaur ulang secara optimal.
+    isi: `Memilah sampah dari sumbernya merupakan langkah paling efektif untuk mengurangi volume sampah yang berakhir di TPA Cipayung. Di fasilitas mitra WastePay.id (TPS 3R Kalibaru, Cilodong), sampah yang telah terpilah dapat langsung diolah dan didaur ulang secara optimal.
 
 ### 1. Sampah Organik (Mudah Terurai)
 Contoh: Sisa sayuran, sisa makanan, kulit buah, daun kering, dan sisa bahan dapur.
-Cara Penanganan: Pisahkan dalam wadah tertutup atau ember khusus. Sampah organik ini akan diproses di UPS HERU menjadi kompos berkualitas tinggi untuk penghijauan lingkungan.
+Cara Penanganan: Pisahkan dalam wadah tertutup atau ember khusus. Sampah organik ini akan diproses menjadi kompos berkualitas tinggi untuk penghijauan lingkungan.
 
 ### 2. Sampah Anorganik (Dapat Didaur Ulang)
 Contoh: Botol plastik, kardus, kertas karton, gelas mineral, kaleng minuman, dan wadah kaca.
@@ -244,13 +244,13 @@ Dengan memilah sampah setiap hari, Anda telah berkontribusi nyata menjaga kebers
   {
     id: 7,
     slug: "jadwal-dan-alur-penjemputan-sampah-depok",
-    judul: "Mengenal Jadwal & Alur Penjemputan Armada Sampah UPS HERU",
+    judul: "Mengenal Jadwal & Alur Penjemputan Armada Sampah WastePay.id",
     kategori: "informasi",
     gambar: "https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
     penulisNama: "Koordinator Lapangan",
     createdAt: new Date("2026-09-10T09:00:00Z"),
-    isi: `Kepastian jadwal penjemputan adalah komitmen utama UPS HERU dalam melayani ribuan warga di berbagai wilayah Kota Depok. Kami mengintegrasikan armada truk dan pickup dengan teknologi pemantauan digital.
+    isi: `Kepastian jadwal penjemputan adalah komitmen utama WastePay.id dalam melayani ribuan warga di berbagai wilayah Kota Depok. Kami mengintegrasikan armada truk dan pickup dengan teknologi pemantauan digital.
 
 ### 1. Pola Jadwal Penjemputan
 Penjemputan sampah rumah tangga dilakukan secara rutin 2 hingga 3 kali dalam seminggu sesuai penetapan zona rute wilayah masing-masing (Senin/Rabu/Jumat atau Selasa/Kamis/Sabtu).
@@ -259,7 +259,7 @@ Penjemputan sampah rumah tangga dilakukan secara rutin 2 hingga 3 kali dalam sem
 Petugas armada mulai bergerak pukul 07.00 WIB hingga 17.00 WIB. Warga diimbau meletakkan wadah sampah di titik penjemputan depan rumah sebelum pukul 07.00 WIB.
 
 ### 3. Pantau Truk Secara Real-Time (Fitur Lacak Armada)
-Kini Anda tidak perlu lagi menebak-nebak posisi truk sampah. Melalui menu "Lacak Armada" di situs upsheru.com, warga dapat melihat posisi GPS kendaraan pengangkut dan estimasi waktu kedatangan di area lingkungan Anda secara langsung.
+Kini Anda tidak perlu lagi menebak-nebak posisi truk sampah. Melalui menu "Lacak Armada" di situs wastepay.id, warga dapat melihat posisi GPS kendaraan pengangkut dan estimasi waktu kedatangan di area lingkungan Anda secara langsung.
 
 ### 4. Tanggap Pengaduan Cepat
 Bila sampah di rumah Anda terlewat karena pintu pagar terkunci atau akses jalan tertutup, segera laporkan lewat menu "Pengaduan" dengan melampirkan foto lokasi agar tim reaksi cepat kami segera menindaklanjuti.`,
@@ -271,9 +271,9 @@ Bila sampah di rumah Anda terlewat karena pintu pagar terkunci atau akses jalan 
     kategori: "panduan",
     gambar: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1200&q=80",
     diterbitkan: true,
-    penulisNama: "Divisi Keuangan Digital UPS HERU",
+    penulisNama: "Divisi Keuangan Digital WastePay.id",
     createdAt: new Date("2026-09-18T10:00:00Z"),
-    isi: `UPS HERU menghadirkan transformasi digital menyeluruh pada sistem pembayaran retribusi sampah di Kota Depok. Tidak perlu lagi repot menyiapkan uang tunai pas atau menunggu petugas penagih datang ke rumah.
+    isi: `WastePay.id menghadirkan transformasi digital menyeluruh pada sistem pembayaran retribusi sampah di Kota Depok. Tidak perlu lagi repot menyiapkan uang tunai pas atau menunggu petugas penagih datang ke rumah.
 
 ### 1. Notifikasi Tagihan Otomatis via WhatsApp
 
@@ -289,6 +289,6 @@ Sistem WastePay terhubung langsung secara real-time dengan payment gateway perba
 
 ### 4. Cek Riwayat Tagihan Kapan Saja
 
-Anda dapat memeriksa status tagihan dan mengunduh bukti bayar kapan saja melalui menu "Cek Tagihan" di upsheru.com dengan memasukkan nomor WhatsApp atau nomor pelanggan.`,
+Anda dapat memeriksa status tagihan dan mengunduh bukti bayar kapan saja melalui menu "Cek Tagihan" di wastepay.id dengan memasukkan nomor WhatsApp atau nomor pelanggan.`,
   },
 ];

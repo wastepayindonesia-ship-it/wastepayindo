@@ -1103,7 +1103,7 @@ export default function DataKontrolPage() {
                       {blastMessage
                         .replace(/\{nama\}/gi, "Bapak Joko")
                         .replace(/\{wilayah\}/gi, "Blok Tabroni")
-                        .replace(/\{link_daftar\}/gi, "https://upsheru.com/daftar")}
+                        .replace(/\{link_daftar\}/gi, typeof window !== "undefined" ? `${window.location.origin}/daftar` : "https://wastepay.id/daftar")}
                       <div className="text-[10px] text-slate-400 text-right mt-1.5">
                         12:00 ✓✓
                       </div>

@@ -65,7 +65,7 @@ export default function PetugasPage() {
   });
 
   function copyReferralLink(p: Petugas) {
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://upsheru.com";
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://wastepay.id";
     const url = `${origin}/daftar?ref=${encodeURIComponent(p.nama)}`;
     const done = () => {
       setCopiedId(p.id);
@@ -599,7 +599,7 @@ export default function PetugasPage() {
                 </p>
                 {form.nama && (
                   <div className="bg-white dark:bg-zinc-900 px-2.5 py-1.5 rounded-md border border-emerald-200 dark:border-emerald-900 text-[11px] font-mono text-emerald-800 dark:text-emerald-300 truncate select-all">
-                    {(typeof window !== "undefined" ? window.location.origin : "https://upsheru.com")}/daftar?ref={encodeURIComponent(form.nama)}
+                    {(typeof window !== "undefined" ? window.location.origin : "https://wastepay.id")}/daftar?ref={encodeURIComponent(form.nama)}
                   </div>
                 )}
               </div>

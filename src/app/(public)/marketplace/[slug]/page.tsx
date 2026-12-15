@@ -24,7 +24,7 @@ export async function generateMetadata({
   }
 
   const { tenantCtx } = resolved;
-  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "UPS HERU";
+  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "WastePay.id";
 
   const { product } = await getPublicAffiliateProductBySlugOrId({
     tenantId: tenantCtx.tenant.id,
@@ -70,7 +70,7 @@ export default async function MarketplaceDetailPage({
   }
 
   const { tenantCtx } = resolved;
-  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "UPS HERU";
+  const brandName = tenantCtx.tenant.branding?.namaMitra || tenantCtx.tenant.namaMitra || "WastePay.id";
   const rawWa = tenantCtx.tenant.branding?.whatsappKontak || "6281400782617";
   const whatsappDigits = rawWa.replace(/\D/g, "").replace(/^0/, "62") || "6281400782617";
 

@@ -148,7 +148,7 @@ export async function processIncomingWaMessage(
       `6️⃣ *Info Layanan, Wilayah & Tarif* (Ketik: 6)`,
       `0️⃣ *Bicara dengan Admin / CS* (Ketik: 0)`,
       ``,
-      `🌐 Portal Resmi: https://upsheru.com`,
+      `🌐 Portal Resmi: https://wastepay.id`,
     ].join("\n");
 
     return { reply, intent: "MENU", pelangganId: pelanggan?.id };
@@ -213,14 +213,14 @@ export async function processIncomingWaMessage(
           `📍 Zona: ${namaZona}`,
           `🏠 Alamat: ${pelanggan.alamat}`,
           `📸 Media Foto: ${mediaUrl}`,
-          `🌐 Link Web: https://upsheru.com/pengaduan`,
+          `🌐 Link Web: https://wastepay.id/pengaduan`,
         ].join("\n");
         kirimWhatsApp(adminPhone(), pesanAdmin).catch(() => {});
       }
 
       const linkWebPengaduan = pelanggan.noTelepon
-        ? `https://upsheru.com/pengaduan?kode=${pelanggan.noTelepon}`
-        : `https://upsheru.com/pengaduan`;
+        ? `https://wastepay.id/pengaduan?kode=${pelanggan.noTelepon}`
+        : `https://wastepay.id/pengaduan`;
 
       const reply = [
         `📸 *FOTO SAMPAH BERHASIL DILAPORKAN*`,
@@ -243,7 +243,7 @@ export async function processIncomingWaMessage(
         `Pilihan bantuan cepat:`,
         `1️⃣ *Cek Tagihan* (Ketik: 1)`,
         `2️⃣ *Jadwal Pengangkutan* (Ketik: 2)`,
-        `3️⃣ *Form Lapor Sampah*: https://upsheru.com/pengaduan`,
+        `3️⃣ *Form Lapor Sampah*: https://wastepay.id/pengaduan`,
         `4️⃣ *Bicara dengan Admin*: ketik *0*`,
         `👉 Mau langganan angkut sampah rutin? Ketik *DAFTAR* / *5*.`,
       ].join("\n");
@@ -346,8 +346,8 @@ export async function processIncomingWaMessage(
           ? "⚠️ *TERTUNGGAK*"
           : "⏳ *BELUM BAYAR*";
         const totalNominal = matched.jumlah + (matched.denda || 0);
-        const printUrl = `https://upsheru.com/invoice-tagihan?invoice=${encodeURIComponent(matched.noInvoice)}`;
-        const payUrl = `https://upsheru.com/bayar-tagihan?invoice=${encodeURIComponent(matched.noInvoice)}`;
+        const printUrl = `https://wastepay.id/invoice-tagihan?invoice=${encodeURIComponent(matched.noInvoice)}`;
+        const payUrl = `https://wastepay.id/bayar-tagihan?invoice=${encodeURIComponent(matched.noInvoice)}`;
 
         const reply = [
           `💳 *PEMBAYARAN TAGIHAN — PERIODE ${namaBulan.toUpperCase()} ${matched.tahun}*`,
@@ -374,11 +374,11 @@ export async function processIncomingWaMessage(
     }
 
     const paymentLinkStr = unpaidInvoiceNo
-      ? `https://upsheru.com/bayar-tagihan?invoice=${encodeURIComponent(unpaidInvoiceNo)}`
-      : (pelanggan?.noTelepon ? `https://upsheru.com/bayar?kode=${pelanggan.noTelepon}` : `https://upsheru.com/bayar`);
+      ? `https://wastepay.id/bayar-tagihan?invoice=${encodeURIComponent(unpaidInvoiceNo)}`
+      : (pelanggan?.noTelepon ? `https://wastepay.id/bayar?kode=${pelanggan.noTelepon}` : `https://wastepay.id/bayar`);
 
     const printInvoiceLinkStr = unpaidInvoiceNo
-      ? `https://upsheru.com/invoice-tagihan?invoice=${encodeURIComponent(unpaidInvoiceNo)}`
+      ? `https://wastepay.id/invoice-tagihan?invoice=${encodeURIComponent(unpaidInvoiceNo)}`
       : paymentLinkStr;
 
     // Rincian tautan bayar online per bulan tagihan
@@ -390,7 +390,7 @@ export async function processIncomingWaMessage(
             const statusLabel = t.status === "tunggakan" ? "⚠️ Menunggak" : "⏳ Berjalan";
             const totalNominal = t.jumlah + (t.denda || 0);
             const linkBayar = t.noInvoice
-              ? `https://upsheru.com/bayar-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`
+              ? `https://wastepay.id/bayar-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`
               : paymentLinkStr;
             return `• *Periode ${namaBulan} ${t.tahun}* (${formatRupiahSkylite(totalNominal)} — ${statusLabel}):\n  👉 *${linkBayar}*`;
           }),
@@ -441,7 +441,7 @@ export async function processIncomingWaMessage(
         ``,
         `Armada kami rutin melayani area *Kalibaru, Kalimulya, Cilodong & sekitarnya*.`,
         ``,
-        `• Mau daftar langganan? Ketik *5* atau buka: https://upsheru.com/daftar`,
+        `• Mau daftar langganan? Ketik *5* atau buka: https://wastepay.id/daftar`,
         `• Chat admin? Ketik *0*`,
       ].join("\n");
       return { reply, intent: "JADWAL" };
@@ -522,8 +522,8 @@ export async function processIncomingWaMessage(
 
   if (isKomplainTrigger) {
     const linkWebPengaduan = pelanggan?.noTelepon
-      ? `https://upsheru.com/pengaduan?kode=${pelanggan.noTelepon}`
-      : `https://upsheru.com/pengaduan`;
+      ? `https://wastepay.id/pengaduan?kode=${pelanggan.noTelepon}`
+      : `https://wastepay.id/pengaduan`;
 
     // Jika pesan hanya pemicu menu (4 / lapor / komplain / pengaduan / keluhan)
     const isSimpleTrigger =
@@ -626,7 +626,7 @@ export async function processIncomingWaMessage(
         `📍 Zona: ${namaZona}`,
         `🏠 Alamat: ${pelanggan.alamat}`,
         `📝 Isi: ${rawMessage.slice(0, 200)}`,
-        `🌐 Link Web: https://upsheru.com/pengaduan`,
+        `🌐 Link Web: https://wastepay.id/pengaduan`,
       ].join("\n");
       kirimWhatsApp(adminPhone(), pesanAdmin).catch(() => {});
     }
@@ -674,7 +674,7 @@ export async function processIncomingWaMessage(
       ``,
       `Mau berlangganan angkut sampah rutin wastepay.id?`,
       `Cukup klik link ini untuk daftar:`,
-      `👉 *https://upsheru.com/daftar*`,
+      `👉 *https://wastepay.id/daftar*`,
       ``,
       `Isi nama & alamat rumah, petugas kami segera survei ke lokasi.`,
       `Butuh dibantu? Ketik *0* untuk chat admin.`,
@@ -721,8 +721,8 @@ export async function processIncomingWaMessage(
       `• Warung / Usaha: Rp50.000 - Rp100.000/bln`,
       `• Ruko / Bisnis: Rp100.000 - Rp250.000/bln`,
       ``,
-      `🔍 Peta Rute: https://upsheru.com/peta`,
-      `👉 Daftar online: https://upsheru.com/daftar (atau ketik *5*)`,
+      `🔍 Peta Rute: https://wastepay.id/peta`,
+      `👉 Daftar online: https://wastepay.id/daftar (atau ketik *5*)`,
       `👉 Tanya admin: ketik *0*`,
     ].join("\n");
 
@@ -775,7 +775,7 @@ export async function processIncomingWaMessage(
         `Nomor WhatsApp Anda saat ini *belum terdaftar* di sistem layanan pengangkutan sampah *wastepay.id*.`,
         ``,
         `👉 *Daftar Langganan Baru:*`,
-        `*https://www.upsheru.com/daftar*`,
+        `*https://wastepay.id/daftar*`,
         ``,
         `_Cukup isi nama & alamat rumah, gampang banget!_`,
         `Sudah langganan tapi nomor HP beda? Balas dengan ketik *0* untuk dibantu Admin.`,
@@ -817,7 +817,7 @@ export async function processIncomingWaMessage(
     if (unpaid.length === 0) {
       const latestInvoice = tagihanList[0]?.noInvoice;
       const cetakKuitansiStr = latestInvoice
-        ? `\n🧾 *Unduh / Cetak Bukti Pembayaran Lunas:*\n👉 *https://upsheru.com/invoice-tagihan?invoice=${encodeURIComponent(latestInvoice)}*\n`
+        ? `\n🧾 *Unduh / Cetak Bukti Pembayaran Lunas:*\n👉 *https://wastepay.id/invoice-tagihan?invoice=${encodeURIComponent(latestInvoice)}*\n`
         : "";
 
       const reply = [
@@ -840,7 +840,7 @@ export async function processIncomingWaMessage(
     const rincianTagihan = unpaid.slice(0, 6).map((t: any) => {
       const statusLabel = t.status === "tunggakan" ? "⚠️ (Menunggak)" : "⏳ (Berjalan)";
       const bayarBulanStr = t.noInvoice
-        ? `\n   ↳ 💳 Bayar Online: https://upsheru.com/bayar-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`
+        ? `\n   ↳ 💳 Bayar Online: https://wastepay.id/bayar-tagihan?invoice=${encodeURIComponent(t.noInvoice)}`
         : "";
       return `• Periode *${t.bulan}/${t.tahun}*: ${formatRupiahSkylite(t.jumlah)} ${statusLabel}${bayarBulanStr}`;
     });
@@ -856,7 +856,7 @@ export async function processIncomingWaMessage(
       `*Total: ${formatRupiahSkylite(totalSemua)}*`,
       ``,
       `💳 *Bayar Langsung Online (QRIS / VA / e-Wallet):*`,
-      `👉 *https://upsheru.com/bayar?kode=${pelanggan.noTelepon}*`,
+      `👉 *https://wastepay.id/bayar?kode=${pelanggan.noTelepon}*`,
       ``,
       `💡 _Tinggal scan QRIS lewat BCA, Mandiri, BRI, DANA, GoPay, dll. Langsung lunas otomatis!_`,
       `💡 _Ketik *2* untuk melihat panduan cara bayar._`,
@@ -949,7 +949,7 @@ export async function processIncomingWaMessage(
       `6️⃣ *Info Layanan, Wilayah & Tarif*`,
       `0️⃣ *Bicara dengan Admin / CS*`,
       ``,
-      `🌐 Portal Web: https://upsheru.com`,
+      `🌐 Portal Web: https://wastepay.id`,
     ].join("\n");
 
     return { reply, intent: "MENU", pelangganId: pelanggan?.id };

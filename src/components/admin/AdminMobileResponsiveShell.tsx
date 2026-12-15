@@ -62,7 +62,7 @@ export default function AdminMobileResponsiveShell({
     setFallbackState({
       isCore: core,
       tenant: validTenant,
-      brandName: tenantName || (core ? "O2W HERO" : validTenant?.branding.namaMitra || defaultBrand.name),
+      brandName: tenantName || (core ? "WastePay.id" : validTenant?.branding.namaMitra || defaultBrand.name),
       brandLogo: tenantLogo || (core ? "" : validTenant?.branding.logoUrl || defaultBrand.logoUrl),
     });
   }, [shellContext, tenantName, tenantLogo, defaultBrand.logoUrl, defaultBrand.name]);
