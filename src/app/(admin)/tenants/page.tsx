@@ -814,6 +814,11 @@ function TenantsContent() {
                               )}
                             </div>
                             <p className="text-xs text-slate-400 font-mono">slug: {t.slug}</p>
+                            {t.alamat ? (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[260px]" title={t.alamat}>
+                                {t.alamat}
+                              </p>
+                            ) : null}
                           </div>
                         </div>
                       </td>
@@ -861,15 +866,24 @@ function TenantsContent() {
 
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSettings(t)}
-                            className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
-                            title="Pengaturan WhatsApp (2 Nomor) & Payment Gateway"
-                          >
-                            <Settings className="w-3.5 h-3.5" />
-                            <span>Pengaturan</span>
-                          </button>
+                          {(!t.isBuiltin || t.slug === "upsheru") ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSettings(t)}
+                              className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
+                              title="Pengaturan WhatsApp (2 Nomor) & Payment Gateway"
+                            >
+                              <Settings className="w-3.5 h-3.5" />
+                              <span>Pengaturan</span>
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-xs font-semibold border border-slate-200/60 dark:border-slate-800"
+                              title="Konfigurasi statis bawaan platform"
+                            >
+                              Bawaan Inti
+                            </span>
+                          )}
 
                           {domain ? (
                             <a

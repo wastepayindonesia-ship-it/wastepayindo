@@ -208,6 +208,16 @@ const RELATIONS: Partial<Record<ModelName, Record<string, RelationDef>>> = {
     absensi: { type: 'many', target: 'Absensi', localKey: 'id', foreignKey: 'petugasId' },
     klaim: { type: 'many', target: 'KlaimPetugas', localKey: 'id', foreignKey: 'petugasId' },
     pengangkutan: { type: 'many', target: 'Pengangkutan', localKey: 'id', foreignKey: 'petugasId' },
+    lokasi: { type: 'many', target: 'LokasiPetugas', localKey: 'id', foreignKey: 'petugasId' },
+  },
+  LokasiPetugas: {
+    petugas: { type: 'one', target: 'Petugas', localKey: 'petugasId', foreignKey: 'id' },
+  },
+  LokasiKendaraan: {
+    kendaraan: { type: 'one', target: 'Kendaraan', localKey: 'kendaraanId', foreignKey: 'id' },
+  },
+  LiburSementara: {
+    pelanggan: { type: 'one', target: 'Pelanggan', localKey: 'pelangganId', foreignKey: 'id' },
   },
   Kendaraan: {
     petugas: { type: 'one', target: 'Petugas', localKey: 'petugasId', foreignKey: 'id' },

@@ -124,8 +124,8 @@ export default function AdminMobileResponsiveShell({
       {/* ── MAIN CONTENT CONTAINER (MOBILE HEADER + ROUNDED STAGE) ── */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative md:py-3 md:pr-3">
         {/* Mobile Dark Obsidian Header Bar */}
-        <div className="md:hidden h-[60px] flex items-center justify-between px-3 bg-[#131211] dark:bg-[#0c0c0b] text-[#f3f2f1] shrink-0 select-none">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="md:hidden h-[60px] flex items-center justify-between gap-2 px-3 bg-[#131211] dark:bg-[#0c0c0b] text-[#f3f2f1] shrink-0 select-none">
+          <div className="flex items-center gap-2 min-w-0 shrink">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -149,7 +149,7 @@ export default function AdminMobileResponsiveShell({
                 isCore ? "O2W" : (brandName.charAt(0) || "W")
               )}
             </span>
-            <span className="font-semibold text-[15px] tracking-tight text-[#f3f2f1] truncate max-w-[140px]">
+            <span className="font-semibold text-[14px] tracking-tight text-[#f3f2f1] truncate max-w-[100px] sm:max-w-[140px]">
               {brandName}
             </span>
           </div>

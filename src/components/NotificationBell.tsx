@@ -38,8 +38,13 @@ export default function NotificationBell() {
   const role = fetchedUser?.role || shellContext?.initialUser?.role || "";
   const isCore = shellContext?.isCore ?? false;
   const isPetugas = role === "petugas";
+  const canPollSummary = role === "superadmin" || role === "admin";
 
   const fetchSummary = useCallback(async (isManual = false) => {
+    if (!canPollSummary) {
+      setLoading(false);
+      return;
+    }
     if (isManual) setRefreshing(true);
     try {
       const res = await fetch("/api/notifikasi/summary", { cache: "no-store" });
@@ -53,10 +58,14 @@ export default function NotificationBell() {
       setLoading(false);
       if (isManual) setRefreshing(false);
     }
-  }, []);
+  }, [canPollSummary]);
 
-  // Polling otomatis setiap 30 detik (hanya saat tab aktif)
+  // Polling otomatis setiap 30 detik (hanya saat tab aktif dan role admin/superadmin)
   useEffect(() => {
+    if (!canPollSummary) {
+      setLoading(false);
+      return;
+    }
     fetchSummary();
 
     const interval = setInterval(() => {
@@ -77,7 +86,7 @@ export default function NotificationBell() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [fetchSummary]);
+  }, [fetchSummary, canPollSummary]);
 
   // Click outside & Escape key listeners
   useEffect(() => {
@@ -107,6 +116,10 @@ export default function NotificationBell() {
   const totalCount = summary?.totalCount || 0;
   const counts = summary?.counts || { pembayaran: 0, pendaftaran: 0, komplain: 0 };
   const items = summary?.items || [];
+
+  if (!canPollSummary) {
+    return null;
+  }
 
   return (
     <div className="relative" ref={containerRef}>

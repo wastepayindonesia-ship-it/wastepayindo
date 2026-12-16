@@ -258,13 +258,13 @@ export default function AdminCommandSearch() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Cari menu atau tekan Ctrl+K"
-        className="flex items-center gap-2.5 h-9 px-3.5 rounded-full border border-[var(--em-line-2)] bg-[var(--em-card-2)] hover:bg-[var(--em-well)] text-[var(--em-muted)] hover:text-[var(--em-ink)] transition-colors text-xs font-medium w-36 sm:w-64 justify-between select-none"
+        className="flex items-center gap-2.5 h-9 w-9 md:w-64 px-0 md:px-3.5 rounded-full border border-[var(--em-line-2)] bg-[var(--em-card-2)] hover:bg-[var(--em-well)] text-[var(--em-muted)] hover:text-[var(--em-ink)] transition-colors text-xs font-medium justify-center md:justify-between select-none shrink-0"
       >
-        <span className="flex items-center gap-2 truncate">
+        <span className="flex items-center gap-2 min-w-0">
           <Search className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Cari menu &amp; aksi...</span>
+          <span className="hidden md:inline truncate">Cari menu &amp; aksi...</span>
         </span>
-        <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-[var(--em-line-2)] bg-[var(--em-card)] text-[10px] font-semibold text-[var(--em-muted)] font-mono">
+        <kbd className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border border-[var(--em-line-2)] bg-[var(--em-card)] text-[10px] font-semibold text-[var(--em-muted)] font-mono">
           <Command className="w-2.5 h-2.5" />K
         </kbd>
       </button>

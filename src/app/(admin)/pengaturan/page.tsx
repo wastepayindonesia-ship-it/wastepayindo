@@ -314,7 +314,12 @@ export default function PengaturanPage() {
 
   useEffect(() => {
     (async () => { await fetchWilayah(); })();
-    fetchGoogleStatus();
+    if (
+      process.env.NEXT_PUBLIC_APPLICATION_LOCKED !== "true" &&
+      process.env.NEXT_PUBLIC_WASTEPAY_APP_MODE !== "demo"
+    ) {
+      fetchGoogleStatus();
+    }
     fetchWaSettings();
 
     // Feedback dari redirect OAuth Google

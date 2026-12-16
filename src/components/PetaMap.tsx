@@ -206,11 +206,17 @@ export default function PetaMap({
   const { resolvedTheme } = useTheme();
   const [salinToast, setSalinToast] = useState(false);
   const [activeTab, setActiveTab] = useState<ConsoleTab>("armada");
-  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1024 : false));
-  const [tileMode, setTileMode] = useState<MapTileType>(() => (typeof window !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "osm"));
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [tileMode, setTileMode] = useState<MapTileType>("osm");
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
   const layerMenuRef = useRef<HTMLDivElement>(null);
   const isDark = resolvedTheme === "dark" || tileMode === "dark";
+
+  useEffect(() => {
+    if (window.innerWidth >= 1024) {
+      setSidebarOpen(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (resolvedTheme === "dark") {
