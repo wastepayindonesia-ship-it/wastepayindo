@@ -1,182 +1,182 @@
 {
-  "version": 1,
-  "reviewer": "engineering-agent; not independent release review",
-  "scope": "Public business UI contacts and explicit input/CSV examples, plus dependency licence metadata. No operational staff records or customer datasets. Exact bytes only.",
-  "entries": [
-    {
-      "path": "src/components/CivicHeroWidget.tsx",
-      "sha256": "55cf5ee102b687620d62423014c18765cac1a00ae9e727388b1364e9d4c47ed3",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/components/FloatingWhatsApp.tsx",
-      "sha256": "7512b2a9cc578b1fb590c3c4fd604c3de7a02320d6da1499ab45f118b56ab8f3",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/components/FormDaftar.tsx",
-      "sha256": "cc948ab563904ca904691f7d66eead36d3f494a6db438fc9b5892361e0f9876e",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/components/PublicFooter.tsx",
-      "sha256": "355bf99b9a5ebfe8dbdc9fc7efda38948ceebe6c3ba5f6c84ffbabb35f69e670",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/components/PublicNavbar.tsx",
-      "sha256": "c42a46264fd31430cb9b382040ce5cf0f19914a967da5c3dac9f044b1335f627",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/coverage-shared.ts",
-      "sha256": "358bf5436406fb69289e70cfe15c8c0bf7fd0993ce11d07b0e3c1431a0d6e4cb",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/katalog-produk.ts",
-      "sha256": "3a0a15a701fb1a92798110174ffd26467d59c70e601c4ea88d945508cfa4426c",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/seo.ts",
-      "sha256": "1807cd6dfbb5477adaf6aca8d0ed090e696d8757d6acd6e1a2a93944525dd47e",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/brand.ts",
-      "sha256": "c65e819478b9690db951789bc6fd9b005735087b002f08244bea3baafd9d7d3a",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/tenant/config.ts",
-      "sha256": "fbdbc5781972d38b961b413350921921007576e43993653bf6ac4c7006570cdb",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/tenant/url-helper.ts",
-      "sha256": "c154778dcd318c5448fcf32babe2cb7159f4d5af3d401bf3ee871b2b310735c4",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/components/core/O2WHeroCorePortal.tsx",
-      "sha256": "386941ef5a987ea49a639d11e57d8f08646e79cedbbd67ed40bfe090f7c422f2",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/bayar-tagihan/page.tsx",
-      "sha256": "2c55d1fa9d84d21a45fcdf56a080ab3ac76ca68036725e9d6171495d810b3d1a",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/invoice-tagihan/page.tsx",
-      "sha256": "dbb639605dd4749fd1e9ce649df5aaad8c01cc09a3210a3b3d9678095d760539",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/login/page.tsx",
-      "sha256": "2d09a83e700ae5207a5fbbebafdf7f357aa8b7f9aa38eee09b02ce23bdc0bb50",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/api/publik/reverse-geocode/route.ts",
-      "sha256": "2cdadf4cbb0ede0b7510dd0242fb01d796cc6a3301d508e94f770d7ab8085202",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/api/core/crm/route.ts",
-      "sha256": "d70d29ed79e38f8c6b8b8915608dedb3b4d8cb7de8574d6a707464893a17f35c",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(public)/bayar/page.tsx",
-      "sha256": "d9f51250521abfa88d3db4255eacc74ac1d37a341bcd335ea48109786a28cf86",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(public)/daftar/page.tsx",
-      "sha256": "92169156db2253e790b0e667433392c1e5df6350c611c9ee281a50bf049f463f",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(public)/mitra/page.tsx",
-      "sha256": "f1b5af8f6e5e5e0dd7f0d82e80e82a8d398da747da292b848d37f57c50f5d8d6",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(public)/marketplace/[slug]/page.tsx",
-      "sha256": "6e4f0246936331635d901b1e4985bed8e9a1c39c7008735939630939d230e5d0",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(public)/artikel/[slug]/page.tsx",
-      "sha256": "ef8e203d07ef253f83207fc27894cbb9e397b1ffd719612194c8e37d41a25462",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(admin)/crm-prospek/page.tsx",
-      "sha256": "05228dafee70a81678f33c846bda6b6609850dee5e7fd6526f10423423ff87cf",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(admin)/pelanggan/page.tsx",
-      "sha256": "07276f223dc8ee42924528e494f10ce4122d9766e2084c959beecd90001bf0ed",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(admin)/pengaturan/page.tsx",
-      "sha256": "0baf9e295624c8c13cc6506955c1cf68e1aaa4d6e757129a9c60f36f7cf6f06a",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(admin)/tenants/page.tsx",
-      "sha256": "5f60ffb2f83f2d215f3690c5587d130b96d40e979b63bac4207ec9af6e502861",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/app/(admin)/users/page.tsx",
-      "sha256": "1dac74e80c1896256cd84bbb150443903a9fb9a60db256bd0a6c5316b7c69915",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "package-lock.json",
-      "sha256": "e36261c3642a4c21fa5d8066b0872f9b5d25cfd524ac8d507799c32f115c416a",
-      "category": "dependency-license-contact"
-    },
-    {
-      "path": "prisma/schema.prisma",
-      "sha256": "c500d26fedb4163c7ad1ddbe2a70404f9a2255704577c488e9ea049ce30c5fb1",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "scripts/seed-demo.mjs",
-      "sha256": "84b32d13831972ce5ed1b714ae12751be048c3cb82557da111ee5e1ac167ae35",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/demo/security.ts",
-      "sha256": "f659a830683fd842f584eebc38bf259ebcc8a0c7695383f1fe027bae8ecf74a0",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "src/lib/demo/synthetic-seed.ts",
-      "sha256": "dd7ac64e6fa9c537363916a99229a014cb57ce8d18ad6622dd47b606bb95c389",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "tests/demo-isolation.test.ts",
-      "sha256": "a0e927dbc66bce625c98c8d55c39243fb24af1db1529970728366536e638c364",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "tests/phase9-1-remediation.test.ts",
-      "sha256": "5d91dc13a1bd8048d0461ca37a77ba7e5d7c52e0aa894e8b0a6c5a32c9bfae9e",
-      "category": "public-business-ui-and-examples"
-    },
-    {
-      "path": "tests/phase9-2-security.test.ts",
-      "sha256": "f2c43064d1dc3b10f81783493d004012dcb964a8fa7f449db00d7feb76e983b5",
-      "category": "public-business-ui-and-examples"
-    }
-  ]
+ "version": 1,
+ "reviewer": "engineering-agent; not independent release review",
+ "scope": "Public business UI contacts and explicit input/CSV examples, plus dependency licence metadata. No operational staff records or customer datasets. Exact bytes only.",
+ "entries": [
+  {
+   "path": "src/components/CivicHeroWidget.tsx",
+   "sha256": "55cf5ee102b687620d62423014c18765cac1a00ae9e727388b1364e9d4c47ed3",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/components/FloatingWhatsApp.tsx",
+   "sha256": "7512b2a9cc578b1fb590c3c4fd604c3de7a02320d6da1499ab45f118b56ab8f3",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/components/FormDaftar.tsx",
+   "sha256": "cc948ab563904ca904691f7d66eead36d3f494a6db438fc9b5892361e0f9876e",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/components/PublicFooter.tsx",
+   "sha256": "355bf99b9a5ebfe8dbdc9fc7efda38948ceebe6c3ba5f6c84ffbabb35f69e670",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/components/PublicNavbar.tsx",
+   "sha256": "c42a46264fd31430cb9b382040ce5cf0f19914a967da5c3dac9f044b1335f627",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/coverage-shared.ts",
+   "sha256": "358bf5436406fb69289e70cfe15c8c0bf7fd0993ce11d07b0e3c1431a0d6e4cb",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/katalog-produk.ts",
+   "sha256": "3a0a15a701fb1a92798110174ffd26467d59c70e601c4ea88d945508cfa4426c",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/seo.ts",
+   "sha256": "1807cd6dfbb5477adaf6aca8d0ed090e696d8757d6acd6e1a2a93944525dd47e",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/brand.ts",
+   "sha256": "c65e819478b9690db951789bc6fd9b005735087b002f08244bea3baafd9d7d3a",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/tenant/config.ts",
+   "sha256": "fbdbc5781972d38b961b413350921921007576e43993653bf6ac4c7006570cdb",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/tenant/url-helper.ts",
+   "sha256": "c154778dcd318c5448fcf32babe2cb7159f4d5af3d401bf3ee871b2b310735c4",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/components/core/O2WHeroCorePortal.tsx",
+   "sha256": "386941ef5a987ea49a639d11e57d8f08646e79cedbbd67ed40bfe090f7c422f2",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/bayar-tagihan/page.tsx",
+   "sha256": "2c55d1fa9d84d21a45fcdf56a080ab3ac76ca68036725e9d6171495d810b3d1a",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/invoice-tagihan/page.tsx",
+   "sha256": "dbb639605dd4749fd1e9ce649df5aaad8c01cc09a3210a3b3d9678095d760539",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/login/page.tsx",
+   "sha256": "2d09a83e700ae5207a5fbbebafdf7f357aa8b7f9aa38eee09b02ce23bdc0bb50",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/api/publik/reverse-geocode/route.ts",
+   "sha256": "2cdadf4cbb0ede0b7510dd0242fb01d796cc6a3301d508e94f770d7ab8085202",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/api/core/crm/route.ts",
+   "sha256": "d70d29ed79e38f8c6b8b8915608dedb3b4d8cb7de8574d6a707464893a17f35c",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(public)/bayar/page.tsx",
+   "sha256": "d9f51250521abfa88d3db4255eacc74ac1d37a341bcd335ea48109786a28cf86",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(public)/daftar/page.tsx",
+   "sha256": "92169156db2253e790b0e667433392c1e5df6350c611c9ee281a50bf049f463f",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(public)/mitra/page.tsx",
+   "sha256": "f1b5af8f6e5e5e0dd7f0d82e80e82a8d398da747da292b848d37f57c50f5d8d6",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(public)/marketplace/[slug]/page.tsx",
+   "sha256": "6e4f0246936331635d901b1e4985bed8e9a1c39c7008735939630939d230e5d0",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(public)/artikel/[slug]/page.tsx",
+   "sha256": "ef8e203d07ef253f83207fc27894cbb9e397b1ffd719612194c8e37d41a25462",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(admin)/crm-prospek/page.tsx",
+   "sha256": "05228dafee70a81678f33c846bda6b6609850dee5e7fd6526f10423423ff87cf",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(admin)/pelanggan/page.tsx",
+   "sha256": "07276f223dc8ee42924528e494f10ce4122d9766e2084c959beecd90001bf0ed",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(admin)/pengaturan/page.tsx",
+   "sha256": "0baf9e295624c8c13cc6506955c1cf68e1aaa4d6e757129a9c60f36f7cf6f06a",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(admin)/tenants/page.tsx",
+   "sha256": "5f60ffb2f83f2d215f3690c5587d130b96d40e979b63bac4207ec9af6e502861",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/app/(admin)/users/page.tsx",
+   "sha256": "1dac74e80c1896256cd84bbb150443903a9fb9a60db256bd0a6c5316b7c69915",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "package-lock.json",
+   "sha256": "e36261c3642a4c21fa5d8066b0872f9b5d25cfd524ac8d507799c32f115c416a",
+   "category": "dependency-license-contact"
+  },
+  {
+   "path": "prisma/schema.prisma",
+   "sha256": "c500d26fedb4163c7ad1ddbe2a70404f9a2255704577c488e9ea049ce30c5fb1",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "scripts/seed-demo.mjs",
+   "sha256": "84b32d13831972ce5ed1b714ae12751be048c3cb82557da111ee5e1ac167ae35",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/demo/security.ts",
+   "sha256": "4400152ac9b62349120a5c39f7bbb911802b3174506c4265d682e1e80abfb9ba",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "src/lib/demo/synthetic-seed.ts",
+   "sha256": "5829fed1600c29c52d0e69b20a76a527451f382b214cc91b8fc075a1531c6aa8",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "tests/demo-isolation.test.ts",
+   "sha256": "a0e927dbc66bce625c98c8d55c39243fb24af1db1529970728366536e638c364",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "tests/phase9-1-remediation.test.ts",
+   "sha256": "5d91dc13a1bd8048d0461ca37a77ba7e5d7c52e0aa894e8b0a6c5a32c9bfae9e",
+   "category": "public-business-ui-and-examples"
+  },
+  {
+   "path": "tests/phase9-2-security.test.ts",
+   "sha256": "f2c43064d1dc3b10f81783493d004012dcb964a8fa7f449db00d7feb76e983b5",
+   "category": "public-business-ui-and-examples"
+  }
+ ]
 }
