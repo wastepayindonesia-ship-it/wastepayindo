@@ -6,6 +6,7 @@ import {
   findTenantByDomain,
 } from "@/lib/server/identity-store";
 import { getSession } from "@/lib/auth";
+import { configuredAppMode } from "@/lib/demo/config";
 import { ROLE_HIERARCHY, hasRole, type Role } from "@/lib/rbac";
 import {
   TenantConfig,
@@ -17,6 +18,7 @@ import {
 import { normalizeHost, CORE_TENANT, KNOWN_TENANTS, registerDynamicTenant } from "./config";
 import { resolveTenantWithDbFallback, dbTenantToConfig, TENANT_REGISTRY_SELECT } from "./server-resolver";
 import { getTenantDb } from "./db-manager";
+import { applyDemoPreviewTenant } from "./demo-host";
 
 export type TenantContextResult =
   | {
@@ -47,7 +49,17 @@ export async function getTenantFromRequest(request?: Request | null): Promise<Te
   const rawHost = xForwardedHost || hostHeader || "";
   const cleanHost = normalizeHost(rawHost);
 
-  return resolveTenantWithDbFallback(cleanHost);
+  const resolved = await resolveTenantWithDbFallback(cleanHost);
+
+  // Mode Demo: satu host melayani beberapa tenant sintetis. Sesi preview yang
+  // sudah tertandatangani menentukan tenant aktifnya; tenant tetap harus
+  // terdaftar di registry preview sintetis (tidak ada data pelanggan asli).
+  if (configuredAppMode() === "demo") {
+    const session = await getSession(request as Request);
+    return applyDemoPreviewTenant(resolved, session);
+  }
+
+  return resolved;
 }
 
 /**

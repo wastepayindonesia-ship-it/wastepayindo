@@ -8,6 +8,7 @@ import { configuredAppMode, demoCanonicalOrigin, demoExternalEffectBlocked, demo
 import { loadDemoKeys } from '@/lib/demo/security';
 import { extractOrigin, isSameOriginRequest } from "@/lib/csrf";
 import { ROLE_HIERARCHY, type Role } from "@/lib/rbac";
+import { applyDemoPreviewTenant } from "@/lib/tenant/demo-host";
 import { allowAttempt, retryAfterSeconds } from "@/lib/rate-limit";
 import {
   resolveTenantByHost,
@@ -550,7 +551,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const tenantCtx = await resolveTenantWithDbFallback(rawHost);
+  let tenantCtx = await resolveTenantWithDbFallback(rawHost);
 
   if (!tenantCtx.isValid) {
     const isSuspended = Boolean(tenantCtx.isSuspended);
@@ -710,6 +711,7 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
   if (
     pathname === "/api/health" ||
     pathname.startsWith("/api/cron") ||
+    pathname.startsWith("/api/platform/demo-") ||
     (pathname.startsWith("/api/auth") && pathname !== "/api/auth/demo-reset") ||
     pathname.startsWith("/api/publik") ||
     pathname.startsWith("/api/public") ||
@@ -847,6 +849,15 @@ function isTenantOnlyPublicPath(lowerPath: string): boolean {
     request.cookies.get("__Host-session")?.value ||
     request.cookies.get("session")?.value;
   const user = token ? await verifySessionToken(token) : null;
+
+  // Di host Demo kanonik, sesi preview membawa tenant sintetisnya sendiri.
+  if (isDemo && user) {
+    tenantCtx = applyDemoPreviewTenant(tenantCtx, user);
+    reqHeaders.set("x-tenant-slug", tenantCtx.tenant.slug);
+    reqHeaders.set("x-tenant-id", tenantCtx.tenant.id);
+    reqHeaders.set("x-is-core", tenantCtx.isCore ? "1" : "0");
+  }
+
   if (user?.role === 'superadmin' && !tenantCtx.isCore && !isDemo) {
     // A tenant hostname is not a support-access grant.
     return pathname.startsWith('/api/')

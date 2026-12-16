@@ -1,5 +1,13 @@
 import { createHmac, scrypt, timingSafeEqual } from 'node:crypto';
 import { DEMO_ROLES, type DemoRole } from './config';
+import {
+  DEMO_PREVIEW_IDENTITY_TABLE,
+  DEMO_PREVIEW_ROLES,
+  DEMO_PREVIEW_TENANTS,
+  demoPreviewIdentityId,
+  isDemoPreviewRole,
+  type DemoPreviewRole,
+} from './preview';
 
 type Credential = { salt: string; hash: string };
 export type DemoKeyConfig = { key: Buffer; credentials: Record<DemoRole, Credential> };
@@ -99,8 +107,47 @@ export const DEMO_IDENTITIES: Record<DemoRole, DemoIdentityRecord> = {
   },
 };
 
+/**
+ * Identitas preview per tenant untuk Test Dashboard superadmin.
+ *
+ * Akun ini tidak dapat login lewat `/api/auth/login` (tidak ada di
+ * DEMO_IDENTITIES dan tidak punya hash password). Sesi hanya dibuat oleh
+ * endpoint pergantian sesi Demo yang memverifikasi sesi superadmin lebih dulu.
+ */
+const PREVIEW_NOMINATIVE: Record<DemoPreviewRole, string> = {
+  admin: 'Admin Mitra Preview',
+  operasional: 'Admin Operasional Preview',
+  kasir: 'Kasir Preview',
+  petugas: 'Driver Preview',
+  pelanggan: 'Warga Preview',
+};
+
+export const DEMO_PREVIEW_IDENTITIES: DemoIdentityRecord[] = DEMO_PREVIEW_TENANTS.flatMap(
+  (tenant) =>
+    DEMO_PREVIEW_ROLES.map((role) => {
+      const binding = DEMO_PREVIEW_IDENTITY_TABLE[tenant.id][role];
+      return {
+        id: binding.id,
+        email: `preview.${role}@${tenant.slug}.demo.invalid`,
+        username: `preview.${tenant.slug}.${role}`,
+        nama: `${PREVIEW_NOMINATIVE[role]} — ${tenant.namaMitra}`,
+        role,
+        tenantId: tenant.id,
+        customerId: role === 'pelanggan' ? binding.customerId : null,
+        estateId: binding.estateId,
+        petugasId: binding.petugasId,
+        tokenVersion: 1,
+        aktif: true,
+      } satisfies DemoIdentityRecord;
+    })
+);
+
 export function findDemoIdentityById(id: number): DemoIdentityRecord | null {
-  return Object.values(DEMO_IDENTITIES).find((u) => u.id === id) ?? null;
+  return (
+    Object.values(DEMO_IDENTITIES).find((u) => u.id === id) ??
+    DEMO_PREVIEW_IDENTITIES.find((u) => u.id === id) ??
+    null
+  );
 }
 
 export function findDemoIdentityByUsername(username: string): DemoIdentityRecord | null {
@@ -110,6 +157,21 @@ export function findDemoIdentityByUsername(username: string): DemoIdentityRecord
       (u) => u.username === clean || u.email.toLowerCase() === clean
     ) ?? null
   );
+}
+
+/** Lookup khusus identitas preview (tidak pernah dipakai untuk login password). */
+export function findDemoPreviewIdentity(
+  tenantId: string,
+  role: string
+): DemoIdentityRecord | null {
+  if (!isDemoPreviewRole(role)) return null;
+  const id = demoPreviewIdentityId(tenantId, role);
+  if (!id) return null;
+  return DEMO_PREVIEW_IDENTITIES.find((u) => u.id === id) ?? null;
+}
+
+export function isDemoPreviewIdentityId(id: number): boolean {
+  return DEMO_PREVIEW_IDENTITIES.some((u) => u.id === id);
 }
 
 export function loadDemoKeys(env = process.env): DemoKeyConfig | null {

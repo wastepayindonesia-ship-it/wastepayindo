@@ -5,6 +5,7 @@ import { withTenantRequest } from '@/lib/tenant/authorized-request';
 import { activeDriverTaskWhere, driverServiceDay, driverTaskDto, driverTaskSelect } from '@/lib/server/driver-assignment';
 import { handleDriverTaskReport } from '@/lib/server/driver-task-handlers';
 import { DriverWorkspaceClient, type DriverWorkspaceData } from '@/components/driver/DriverWorkspaceClient';
+import { DemoPreviewBanner } from '@/components/platform/DemoPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -197,5 +198,10 @@ export default async function DriverWorkspacePage({
 
   if (!fullResult.ok || !fullResult.data) redirect('/login?error=akses');
   void reportTask;
-  return <DriverWorkspaceClient data={fullResult.data} />;
+  return (
+    <>
+      <DemoPreviewBanner />
+      <DriverWorkspaceClient data={fullResult.data} />
+    </>
+  );
 }

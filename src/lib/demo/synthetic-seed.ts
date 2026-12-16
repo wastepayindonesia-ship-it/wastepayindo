@@ -1,4 +1,4 @@
-import { DEMO_IDENTITIES } from './security';
+import { DEMO_IDENTITIES, DEMO_PREVIEW_IDENTITIES } from './security';
 
 const DEPOK_KECAMATAN_LIST = [
   'Beji', 'Bojongsari', 'Cilodong', 'Cimanggis', 'Cinere',
@@ -151,7 +151,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       slug: 'mitra-cinere',
       namaMitra: 'Mitra Asri Cinere (Demo)',
       penanggungJawab: 'Koordinator Cinere (Demo)',
-      status: 'suspend',
+      status: 'aktif',
       tipePengelola: 'tps3r',
       paketLangganan: 'starter',
       customDomain: null,
@@ -256,6 +256,21 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       updatedAt: daysAgo(1),
     },
     {
+      id: 'sub-demo-3',
+      tenantId: 'tenant-demo-cinere',
+      planName: 'starter',
+      status: 'aktif',
+      startDate: daysAgo(60),
+      endDate: null,
+      billingCycle: 'monthly',
+      pricePerMonth: 349000,
+      domainSetupFee: 0,
+      setupFeePaid: true,
+      autoRenew: true,
+      createdAt: daysAgo(60),
+      updatedAt: daysAgo(1),
+    },
+    {
       id: 'sub-demo-2',
       tenantId: 'tenant-demo-sawangan',
       planName: 'pro',
@@ -350,6 +365,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', nama: 'Sukamaju', kode: 'SKM', kecamatan: 'Cilodong', kota: 'Kota Depok', createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-demo-sawangan', nama: 'Sawangan Baru', kode: 'SWB', kecamatan: 'Sawangan', kota: 'Kota Depok', createdAt: daysAgo(120), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-demo-cinere', nama: 'Cinere', kode: 'CNR', kecamatan: 'Cinere', kota: 'Kota Depok', createdAt: daysAgo(60), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-demo-cinere', nama: 'Cinere Kolong', kode: 'CNK', kecamatan: 'Cinere', kota: 'Kota Depok', createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Zona = [
@@ -358,6 +374,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', nama: 'Zona Jatimulya Barat', keterangan: 'Perumahan Griya Asri', warna: '#3b82f6', kelurahanId: 2, createdAt: daysAgo(140), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-pilot-upsheru', nama: 'Zona Sukamaju Timur', keterangan: 'Komersial & Ruko', warna: '#f59e0b', kelurahanId: 3, createdAt: daysAgo(130), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-demo-sawangan', nama: 'Zona Sawangan Utama', keterangan: 'Perumahan Sawangan', warna: '#8b5cf6', kelurahanId: 4, createdAt: daysAgo(110), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-demo-cinere', nama: 'Zona Cinere Utama', keterangan: 'Perumahan Cinere', warna: '#0ea5e9', kelurahanId: 5, createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Wilayah = [
@@ -367,6 +384,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 4, tenantId: 'tenant-pilot-upsheru', nama: 'RT 01 / RW 03 Jatimulya', rt: '01', rw: '03', kelurahanId: 2, zonaId: 3, createdAt: daysAgo(140), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-pilot-upsheru', nama: 'RT 02 / RW 05 Sukamaju', rt: '02', rw: '05', kelurahanId: 3, zonaId: 4, createdAt: daysAgo(130), updatedAt: daysAgo(1) },
     { id: 6, tenantId: 'tenant-demo-sawangan', nama: 'RT 01 / RW 01 Sawangan', rt: '01', rw: '01', kelurahanId: 4, zonaId: 5, createdAt: daysAgo(110), updatedAt: daysAgo(1) },
+    { id: 7, tenantId: 'tenant-demo-cinere', nama: 'RT 01 / RW 01 Cinere', rt: '01', rw: '01', kelurahanId: 5, zonaId: 6, createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const KategoriTarif = [
@@ -375,6 +393,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', kategori: 'level_3', label: 'Ruko / UMKM & Usaha Kecil', tarif: 100000, deskripsi: 'Rutin 3–4x / minggu (Niaga & Usaha)', createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-pilot-upsheru', kategori: 'level_4', label: 'Kosan / Rumah Makan', tarif: 150000, deskripsi: 'Rutin 4–5x / minggu (Volume Komersial)', createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-demo-sawangan', kategori: 'level_1', label: 'Rumah Tangga Sawangan', tarif: 40000, deskripsi: 'Tarif standar Sawangan', createdAt: daysAgo(120), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-demo-cinere', kategori: 'level_1', label: 'Rumah Tangga Cinere', tarif: 45000, deskripsi: 'Tarif standar Cinere', createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Paket = [
@@ -382,6 +401,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 2, tenantId: 'tenant-pilot-upsheru', kode: 'paket_cluster', nama: 'Paket Cluster (3x/Minggu)', harga: 50000, deskripsi: 'Pengangkutan Senin, Rabu, Jumat untuk perumahan cluster', createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 3, tenantId: 'tenant-pilot-upsheru', kode: 'paket_niaga', nama: 'Paket Komersial (Niaga)', harga: 100000, deskripsi: 'Pengangkutan intensif ruko, warung, dan UMKM', createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-demo-sawangan', kode: 'paket_sawangan', nama: 'Paket Sawangan Standar', harga: 40000, deskripsi: 'Selasa & Jumat', createdAt: daysAgo(120), updatedAt: daysAgo(1) },
+    { id: 5, tenantId: 'tenant-demo-cinere', kode: 'paket_cinere', nama: 'Paket Cinere Standar', harga: 45000, deskripsi: 'Senin & Kamis', createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Estate = [
@@ -389,6 +409,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 2, tenantId: 'tenant-pilot-upsheru', kode: 'EST-JTM-02', nama: 'Griya Jatimulya Asri', alamat: 'Jl. Jatimulya Simulasi No. 8', kota: 'Kota Depok', kecamatan: 'Cilodong', status: 'aktif', catatan: 'Perumahan tahap 2', createdAt: daysAgo(140), updatedAt: daysAgo(2) },
     { id: 3, tenantId: 'tenant-pilot-upsheru', kode: 'EST-SKM-03', nama: 'Komplek Sukamaju Permai', alamat: 'Jl. Sukamaju Simulasi No. 14', kota: 'Kota Depok', kecamatan: 'Cilodong', status: 'aktif', catatan: null, createdAt: daysAgo(120), updatedAt: daysAgo(3) },
     { id: 4, tenantId: 'tenant-demo-sawangan', kode: 'EST-SWB-01', nama: 'Taman Sawangan Regency', alamat: 'Jl. Sawangan Simulasi No. 3', kota: 'Kota Depok', kecamatan: 'Sawangan', status: 'aktif', catatan: null, createdAt: daysAgo(110), updatedAt: daysAgo(2) },
+    { id: 5, tenantId: 'tenant-demo-cinere', kode: 'EST-CNR-01', nama: 'Cinere Residence', alamat: 'Jl. Cinere Simulasi No. 7', kota: 'Kota Depok', kecamatan: 'Cinere', status: 'aktif', catatan: 'Estate demo Cinere', createdAt: daysAgo(60), updatedAt: daysAgo(2) },
   ];
 
   const EstateArea = [
@@ -397,10 +418,11 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', estateId: 2, tipe: 'blok', nama: 'Blok C (Anggrek)', urutan: 1, createdAt: daysAgo(140), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-pilot-upsheru', estateId: 3, tipe: 'blok', nama: 'Blok D (Kenanga)', urutan: 1, createdAt: daysAgo(120), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-demo-sawangan', estateId: 4, tipe: 'cluster', nama: 'Cluster Dahlia', urutan: 1, createdAt: daysAgo(110), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-demo-cinere', estateId: 5, tipe: 'cluster', nama: 'Cluster Melati', urutan: 1, createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const User = [
-    ...Object.values(DEMO_IDENTITIES).map((u) => ({
+    ...[...Object.values(DEMO_IDENTITIES), ...DEMO_PREVIEW_IDENTITIES].map((u) => ({
       id: u.id,
       email: u.email,
       password: 'demo-scrypt-only-never-used',
@@ -419,7 +441,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 9011, email: 'petugas3@wastepay.demo.invalid', password: 'disabled', nama: 'Dedi Pratama (Driver Demo 3)', role: 'petugas', customerId: null, noTelepon: '08000000911', foto: null, aktif: true, tokenVersion: 1, tenantId: 'tenant-pilot-upsheru', createdAt: daysAgo(120), updatedAt: daysAgo(1) },
   ];
 
-  const TenantMembership = Object.values(DEMO_IDENTITIES)
+  const TenantMembership = [...Object.values(DEMO_IDENTITIES), ...DEMO_PREVIEW_IDENTITIES]
     .filter((u) => u.role !== 'superadmin')
     .map((u, idx) => ({
       id: idx + 1,
@@ -438,6 +460,9 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', userId: 9011, nama: 'Dedi Pratama (Petugas Demo)', noTelepon: '08000000303', email: 'petugas3@wastepay.demo.invalid', jabatan: 'angkut,survei,tagih', kelurahanId: 2, wilayahId: 4, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(120), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-pilot-upsheru', userId: null, nama: 'Rudi Hartono (Cadangan)', noTelepon: '08000000304', email: 'driver4@wastepay.demo.invalid', jabatan: 'angkut', kelurahanId: 3, wilayahId: 5, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(100), updatedAt: daysAgo(1) },
     { id: 5, tenantId: 'tenant-demo-sawangan', userId: null, nama: 'Eko Prasetyo (Sawangan)', noTelepon: '08000000305', email: 'driver5@wastepay.demo.invalid', jabatan: 'angkut', kelurahanId: 4, wilayahId: 6, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(90), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-pilot-upsheru', userId: 9104, nama: 'Driver Preview — Mitra Hijau Depok (Demo)', noTelepon: '08000000306', email: 'preview.petugas@upsheru.demo.invalid', jabatan: 'angkut', kelurahanId: 1, wilayahId: 1, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 7, tenantId: 'tenant-demo-sawangan', userId: 9114, nama: 'Driver Preview — Mitra Bersih Sawangan (Demo)', noTelepon: '08000000307', email: 'preview.petugas@mitra-sawangan.demo.invalid', jabatan: 'angkut', kelurahanId: 4, wilayahId: 6, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 8, tenantId: 'tenant-demo-cinere', userId: 9124, nama: 'Driver Preview — Mitra Asri Cinere (Demo)', noTelepon: '08000000308', email: 'preview.petugas@mitra-cinere.demo.invalid', jabatan: 'angkut', kelurahanId: 5, wilayahId: 7, aktif: true, foto: null, trackingToken: null, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
   ];
 
   const ZonaPetugas = [
@@ -446,6 +471,9 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, zonaId: 3, petugasId: 3 },
     { id: 4, zonaId: 4, petugasId: 4 },
     { id: 5, zonaId: 5, petugasId: 5 },
+    { id: 6, zonaId: 1, petugasId: 6 },
+    { id: 7, zonaId: 5, petugasId: 7 },
+    { id: 8, zonaId: 6, petugasId: 8 },
   ];
 
   const Kendaraan = [
@@ -454,17 +482,22 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 3, tenantId: 'tenant-pilot-upsheru', nama: 'Gerobak Motor Jatimulya 03', platNomor: 'B 9003 DEMO', jenis: 'gerobak', kapasitas: 1000, petugasId: 3, aktif: true, deletedAt: null, createdAt: daysAgo(120), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-pilot-upsheru', nama: 'Pickup Cadangan Sukamaju 04', platNomor: 'B 9004 DEMO', jenis: 'pickup', kapasitas: 2000, petugasId: 4, aktif: false, deletedAt: null, createdAt: daysAgo(90), updatedAt: daysAgo(10) },
     { id: 5, tenantId: 'tenant-demo-sawangan', nama: 'Dump Truck Sawangan 01', platNomor: 'B 9005 DEMO', jenis: 'dump_truck', kapasitas: 6000, petugasId: 5, aktif: true, deletedAt: null, createdAt: daysAgo(90), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-pilot-upsheru', nama: 'Pickup Preview Kalibaru 06', platNomor: 'B 9006 DEMO', jenis: 'pickup', kapasitas: 2000, petugasId: 6, aktif: true, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 7, tenantId: 'tenant-demo-sawangan', nama: 'Pickup Preview Sawangan 07', platNomor: 'B 9007 DEMO', jenis: 'pickup', kapasitas: 2000, petugasId: 7, aktif: true, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 8, tenantId: 'tenant-demo-cinere', nama: 'Pickup Preview Cinere 08', platNomor: 'B 9008 DEMO', jenis: 'pickup', kapasitas: 2000, petugasId: 8, aktif: true, deletedAt: null, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
   ];
 
   const TitikTransit = [
     { id: 1, tenantId: 'tenant-pilot-upsheru', nama: 'TPST Kalibaru Simulasi', alamat: 'Jl. Simulasi TPST No. 1, Cilodong', latitude: -6.4321, longitude: 106.8352, aktif: true, catatan: 'Pemilahan organik & anorganik', createdAt: daysAgo(160), updatedAt: daysAgo(1) },
     { id: 2, tenantId: 'tenant-pilot-upsheru', nama: 'Lapak Daur Ulang Jatimulya', alamat: 'Jl. Simulasi Lapak No. 4, Cilodong', latitude: -6.4415, longitude: 106.8289, aktif: true, catatan: 'Drop point kardus & plastik', createdAt: daysAgo(120), updatedAt: daysAgo(1) },
     { id: 3, tenantId: 'tenant-demo-sawangan', nama: 'TPST Sawangan Baru', alamat: 'Jl. Simulasi Sawangan KM 4', latitude: -6.4021, longitude: 106.7745, aktif: true, catatan: 'Transit mitra Sawangan', createdAt: daysAgo(90), updatedAt: daysAgo(1) },
+    { id: 4, tenantId: 'tenant-demo-cinere', nama: 'TPST Cinere Simulasi', alamat: 'Jl. Cinere Simulasi No. 9', latitude: -6.4521, longitude: 106.7912, aktif: true, catatan: 'Transit mitra Cinere', createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Tpa = [
     { id: 1, tenantId: 'tenant-pilot-upsheru', nama: 'TPA Cipayung (Simulasi)', alamat: 'Kel. Cipayung Jaya, Kec. Cipayung', kota: 'Kota Depok', jarak: 8.5, aktif: true, createdAt: daysAgo(180), updatedAt: daysAgo(1) },
     { id: 2, tenantId: 'tenant-pilot-upsheru', nama: 'Fasilitas RDF Nambo (Simulasi)', alamat: 'Klapanunggal, Kab. Bogor', kota: 'Kab. Bogor', jarak: 22.0, aktif: true, createdAt: daysAgo(150), updatedAt: daysAgo(1) },
+    { id: 3, tenantId: 'tenant-demo-cinere', nama: 'TPA Cinere Simulasi', alamat: 'Kel. Cinere, Kec. Cinere', kota: 'Kota Depok', jarak: 6.2, aktif: true, createdAt: daysAgo(60), updatedAt: daysAgo(1) },
   ];
 
   const Rute = [
@@ -472,6 +505,9 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     { id: 2, tenantId: 'tenant-pilot-upsheru', nama: 'Rute A2 · Kalibaru Selatan', hari: 'Selasa, Jumat', jam: '07:30', aktif: true, wilayahId: 3, kelurahanId: 1, zonaId: 2, kendaraanId: 2, petugasId: 2, createdAt: daysAgo(140), updatedAt: daysAgo(1) },
     { id: 3, tenantId: 'tenant-pilot-upsheru', nama: 'Rute B1 · Griya Jatimulya', hari: 'Rabu, Sabtu', jam: '08:00', aktif: true, wilayahId: 4, kelurahanId: 2, zonaId: 3, kendaraanId: 3, petugasId: 3, createdAt: daysAgo(130), updatedAt: daysAgo(1) },
     { id: 4, tenantId: 'tenant-demo-sawangan', nama: 'Rute S1 · Taman Sawangan', hari: 'Senin, Kamis', jam: '07:00', aktif: true, wilayahId: 6, kelurahanId: 4, zonaId: 5, kendaraanId: 5, petugasId: 5, createdAt: daysAgo(100), updatedAt: daysAgo(1) },
+    { id: 5, tenantId: 'tenant-pilot-upsheru', nama: 'Rute Preview P1 · Kalibaru', hari: 'Senin, Rabu, Jumat', jam: '07:00', aktif: true, wilayahId: 1, kelurahanId: 1, zonaId: 1, kendaraanId: 6, petugasId: 6, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 6, tenantId: 'tenant-demo-sawangan', nama: 'Rute Preview S1 · Sawangan', hari: 'Selasa, Kamis', jam: '07:00', aktif: true, wilayahId: 6, kelurahanId: 4, zonaId: 5, kendaraanId: 7, petugasId: 7, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
+    { id: 7, tenantId: 'tenant-demo-cinere', nama: 'Rute Preview C1 · Cinere', hari: 'Senin, Kamis', jam: '07:00', aktif: true, wilayahId: 7, kelurahanId: 5, zonaId: 6, kendaraanId: 8, petugasId: 8, createdAt: daysAgo(30), updatedAt: daysAgo(1) },
   ];
 
   const House: any[] = [];
@@ -488,23 +524,28 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     'Sari Melati', 'Bagus Santoso', 'Putri Amelia', 'Galih Permadi', 'Rina Oktavia',
   ];
 
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= 45; i++) {
     const isPilot = i <= 30;
-    const tenantId = isPilot ? 'tenant-pilot-upsheru' : 'tenant-demo-sawangan';
-    const estateId = !isPilot ? 4 : i <= 16 ? 1 : i <= 24 ? 2 : 3;
-    const areaId = !isPilot ? 5 : i <= 8 ? 1 : i <= 16 ? 2 : i <= 24 ? 3 : 4;
-    const kelurahanId = !isPilot ? 4 : i <= 16 ? 1 : i <= 24 ? 2 : 3;
-    const wilayahId = !isPilot ? 6 : i <= 8 ? 1 : i <= 12 ? 2 : i <= 16 ? 3 : i <= 24 ? 4 : 5;
-    const kodePrefix = kelurahanId === 1 ? 'KAL' : kelurahanId === 2 ? 'JTM' : kelurahanId === 3 ? 'SKM' : 'SWB';
-    const kodePelanggan = `${kodePrefix}-${String(i).padStart(3, '0')}`;
-    const blok = areaId === 1 ? 'A' : areaId === 2 ? 'B' : areaId === 3 ? 'C' : areaId === 4 ? 'D' : 'S';
-    const houseCode = `${blok}-${String(((i - 1) % 16) + 1).padStart(2, '0')}`;
-    const alamat = `Blok ${blok} No. ${((i - 1) % 16) + 1}, ${Estate.find((e) => e.id === estateId)?.nama}`;
+    const isCinere = i > 40;
+    const tenantId = isCinere
+      ? 'tenant-demo-cinere'
+      : isPilot
+      ? 'tenant-pilot-upsheru'
+      : 'tenant-demo-sawangan';
+    const estateId = isCinere ? 5 : !isPilot ? 4 : i <= 16 ? 1 : i <= 24 ? 2 : 3;
+    const areaId = isCinere ? 6 : !isPilot ? 5 : i <= 8 ? 1 : i <= 16 ? 2 : i <= 24 ? 3 : 4;
+    const kelurahanId = isCinere ? 5 : !isPilot ? 4 : i <= 16 ? 1 : i <= 24 ? 2 : 3;
+    const wilayahId = isCinere ? 7 : !isPilot ? 6 : i <= 8 ? 1 : i <= 12 ? 2 : i <= 16 ? 3 : i <= 24 ? 4 : 5;
+    const kodePrefix = isCinere ? 'CNR' : kelurahanId === 1 ? 'KAL' : kelurahanId === 2 ? 'JTM' : kelurahanId === 3 ? 'SKM' : 'SWB';
+    const kodePelanggan = `${kodePrefix}-${String(isCinere ? i - 40 : i).padStart(3, '0')}`;
+    const blok = isCinere ? 'M' : areaId === 1 ? 'A' : areaId === 2 ? 'B' : areaId === 3 ? 'C' : areaId === 4 ? 'D' : 'S';
+    const houseCode = isCinere ? `M-${String(i - 40).padStart(2, '0')}` : `${blok}-${String(((i - 1) % 16) + 1).padStart(2, '0')}`;
+    const alamat = `Blok ${blok} No. ${isCinere ? i - 40 : ((i - 1) % 16) + 1}, ${Estate.find((e) => e.id === estateId)?.nama}`;
     const sumberAkuisisi = i % 2 === 0 ? 'WASTEPAY' : 'MITRA';
     const komisiRate = sumberAkuisisi === 'WASTEPAY' ? 10 : 5;
-    const paketId = !isPilot ? 4 : i <= 16 ? 2 : i % 5 === 0 ? 3 : 1;
-    const tarifNominal = !isPilot ? 40000 : paketId === 2 ? 50000 : paketId === 3 ? 85000 : 35000;
-    const kategori = paketId === 2 ? 'level_2' : paketId === 3 ? 'level_3' : 'level_1';
+    const paketId = isCinere ? 5 : !isPilot ? 4 : i <= 16 ? 2 : i % 5 === 0 ? 3 : 1;
+    const tarifNominal = isCinere ? 45000 : !isPilot ? 40000 : paketId === 2 ? 50000 : paketId === 3 ? 85000 : 35000;
+    const kategori = isCinere ? 'level_1' : paketId === 2 ? 'level_2' : paketId === 3 ? 'level_3' : 'level_1';
 
     House.push({
       id: i,
@@ -521,7 +562,9 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       updatedAt: daysAgo(1),
     });
 
-    const nama = isPilot
+    const nama = isCinere
+      ? `Warga Cinere Simulasi ${i - 40}`
+      : isPilot
       ? demoCustomerNames[i - 1]
       : `Warga Sawangan Simulasi ${i - 30}`;
 
@@ -576,7 +619,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       updatedAt: daysAgo(1),
     });
 
-    const ruteId = !isPilot ? 4 : i <= 12 ? 1 : i <= 16 ? 2 : 3;
+    const ruteId = isCinere ? 7 : !isPilot ? 4 : i <= 12 ? 1 : i <= 16 ? 2 : 3;
     Jadwal.push({
       id: i,
       tenantId,
@@ -600,6 +643,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
   const ledgerRunningBalance: Record<string, number> = {
     'tenant-pilot-upsheru': 0,
     'tenant-demo-sawangan': 0,
+    'tenant-demo-cinere': 0,
   };
 
   for (const p of Pelanggan) {
@@ -751,10 +795,11 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
   for (const p of Pelanggan) {
     if (p.status === 'calon') continue;
     const isEstate1 = p.houseId <= 16;
-    const petugasId = p.tenantId === 'tenant-demo-sawangan' ? 5 : isEstate1 ? (p.id <= 10 ? 1 : 2) : 3;
+    const isCinereRow = p.tenantId === 'tenant-demo-cinere';
+    const petugasId = isCinereRow ? 8 : p.tenantId === 'tenant-demo-sawangan' ? 5 : isEstate1 ? (p.id <= 10 ? 1 : 2) : 3;
     const kendaraanId = petugasId;
     const jadwalId = p.id;
-    const zonaId = p.tenantId === 'tenant-demo-sawangan' ? 5 : isEstate1 ? (p.id <= 10 ? 1 : 2) : 3;
+    const zonaId = isCinereRow ? 6 : p.tenantId === 'tenant-demo-sawangan' ? 5 : isEstate1 ? (p.id <= 10 ? 1 : 2) : 3;
 
     Pengangkutan.push({
       id: pengangkutanId++,
@@ -764,7 +809,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       kendaraanId,
       jadwalId,
       zonaId,
-      tpaId: p.tenantId === 'tenant-pilot-upsheru' ? 1 : null,
+      tpaId: p.tenantId === 'tenant-pilot-upsheru' ? 1 : p.tenantId === 'tenant-demo-cinere' ? 3 : null,
       tanggal: daysAgo(3),
       status: p.id % 9 === 0 ? 'kosong' : 'diambil',
       volume: 0.25,
@@ -780,7 +825,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
     });
 
     const todayStatus =
-      p.id <= 6
+      p.id <= 6 || p.id > 40
         ? 'terjadwal'
         : p.id <= 10
         ? 'diambil'
@@ -795,7 +840,7 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       kendaraanId,
       jadwalId,
       zonaId,
-      tpaId: p.tenantId === 'tenant-pilot-upsheru' ? 1 : null,
+      tpaId: p.tenantId === 'tenant-pilot-upsheru' ? 1 : p.tenantId === 'tenant-demo-cinere' ? 3 : null,
       tanggal: todayStart,
       status: todayStatus,
       volume: todayStatus === 'diambil' ? 0.3 : 0,
@@ -809,6 +854,51 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       createdAt: todayStart,
       updatedAt: todayStart,
     });
+  }
+
+  // Tugas hari ini untuk identitas Driver preview (upsheru petugas 6, sawangan petugas 7).
+  const previewDriverTasks = [
+    { tenantId: 'tenant-pilot-upsheru', petugasId: 6, kendaraanId: 6, ruteId: 5, zonaId: 1, pelangganIds: [1, 2] },
+    { tenantId: 'tenant-demo-sawangan', petugasId: 7, kendaraanId: 7, ruteId: 6, zonaId: 5, pelangganIds: [31, 33] },
+  ];
+  let previewJadwalId = 101;
+  for (const group of previewDriverTasks) {
+    for (const pelangganId of group.pelangganIds) {
+      const jadwalId = previewJadwalId++;
+      Jadwal.push({
+        id: jadwalId,
+        tenantId: group.tenantId,
+        pelangganId,
+        ruteId: group.ruteId,
+        hari: 'Senin',
+        jam: '07:00',
+        aktif: true,
+        createdAt: daysAgo(30),
+        updatedAt: daysAgo(1),
+      });
+      Pengangkutan.push({
+        id: pengangkutanId++,
+        tenantId: group.tenantId,
+        pelangganId,
+        petugasId: group.petugasId,
+        kendaraanId: group.kendaraanId,
+        jadwalId,
+        zonaId: group.zonaId,
+        tpaId: group.tenantId === 'tenant-pilot-upsheru' ? 1 : null,
+        tanggal: todayStart,
+        status: 'terjadwal',
+        volume: 0,
+        berat: 0,
+        jenisSampah: 'campuran',
+        catatan: 'Tugas driver preview (simulasi)',
+        fotoBukti: null,
+        latitude: -6.431,
+        longitude: 106.834,
+        deletedAt: null,
+        createdAt: todayStart,
+        updatedAt: todayStart,
+      });
+    }
   }
 
   const Komplain = [
@@ -891,10 +981,16 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
   const Absensi = [
     { id: 1, tenantId: 'tenant-pilot-upsheru', petugasId: 1, waktuMasuk: todayStart, lokasiMasuk: '-6.4321,106.8352', waktuSelesai: null, lokasiSelesai: null, status: 'hadir', catatan: 'Shift pagi Dump Truck 01' },
     { id: 2, tenantId: 'tenant-pilot-upsheru', petugasId: 2, waktuMasuk: todayStart, lokasiMasuk: '-6.4330,106.8360', waktuSelesai: null, lokasiSelesai: null, status: 'hadir', catatan: 'Shift pagi Pickup 02' },
+    { id: 3, tenantId: 'tenant-pilot-upsheru', petugasId: 6, waktuMasuk: todayStart, lokasiMasuk: '-6.4310,106.8340', waktuSelesai: null, lokasiSelesai: null, status: 'hadir', catatan: 'Shift pagi driver preview' },
+    { id: 4, tenantId: 'tenant-demo-sawangan', petugasId: 7, waktuMasuk: todayStart, lokasiMasuk: '-6.4021,106.7745', waktuSelesai: null, lokasiSelesai: null, status: 'hadir', catatan: 'Shift pagi driver preview' },
+    { id: 5, tenantId: 'tenant-demo-cinere', petugasId: 8, waktuMasuk: todayStart, lokasiMasuk: '-6.4521,106.7912', waktuSelesai: null, lokasiSelesai: null, status: 'hadir', catatan: 'Shift pagi driver preview' },
   ];
 
   const KlaimPetugas = [
     { id: 1, tenantId: 'tenant-pilot-upsheru', petugasId: 1, tanggal: daysAgo(1), kategori: 'bbm', nominal: 120000, keterangan: 'Reimburse BBM rute tambahan Kalibaru', fotoBukti: null, status: 'menunggu', catatanAdmin: null, diperiksaById: null, waktuDiperiksa: null },
+    { id: 2, tenantId: 'tenant-pilot-upsheru', petugasId: 6, tanggal: daysAgo(1), kategori: 'bbm', nominal: 90000, keterangan: 'Reimburse BBM driver preview', fotoBukti: null, status: 'menunggu', catatanAdmin: null, diperiksaById: null, waktuDiperiksa: null },
+    { id: 3, tenantId: 'tenant-demo-sawangan', petugasId: 7, tanggal: daysAgo(1), kategori: 'operasional', nominal: 65000, keterangan: 'Konsumsi driver preview Sawangan', fotoBukti: null, status: 'menunggu', catatanAdmin: null, diperiksaById: null, waktuDiperiksa: null },
+    { id: 4, tenantId: 'tenant-demo-cinere', petugasId: 8, tanggal: daysAgo(1), kategori: 'bbm', nominal: 70000, keterangan: 'Reimburse BBM driver preview Cinere', fotoBukti: null, status: 'menunggu', catatanAdmin: null, diperiksaById: null, waktuDiperiksa: null },
   ];
 
   const Pengumuman = [
@@ -1090,6 +1186,59 @@ export function createSyntheticSeedData(now = new Date()): SyntheticDatabaseStat
       updatedAt: daysAgo(2),
     },
   ];
+
+  // Order pickup untuk identitas Driver preview (agar tab pickup memiliki data).
+  const previewPickupOrders = [
+    { id: 3, tenantId: 'tenant-pilot-upsheru', noOrder: 'PKP/DEMO/0003', pelangganId: 2, namaPemesan: 'Bambang Kusumo', noTelepon: '08000010002', alamat: 'Blok A No. 2, Cluster Kalibaru Residence', patokan: 'Samping pos satpam', kelurahan: 'Kalibaru', kecamatan: 'Cilodong', kategoriPickupId: 2, estimasiMuatan: '2 karung daun', estimasiBiaya: 75000, biayaFinal: 75000, petugasId: 6, kendaraanId: 6, status: 'ditugaskan', statusBayar: 'belum_bayar', metodeBayar: 'cod' },
+    { id: 4, tenantId: 'tenant-demo-sawangan', noOrder: 'PKP/DEMO/0004', pelangganId: 31, namaPemesan: 'Warga Sawangan Simulasi 1', noTelepon: '08000010031', alamat: 'Blok S No. 1, Taman Sawangan Regency', patokan: 'Depan taman blok S', kelurahan: 'Sawangan Baru', kecamatan: 'Sawangan', kategoriPickupId: 2, estimasiMuatan: '1 karung ranting', estimasiBiaya: 75000, biayaFinal: 75000, petugasId: 7, kendaraanId: 7, status: 'ditugaskan', statusBayar: 'belum_bayar', metodeBayar: 'cod' },
+    { id: 5, tenantId: 'tenant-demo-cinere', noOrder: 'PKP/DEMO/0005', pelangganId: 41, namaPemesan: 'Warga Cinere Simulasi 1', noTelepon: '08000010041', alamat: 'Blok M No. 1, Cinere Residence', patokan: 'Depan pos blok M', kelurahan: 'Cinere', kecamatan: 'Cinere', kategoriPickupId: 2, estimasiMuatan: '2 karung daun', estimasiBiaya: 75000, biayaFinal: 75000, petugasId: 8, kendaraanId: 8, status: 'ditugaskan', statusBayar: 'belum_bayar', metodeBayar: 'cod' },
+  ];
+  for (const o of previewPickupOrders) {
+    PesananPickup.push({
+      id: o.id,
+      tenantId: o.tenantId,
+      noOrder: o.noOrder,
+      pelangganId: o.pelangganId,
+      namaPemesan: o.namaPemesan,
+      noTelepon: o.noTelepon,
+      alamat: o.alamat,
+      patokan: o.patokan,
+      kelurahan: o.kelurahan,
+      kecamatan: o.kecamatan,
+      latitude: -6.431,
+      longitude: 106.834,
+      kategoriPickupId: o.kategoriPickupId,
+      estimasiMuatan: o.estimasiMuatan,
+      fotoSampah: null,
+      tanggalJemput: todayStart,
+      waktuJemput: 'pagi',
+      estimasiBiaya: o.estimasiBiaya,
+      biayaFinal: o.biayaFinal,
+      biayaTambahan: 0,
+      diskon: 0,
+      alasanPenyesuaianHarga: null,
+      metodeBayar: o.metodeBayar,
+      metodeBayarAktual: null,
+      statusBayar: o.statusBayar,
+      setoranStatus: 'belum_disetor',
+      jumlahDibayar: null,
+      kembalian: null,
+      buktiBayar: null,
+      verifiedPaymentAt: null,
+      verifiedPaymentById: null,
+      cashSettledAt: null,
+      cashSettledById: null,
+      status: o.status,
+      catatanPetugas: null,
+      fotoSelesai: null,
+      lastForwardedAt: null,
+      lastForwardedTo: null,
+      petugasId: o.petugasId,
+      kendaraanId: o.kendaraanId,
+      createdAt: daysAgo(1),
+      updatedAt: daysAgo(1),
+    });
+  }
 
   const Notifikasi = [
     { id: 1, tenantId: 'tenant-pilot-upsheru', pelangganId: 1, tipe: 'tagihan_jatuh_tempo', judul: 'Tagihan Bulan Berjalan (Simulasi)', pesan: 'Tagihan iuran kebersihan periode berjalan siap dibayar (Simulasi Demo).', penerima: '08000010001', status: 'simulasi_demo', dikirimPada: daysAgo(2), error: null, createdById: 9002, createdAt: daysAgo(2) },

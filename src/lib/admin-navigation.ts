@@ -41,6 +41,7 @@ import {
   Leaf,
   Sliders,
   ClipboardCheck,
+  FlaskConical,
 } from "lucide-react";
 import { getAllowedMenus } from "@/lib/rbac";
 import { isFeatureEnabled, type TenantFeatureKey } from "@/lib/tenant/features";
@@ -108,6 +109,7 @@ export const CORE_ALLOWED_KEYS = [
   "users",
   "audit-log",
   "platform-settings",
+  "demo-access",
 ];
 
 // Modul khusus Core SaaS Control Plane — tidak tampil di portal tenant
@@ -500,6 +502,15 @@ export const ADMIN_NAV_ITEMS: Record<string, AdminNavItemDef> = {
     icon: Sliders,
     keywords: ["platform", "pengaturan", "control plane"],
   },
+  "demo-access": {
+    key: "demo-access",
+    label: "Test Dashboard",
+    desc: "Buka dashboard setiap peran & tenant pada data Demo sintetis",
+    href: "/platform/demo-access",
+    icon: FlaskConical,
+    keywords: ["test", "dashboard", "demo", "preview", "akses", "role", "tenant"],
+    badge: "Demo",
+  },
 };
 
 export const TENANT_GROUP_MAP: Record<string, string> = {
@@ -563,6 +574,7 @@ export const CORE_GROUP_MAP: Record<string, string> = {
   users: "core_impact",
   "audit-log": "core_impact",
   "platform-settings": "core_impact",
+  "demo-access": "core_impact",
 };
 
 export function getAllowedNavKeys(options: {
@@ -581,6 +593,9 @@ export function getAllowedNavKeys(options: {
       ? rawAllowed.filter((key) => CORE_ALLOWED_KEYS.includes(key))
       : rawAllowed.filter((key) => !CORE_EXCLUSIVE_KEYS.has(key))
   ).filter((key) => {
+    if (key === "demo-access" && process.env.NEXT_PUBLIC_WASTEPAY_APP_MODE !== "demo") {
+      return false;
+    }
     const featKey = MENU_TO_FEATURE[key];
     if (!featKey || !tenant) return true;
     return isFeatureEnabled(tenant, featKey);

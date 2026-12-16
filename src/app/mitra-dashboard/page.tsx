@@ -8,6 +8,7 @@ import { getBrandConfig } from "@/lib/brand";
 import { getAllowedMenus } from "@/lib/rbac";
 import { getMitraFeeSummary } from "@/lib/fee-dashboard";
 import { resolveTenantByIdWithDbFallback, resolveTenantWithDbFallback } from "@/lib/tenant";
+import { applyDemoPreviewTenant } from "@/lib/tenant/demo-host";
 import { getMitraDashboardStats } from "@/lib/server/dashboard-stats";
 import type { AdminShellInitialContext } from "@/components/admin/AdminShellContext";
 
@@ -21,7 +22,7 @@ export default async function MitraDashboardPage() {
 
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const resolved = await resolveTenantWithDbFallback(host);
+  const resolved = applyDemoPreviewTenant(await resolveTenantWithDbFallback(host), session);
   const brand = getBrandConfig();
 
   const mitraTenant =

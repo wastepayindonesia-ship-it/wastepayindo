@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { withTenantRequest } from '@/lib/tenant/authorized-request';
 import { hitungRincian } from '@/lib/invoice';
 import { CustomerPortalClient, type CustomerPortalData } from '@/components/portal/CustomerPortalClient';
+import { DemoPreviewBanner } from '@/components/platform/DemoPreviewBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -160,5 +161,10 @@ export default async function CustomerPortalPage() {
   );
 
   if (!result.ok || !result.data) redirect('/login?error=akses');
-  return <CustomerPortalClient data={result.data} />;
+  return (
+    <>
+      <DemoPreviewBanner />
+      <CustomerPortalClient data={result.data} />
+    </>
+  );
 }

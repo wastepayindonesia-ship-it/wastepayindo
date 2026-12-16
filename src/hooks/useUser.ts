@@ -2,7 +2,14 @@
 
 import { useState, useEffect } from "react";
 
-type User = { id: number; email: string; nama: string; role: string };
+type User = {
+  id: number;
+  email: string;
+  nama: string;
+  role: string;
+  tenantId?: string | null;
+  preview?: boolean;
+};
 
 /** The HttpOnly session cookie is the browser/WebView authority. Plaintext
  * bearer backups in localStorage are retired; expired cookies require login. */
@@ -23,7 +30,14 @@ export function useUser() {
           if (!controller.signal.aborted && identity && Number.isSafeInteger(identity.id) &&
               typeof identity.email === 'string' && typeof identity.nama === 'string' &&
               typeof identity.role === 'string') {
-            setUser({ id: identity.id!, email: identity.email, nama: identity.nama, role: identity.role });
+            setUser({
+              id: identity.id!,
+              email: identity.email,
+              nama: identity.nama,
+              role: identity.role,
+              tenantId: typeof identity.tenantId === 'string' ? identity.tenantId : null,
+              preview: identity.preview === true,
+            });
           }
         }
       } catch {

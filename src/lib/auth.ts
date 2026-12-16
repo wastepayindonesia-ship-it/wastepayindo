@@ -3,7 +3,12 @@ import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { getJwtSecret, getDemoJwtSecret, COOKIE_NAME } from "./secret";
 import { configuredAppMode, DEMO_SESSION_HOURS } from "./demo/config";
-import { authenticateDemo, findDemoIdentityById, loadDemoKeys } from "./demo/security";
+import {
+  authenticateDemo,
+  findDemoIdentityById,
+  isDemoPreviewIdentityId,
+  loadDemoKeys,
+} from "./demo/security";
 import { isTenantMemberRole, canAssumeMembershipRole } from './rbac';
 import { CORE_TENANT } from "./tenant/config";
 import { isValidPhoneIdentifier, phoneVariants } from "./phone";
@@ -21,7 +26,48 @@ export type SessionUser = {
   role: string;
   tenantId?: string | null;
   customerId?: number | null;
+  /** true bila sesi ini adalah sesi Preview dari Test Dashboard (mode Demo). */
+  preview?: boolean;
 };
+
+const DEMO_RETURN_AUDIENCE = "wastepay-demo-return-v1";
+
+/**
+ * Tiket kembali ke Superadmin untuk sesi Demo Preview.
+ * Ditandatangani dengan kunci Demo; hanya berisi id + tokenVersion superadmin.
+ */
+export async function createDemoReturnTicket(user: {
+  id: number;
+  tokenVersion: number;
+}): Promise<string> {
+  if (configuredAppMode() !== "demo") {
+    throw new Error("Demo return tickets are only available in demo mode.");
+  }
+  return new SignJWT({ id: user.id, v: user.tokenVersion })
+    .setProtectedHeader({ alg: "HS256" })
+    .setAudience(DEMO_RETURN_AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("30m")
+    .sign(getDemoJwtSecret());
+}
+
+export async function verifyDemoReturnTicket(token: string): Promise<{
+  id: number;
+  tokenVersion: number;
+} | null> {
+  if (configuredAppMode() !== "demo") return null;
+  try {
+    const { payload } = await jwtVerify(token, getDemoJwtSecret(), {
+      algorithms: ["HS256"],
+      audience: DEMO_RETURN_AUDIENCE,
+    });
+    if (!Number.isInteger(payload.id) || Number(payload.id) <= 0) return null;
+    if (!Number.isInteger(payload.v)) return null;
+    return { id: Number(payload.id), tokenVersion: Number(payload.v) };
+  } catch {
+    return null;
+  }
+}
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);
@@ -103,6 +149,7 @@ export async function verifySessionToken(token: string): Promise<SessionUser | n
         role: demoUser.role,
         tenantId: demoUser.tenantId,
         ...(demoUser.role === "pelanggan" ? { customerId: demoUser.customerId } : {}),
+        ...(isDemoPreviewIdentityId(demoUser.id) ? { preview: true } : {}),
       };
     }
 

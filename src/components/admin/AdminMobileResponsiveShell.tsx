@@ -11,6 +11,7 @@ import AdminSyncIndicator from "@/components/admin/AdminSyncIndicator";
 import AdminCommandSearch from "@/components/admin/AdminCommandSearch";
 import ThemeToggle from "@/components/ThemeToggle";
 import { DemoModeBadge } from "@/components/admin/DemoModeBadge";
+import { DemoPreviewBanner } from "@/components/platform/DemoPreviewBanner";
 import { cn } from "@/lib/utils";
 import { Menu, X, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { isCoreHostname } from "@/lib/tenant/url-helper";
@@ -123,6 +124,7 @@ export default function AdminMobileResponsiveShell({
 
       {/* ── MAIN CONTENT CONTAINER (MOBILE HEADER + ROUNDED STAGE) ── */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative md:py-3 md:pr-3">
+        <DemoPreviewBanner />
         {/* Mobile Dark Obsidian Header Bar */}
         <div className="md:hidden h-[60px] flex items-center justify-between gap-2 px-3 bg-[#131211] dark:bg-[#0c0c0b] text-[#f3f2f1] shrink-0 select-none">
           <div className="flex items-center gap-2 min-w-0 shrink">

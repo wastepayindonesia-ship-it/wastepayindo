@@ -111,6 +111,7 @@ export function getAllowedMenus(role: string): string[] {
       "crm-prospek",
       "environmental-impact",
       "platform-settings",
+      "demo-access",
     ];
   if (role === "admin") return allMenus;
   if (role === "kasir") return ['kasir'];

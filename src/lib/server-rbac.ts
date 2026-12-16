@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "./auth";
+import { configuredAppMode } from "@/lib/demo/config";
+import { applyDemoPreviewTenant } from "@/lib/tenant/demo-host";
 import { hasRole, type SessionUser, type Role } from "./rbac";
 import {
   buildTenantFilter,
@@ -43,9 +45,12 @@ export async function requirePageTenantRole(minRole: Role): Promise<{
     redirect("/login?error=sesi");
   }
 
-  let effectiveCtx = rawTenantCtx;
+  let effectiveCtx =
+    configuredAppMode() === "demo"
+      ? applyDemoPreviewTenant(rawTenantCtx, session)
+      : rawTenantCtx;
 
-  if (rawTenantCtx.isCore) {
+  if (effectiveCtx.isCore) {
     if (session.role === "superadmin") {
       redirect("/dashboard?notice=tenant_scope_only");
     }
@@ -64,7 +69,7 @@ export async function requirePageTenantRole(minRole: Role): Promise<{
     };
   } else if (
     session.role !== "superadmin" &&
-    (!session.tenantId || session.tenantId !== rawTenantCtx.tenant.id)
+    (!session.tenantId || session.tenantId !== effectiveCtx.tenant.id)
   ) {
     redirect("/login?error=tenant_mismatch");
   }

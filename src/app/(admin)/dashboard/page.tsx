@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { configuredAppMode } from "@/lib/demo/config";
 import { resolveTenantWithDbFallback, resolveTenantByIdWithDbFallback } from "@/lib/tenant";
+import { applyDemoPreviewTenant } from "@/lib/tenant/demo-host";
 import { getBrandConfig } from "@/lib/brand";
 import { getSession } from "@/lib/auth";
 import { getAllowedMenus } from "@/lib/rbac";
@@ -15,10 +16,13 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") || headersList.get("host") || "";
-  const tenantCtx = await resolveTenantWithDbFallback(host);
+  const rawTenantCtx = await resolveTenantWithDbFallback(host);
   const session = await getSession();
 
   const isDemo = configuredAppMode() === "demo";
+  const tenantCtx = isDemo
+    ? applyDemoPreviewTenant(rawTenantCtx, session)
+    : rawTenantCtx;
   const isSuperadminControl = (tenantCtx.isCore || isDemo) && session?.role === "superadmin";
   if (isSuperadminControl) {
     const coreStats = await getCoreDashboardStats();
